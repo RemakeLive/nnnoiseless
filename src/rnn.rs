@@ -722,3 +722,7 @@ mod tests {
         assert_eq!(too_big.dim(), None);
     }
 }
+
+#[cfg(test)]
+#[path = "../training/reference.rs"]
+mod training_reference;
