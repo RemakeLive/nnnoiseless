@@ -17,7 +17,8 @@ from vi_select import RUNS
 LOCK = ROOT/"frozen.json"
 MODELS = {**BASES, **{name: Path(f"training/candidate-{name}.rnn") for name in RUNS}}
 FRAME = Path("target/release/examples/vi_frame_cost")
-VENV = Path("../voice-isolator/.venv/bin/python")
+REPO = Path(os.environ.get("VI_REPO", "../voice-isolator"))
+VENV = REPO/".venv/bin/python"
 VAL = [ROOT/f"val-{n}.jsonl" for n in ("base", *VI, "raw", "candidates")]
 
 
@@ -55,7 +56,7 @@ def manifest():
              *VAL, ROOT/"frames.jsonl", ROOT/"cost.json"]
     return dict(sha256={str(p): digest(p) for p in files}, libri=LIBRI, esc=ESC, metadata=METADATA,
                 vi={mode: read_log(ROOT/f"val-{mode}.jsonl")[1]["sha256"] for mode in VI},
-                vi_commit=subprocess.check_output(["git", "-C", "../voice-isolator",
+                vi_commit=subprocess.check_output(["git", "-C", REPO,
                                                    "rev-parse", "HEAD"], text=True).strip(),
                 selected=chosen["name"], models={k: str(v) for k, v in MODELS.items()})
 
