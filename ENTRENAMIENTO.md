@@ -1,5 +1,7 @@
 # ¿Conviene reentrenar el modelo?
 
+> Este análisis precede al ajuste en GPU. Consulta los [resultados y comandos del entrenamiento real](ENTRENAMIENTO-RESULTADOS.md).
+
 **Por ahora, conservaría los pesos distribuidos.** La [comparativa de CPU y paridad](COMPARATIVA.md) mide el coste de ejecutar el mismo modelo. La igualdad del PCM en el ensayo acredita que se ha conservado la salida en ese caso. Para demostrar una mejora de calidad hacen falta grabaciones independientes de voz y ruido.
 
 En esta sesión no se entrenó ningún candidato. El repositorio contiene el motor, pesos cuantizados y pruebas sintéticas, sin un corpus real emparejado ni un entrenador. En la máquina se ven 8 procesadores lógicos, 32 GiB de RAM y unos 84 GiB libres al inicio. Windows solo mostró un adaptador de pantalla virtual. No encontré `nvidia-smi`, PyTorch, TensorFlow, Keras ni h5py instalados. Sería posible experimentar en CPU, pero ajustar una red a los armónicos del banco y evaluarla con señales parecidas daría una estimación sesgada.
