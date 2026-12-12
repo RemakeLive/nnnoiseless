@@ -15,8 +15,8 @@ TEACHER = Path("training/candidate-balanced.rnn")
 
 
 @torch.no_grad()
-def resize(width, rows):
-    src = Model(TEACHER)
+def resize(width, rows, source=TEACHER):
+    src = Model(source)
     dense, voice, noise, suppress, gains, vad = src.layers
     old = src.state_sizes[-1]
     dst = Model.fresh([dense[1].numel(), *src.state_sizes[:2], width])
