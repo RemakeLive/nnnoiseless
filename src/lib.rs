@@ -216,30 +216,21 @@ impl CommonState {
     }
 }
 
-/// A brute-force DCT (discrete cosine transform) of size NB_BANDS.
-pub(crate) fn dct(out: &mut [f32], x: &[f32]) {
-    let c = common();
-    for i in 0..NB_BANDS {
-        let mut sum = 0.0;
-        for j in 0..NB_BANDS {
-            sum += x[j] * c.dct_table[j * NB_BANDS + i];
+/// Accumulate the requested DCT coefficients together, in table row order.
+fn dct<const N: usize>(x: &[f32; NB_BANDS]) -> [f32; N] {
+    let mut sums = [0.0; N];
+    for (&value, row) in x.iter().zip(common().dct_table.chunks_exact(NB_BANDS)) {
+        for i in 0..N {
+            sums[i] += value * row[i];
         }
-        out[i] = (sum as f64 * (2.0 / NB_BANDS as f64).sqrt()) as f32;
     }
+    sums.map(|sum| (sum as f64 * (2.0 / NB_BANDS as f64).sqrt()) as f32)
 }
 
 fn apply_window(output: &mut [f32], input: &[f32]) {
     let c = common();
     for (x, &y, &w) in util::zip3(output, input, &c.window[..]) {
         *x = y * w;
-    }
-}
-
-/// Applies the synthesis window, which also carries the inverse-FFT normalization.
-fn apply_synthesis_window_in_place(xs: &mut [f32]) {
-    let c = common();
-    for (x, &w) in xs.iter_mut().zip(&c.synthesis_window[..]) {
-        *x *= w;
     }
 }
 
