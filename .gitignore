@@ -7,3 +7,14 @@ web/dist/
 web/src/pkg/
 web/src/pkg-worklet/
 /benches/criterion/target/
+
+# Local training inputs, feature caches, optimizer states and rendered audio.
+/training/data/
+/training/cache/
+/training/checkpoints/
+/training/audio/
+/training/**/*.pt
+/training/**/*.pth
+/training/**/*.pcm
+/training/**/*.sw
+/training/**/__pycache__/
