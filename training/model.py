@@ -82,7 +82,13 @@ def gru(x, valid, h, w, recurrent, bias):
 
 
 def cache(split):
-    return np.memmap(f"training/cache/{split}.f32", "<f4", "r").reshape(-1, 2000, 65)
+    base = Path("training/cache") / split
+    rows = np.memmap(base.with_suffix(".f32"), "<f4", "r").reshape(-1, 2000, 65)
+    # A preallocated memmap can have its full size after an interrupted build.
+    with base.with_suffix(".jsonl").open() as manifest:
+        if sum(1 for _ in manifest) != len(rows):
+            raise ValueError(f"Incomplete cache: {split}")
+    return rows
 
 
 def loss(pred, target):
@@ -106,15 +112,29 @@ def predict(model, rows, qat=False):
 
 
 if __name__ == "__main__":
+    import json
+    import os
+    import subprocess
     import sys
+
     torch.set_num_threads(1)
-    model = Model(sys.argv[1])
+    path = sys.argv[1]
+    model = Model(path)
+    # Refresh both .pred files from the same weights before comparing.
+    subprocess.run(["cargo", "test", "--locked", "--release", "--lib", "predict_cache",
+                    "--", "--ignored"], env=dict(os.environ, NNN_MODEL=path),
+                   stdout=sys.stderr, check=True)
+    scores = {}
     for split in ("val", "test"):
         rows = torch.tensor(cache(split)).transpose(0, 1).contiguous()
         pred = predict(model, rows)
         ref = np.fromfile(f"training/cache/{split}.pred", "<f4").reshape(-1, 2000, 23)
         ref = torch.from_numpy(ref).transpose(0, 1)
         diff = (pred-ref).abs()
-        print(split, "Rust loss", loss(ref, rows[..., 42:]).item(),
-              "MAE", diff.mean().item(), "max", diff.max().item())
         torch.testing.assert_close(pred, ref, atol=1e-3, rtol=0)
+        active = rows[..., 64] >= 0
+        vad_error = ref[..., 22] - rows[..., 64]
+        scores[split] = dict(rust_loss=loss(ref, rows[..., 42:]).item(),
+                             vad_mse=vad_error[active].square().mean().item(),
+                             mae=diff.mean().item(), max_error=diff.max().item())
+    print(json.dumps(scores, indent=2, allow_nan=False))
