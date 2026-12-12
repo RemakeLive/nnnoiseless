@@ -5,6 +5,7 @@ import unittest
 
 import torch
 
+from calibrate import calibrate
 from model import Model, loss, predict
 
 
@@ -51,6 +52,14 @@ class TrainingTests(unittest.TestCase):
                 model = Model(source)
                 model.export(copy, legacy=source.name == "weights.rnn")
                 self.assertEqual(copy.read_bytes(), source.read_bytes())
+
+    def test_finalists_rebuild_from_quantized_checkpoints(self):
+        inputs = Path("training/results/variants/precalibration")
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, source, scale in [("small", "small48-1280.rnn", 1.3),
+                                        ("large", "large160-2560.rnn", 1.15)]:
+                rebuilt, = calibrate(Path(tmp) / name, [inputs / source], [scale])
+                self.assertEqual(rebuilt.read_bytes(), Path(f"training/variant-{name}.rnn").read_bytes())
 
     def test_reject_invalid_models(self):
         for widths in [(0, 2, 3, 4), (2048, 2048, 4, 5), (8, 4, 2, 4097)]:
