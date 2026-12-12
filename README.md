@@ -67,6 +67,7 @@ the input.
 | `--pitch-interval <N>` | Run the pitch search every `N` frames. Faster, slightly worse. |
 | `--link-channels <MODE>` | `independent`, `max` (default) or `mean`. |
 | `--model <PATH>` | Use a custom model file. |
+| `--preset <NAME>` | Choose `fast` (smaller GRU) or `balanced` (the optional balanced model). Conflicts with `--model`. Omit both to keep the original model. |
 
 ```bash
 # A gentler setting that usually sounds more natural than full suppression.
