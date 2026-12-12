@@ -26,6 +26,46 @@ class TrainingTests(unittest.TestCase):
             rows = torch.randn(60, 2, 65)
             torch.testing.assert_close(predict(self.model, rows, qat=True), predict(loaded, rows))
 
+    def test_dynamic_shapes_activations_and_roundtrip(self):
+        rows = torch.randn(51, 3, 65)
+        for widths in [(9, 7, 11, 16), (32, 40, 80, 160)]:
+            model = Model.fresh(widths, activations=(2, 0, 1, 0, 1, 0))
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "a.rnn"
+                model.export(path)
+                data = path.read_bytes()
+                loaded = Model(path)
+                self.assertEqual(loaded.descriptors, model.descriptors)
+                self.assertEqual(loaded.state_sizes, widths[1:])
+                torch.testing.assert_close(predict(loaded, rows), predict(model, rows, qat=True))
+                loaded.export(path)
+                self.assertEqual(path.read_bytes(), data)
+                if widths[-1] > 127:
+                    with self.assertRaises(ValueError):
+                        loaded.export(path, legacy=True)
+
+    def test_existing_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "copy.rnn"
+            for source in [Path("src/weights.rnn"), *Path("training").glob("*.rnn")]:
+                model = Model(source)
+                model.export(copy, legacy=source.name == "weights.rnn")
+                self.assertEqual(copy.read_bytes(), source.read_bytes())
+
+    def test_reject_invalid_models(self):
+        for widths in [(0, 2, 3, 4), (2048, 2048, 4, 5), (8, 4, 2, 4097)]:
+            with self.assertRaises(ValueError):
+                Model.fresh(widths)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bad.rnn"
+            self.model.export(path)
+            data = path.read_bytes()
+            for bad in [data[:10], data[:-1], data+b"x", data[:8]+b"\x01"+data[9:],
+                        data[:9]+b"\x03"+data[10:], data[:10]+b"\x29"+data[11:]]:
+                path.write_bytes(bad)
+                with self.assertRaises(ValueError):
+                    Model(path)
+
     def test_silence_skips_state_and_loss(self):
         x = torch.randn(6, 2, 42)
         mask = torch.ones(6, 2, 1, dtype=torch.bool)

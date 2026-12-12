@@ -79,11 +79,11 @@ def checkpoints(dest):
     from model import Model
 
     dest.mkdir(parents=True)
-    model = Model()
     for run in ("smoke", "t4"):
         files = (Path("training/checkpoints") / run).glob("step-*.pt")
         for file in sorted(files, key=lambda p: int(p.stem.split("-")[1])):
             ckpt = torch.load(file, map_location="cpu", weights_only=True)
+            model = Model(descriptors=ckpt.get("descriptors"))
             model.load_state_dict(ckpt["model"])
             path = dest / f"{run}-{ckpt['step']}.rnn"
             model.export(path)
