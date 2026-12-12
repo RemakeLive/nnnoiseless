@@ -63,6 +63,7 @@ the input.
 | --- | --- |
 | `--max-attenuation <DB>` | Leave a noise floor instead of suppressing to silence. |
 | `--vad-threshold <PROB>` | Attenuate frames whose speech probability is below this. |
+| `--phase-compensation` | Experimental: compensate high-pass phase during synthesis. |
 | `--lookahead <FRAMES>` | Protect speech onsets, at the cost of latency. |
 | `--pitch-interval <N>` | Run the pitch search every `N` frames. Faster, slightly worse. |
 | `--link-channels <MODE>` | `independent`, `max` (default) or `mean`. |
@@ -133,6 +134,7 @@ let mut state = DenoiseState::with_params(params);
 | `vad_threshold` | `0.0` (off) | Gate on speech probability. |
 | `silence_gain_decay` | `1.0` (off) | Fade remembered gains during silence. |
 | `pitch_filter` | `true` | Comb filter reinforcing the detected pitch. |
+| `phase_compensation` | `false` | Experimental high-pass phase correction during synthesis. |
 | `pitch_interval` | `1` | Run the pitch search every `N` frames. |
 | `lookahead` | `0` | Frames of lookahead for gain decisions. |
 
