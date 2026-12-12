@@ -344,14 +344,13 @@ pub fn denoise_offline(params: DenoiseParams, input: &[f32]) -> Vec<f32> {
     let mut frame = [0.0; FRAME_SIZE];
     let mut out = Vec::with_capacity(input.len() + (latency + 1) * FRAME_SIZE);
 
-    let mut chunks = input.chunks_exact(FRAME_SIZE);
-    for chunk in chunks.by_ref() {
+    let (chunks, tail) = input.as_chunks::<FRAME_SIZE>();
+    for chunk in chunks {
         state.process_frame(&mut frame, chunk);
         out.extend_from_slice(&frame);
     }
 
     // Zero-pad a ragged final frame rather than dropping it.
-    let tail = chunks.remainder();
     if !tail.is_empty() {
         let mut padded = [0.0; FRAME_SIZE];
         padded[..tail.len()].copy_from_slice(tail);
