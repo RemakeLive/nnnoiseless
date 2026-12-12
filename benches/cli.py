@@ -50,8 +50,29 @@ def measure(exe):
     print("Mediana en ms:", statistics.median(times[1:]))
 
 
+def compare(reference, candidate):
+    with wave.open(str(SOURCE), "rb") as wav:
+        source = wav.readframes(RATE)
+    short = TARGET / "short.wav"
+    dest = TARGET / "check.wav"
+    options = ["--lookahead", "2", "--pitch-interval", "3", "--link-channels", "mean"]
+    formats = [(ch, RATE) for ch in (1, 2, 8, 9)] + [(1, 16000), (2, 44100), (1, 96000)]
+    for channels, rate in formats:
+        with wave.open(str(short), "wb") as wav:
+            wav.setparams((channels, 2, rate, 0, "NONE", ""))
+            wav.writeframes(source[:2 * channels * 5011])
+        for args in ([], options):
+            subprocess.run([reference, short, dest, *args], check=True)
+            expected = dest.read_bytes()
+            subprocess.run([candidate, short, dest, *args], check=True)
+            assert dest.read_bytes() == expected, (channels, rate, args)
+    print("Coincidencia byte a byte en las 14 comparaciones adicionales.")
+
+
 if __name__ == "__main__":
     generate()
     print("SHA-256 WAV de entrada:", hashlib.sha256(SOURCE.read_bytes()).hexdigest())
-    if len(sys.argv) > 1:
+    if len(sys.argv) == 3:
+        compare(sys.argv[1], sys.argv[2])
+    elif len(sys.argv) == 2:
         measure(sys.argv[1])
