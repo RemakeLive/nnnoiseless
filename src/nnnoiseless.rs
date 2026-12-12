@@ -358,9 +358,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let latency = denoiser.latency_frames();
 
     let mut interleaved = vec![0.0; FRAME_SIZE * channels];
-    let mut in_bufs = vec![vec![0.0; FRAME_SIZE]; channels];
-    let mut out_bufs = vec![vec![0.0; FRAME_SIZE]; channels];
     let mut out_buf = vec![0.0; FRAME_SIZE * channels];
+    // Mono uses the interleaved buffers directly. For multiple channels the
+    // planar output views can be reused for the entire stream.
+    let planar_len = if channels == 1 { 0 } else { interleaved.len() };
+    let mut planar_in = vec![0.0; planar_len];
+    let mut planar_out = vec![0.0; planar_len];
+    let mut outputs: Vec<_> = planar_out.chunks_exact_mut(FRAME_SIZE).collect();
 
     // Frames still inside the denoiser's delay line when the input runs out.
     let mut pending = latency;
@@ -379,25 +383,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             interleaved[read..].fill(0.0);
         }
 
-        for (ch, buf) in in_bufs.iter_mut().enumerate() {
-            for (i, slot) in buf.iter_mut().enumerate() {
-                *slot = interleaved[i * channels + ch];
+        if channels == 1 {
+            denoiser.process_frame(&mut [&mut out_buf], &[&interleaved]);
+        } else {
+            // Input views must expire before the next deinterleave. Keep the
+            // common layouts (through 7.1) on the stack.
+            let mut local = [&[][..]; 8];
+            let mut extra;
+            let inputs = if channels <= local.len() {
+                &mut local[..channels]
+            } else {
+                extra = vec![&[][..]; channels];
+                &mut extra[..]
+            };
+            for (ch, buf) in planar_in.chunks_exact_mut(FRAME_SIZE).enumerate() {
+                for (slot, frame) in buf.iter_mut().zip(interleaved.chunks_exact(channels)) {
+                    *slot = frame[ch];
+                }
+                inputs[ch] = buf;
             }
-        }
-
-        {
-            let ins: Vec<&[f32]> = in_bufs.iter().map(|b| &b[..]).collect();
-            let mut outs: Vec<&mut [f32]> = out_bufs.iter_mut().map(|b| &mut b[..]).collect();
-            denoiser.process_frame(&mut outs, &ins);
+            denoiser.process_frame(&mut outputs, inputs);
         }
 
         // Drop the leading frames that are still the denoiser warming up, so the output lines
         // up with the input.
         emitted += 1;
         if emitted > latency {
-            for i in 0..FRAME_SIZE {
-                for j in 0..channels {
-                    out_buf[i * channels + j] = out_bufs[j][i];
+            if channels > 1 {
+                for (i, frame) in out_buf.chunks_exact_mut(channels).enumerate() {
+                    for (sample, buf) in frame.iter_mut().zip(&outputs) {
+                        *sample = buf[i];
+                    }
                 }
             }
             frame_writer.write_frame(&out_buf[..])?;
