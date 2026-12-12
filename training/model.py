@@ -120,6 +120,7 @@ if __name__ == "__main__":
     torch.set_num_threads(1)
     path = sys.argv[1]
     model = Model(path)
+    output = Path(os.getenv("NNN_OUTPUT_DIR", "training/cache"))
     # Refresh both .pred files from the same weights before comparing.
     subprocess.run(["cargo", "test", "--locked", "--release", "--lib", "predict_cache",
                     "--", "--ignored"], env=dict(os.environ, NNN_MODEL=path),
@@ -128,7 +129,7 @@ if __name__ == "__main__":
     for split in ("val", "test"):
         rows = torch.tensor(cache(split)).transpose(0, 1).contiguous()
         pred = predict(model, rows)
-        ref = np.fromfile(f"training/cache/{split}.pred", "<f4").reshape(-1, 2000, 23)
+        ref = np.fromfile(output / f"{split}.pred", "<f4").reshape(-1, 2000, 23)
         ref = torch.from_numpy(ref).transpose(0, 1)
         diff = (pred-ref).abs()
         torch.testing.assert_close(pred, ref, atol=1e-3, rtol=0)

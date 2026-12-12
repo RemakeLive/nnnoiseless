@@ -11,11 +11,12 @@ fn predict_cache() {
     if bytes.starts_with(b"NNNM") {
         assert_eq!(model.to_bytes(), bytes);
     }
+    let output = std::env::var("NNN_OUTPUT_DIR").unwrap_or_else(|_| "training/cache".into());
     for split in ["val", "test"] {
         let path = format!("training/cache/{split}");
         let data = std::fs::read(format!("{path}.f32")).unwrap();
         assert_eq!(data.len() % (65 * 4 * 2000), 0);
-        let file = std::fs::File::create(format!("{path}.pred")).unwrap();
+        let file = std::fs::File::create(format!("{output}/{split}.pred")).unwrap();
         let mut out = BufWriter::new(file);
         let mut net = RnnState::new(Cow::Borrowed(&model));
         for seq in data.chunks_exact(65 * 4 * 2000) {
