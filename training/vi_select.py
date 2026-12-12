@@ -68,22 +68,27 @@ def verify():
         records, rows = prepare_suite(folder, "val", pool)
         if records != read_log(ROOT/"val-base.jsonl")[0]["cases"]:
             raise ValueError("Inconsistent validation suite")
+
+        def verify_one(name):
+            selected = max(read_log(ROOT/f"{name}-sweep.jsonl"), key=lambda r: r["rank"])
+            path = Path(f"training/candidate-{name}.rnn")
+            rebuilt, = calibrate(folder/name, [ROOT/f"{name}-unscaled.rnn"], [selected["scale"]])
+            if digest(path) != selected["sha256"] or path.read_bytes() != rebuilt.read_bytes():
+                raise ValueError(f"Reconstruction failed for {name}")
+            Model(path).export(rebuilt)
+            if digest(rebuilt) != digest(path):
+                raise ValueError(f"Roundtrip failed for {name}")
+            check = parity(path, "val", rows, folder, folder/name)
+            print(name, check, flush=True)
+            # Preserve the actual scores used for selection, without rendering again.
+            selected.update(path=str(path), parity=check)
+            return selected
+
+        results = list(pool.map(verify_one, RUNS))
         with (ROOT/"val-candidates.jsonl").open("x") as log:
             print(json.dumps(read_log(ROOT/"val-base.jsonl")[0]), file=log)
-            for name in RUNS:
-                selected = max(read_log(ROOT/f"{name}-sweep.jsonl"), key=lambda r: r["rank"])
-                path = Path(f"training/candidate-{name}.rnn")
-                rebuilt, = calibrate(folder/name, [ROOT/f"{name}-unscaled.rnn"], [selected["scale"]])
-                if digest(path) != selected["sha256"] or path.read_bytes() != rebuilt.read_bytes():
-                    raise ValueError(f"Reconstruction failed for {name}")
-                Model(path).export(rebuilt)
-                if digest(rebuilt) != digest(path):
-                    raise ValueError(f"Roundtrip failed for {name}")
-                check = parity(path, "val", rows, folder, folder)
-                print(name, check, flush=True)
-                # Preserve the actual scores used for selection, without rendering again.
-                selected.update(path=str(path), parity=check)
-                print(json.dumps(selected, allow_nan=False), file=log, flush=True)
+            for selected in results:
+                print(json.dumps(selected, allow_nan=False), file=log)
 
 
 if __name__ == "__main__":
