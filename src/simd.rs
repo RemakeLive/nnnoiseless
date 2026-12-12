@@ -212,9 +212,26 @@ fn xcorr_body(xs: &[f32], ys: &[f32], xcorr: &mut [f32]) {
 fn matvec_body(w: &[f32], stride: usize, offset: usize, out: &mut [f32], input: &[f32]) {
     let n = out.len();
     debug_assert!(offset + n <= stride);
-    for (col, &inp) in w.chunks_exact(stride).zip(input) {
-        let col = &col[offset..(offset + n)];
-        for (&x, o) in col.iter().zip(out.iter_mut()) {
+    // Keep each output in a register across four input rows. The additions for
+    // each neuron stay in input order, with independent neurons in SIMD lanes.
+    let mut rows = w.chunks_exact(4 * stride);
+    let mut inputs = input.chunks_exact(4);
+    for (block, v) in rows.by_ref().zip(inputs.by_ref()) {
+        let row = |i: usize| &block[i * stride + offset..][..n];
+        let (a, b, c, d) = (row(0), row(1), row(2), row(3));
+        for j in 0..n {
+            out[j] += a[j] * v[0];
+            out[j] += b[j] * v[1];
+            out[j] += c[j] * v[2];
+            out[j] += d[j] * v[3];
+        }
+    }
+    for (col, &inp) in rows
+        .remainder()
+        .chunks_exact(stride)
+        .zip(inputs.remainder())
+    {
+        for (&x, o) in col[offset..][..n].iter().zip(out.iter_mut()) {
             *o += x * inp;
         }
     }
@@ -328,6 +345,31 @@ mod tests {
                 ((s >> 16) as i32 - 32768) as f32 / 32768.0
             })
             .collect()
+    }
+
+    #[test]
+    fn matvec_preserves_row_order_and_partial_blocks() {
+        let kernels = Kernels::detect();
+        for (inputs, width, stride, offset) in [
+            (1, 1, 1, 0),
+            (7, 13, 39, 26),
+            (42, 24, 24, 0),
+            (90, 144, 144, 0),
+            (96, 192, 288, 0),
+            (114, 288, 288, 0),
+        ] {
+            let weights = pseudo_random(inputs * stride, 19);
+            let input = pseudo_random(inputs, 20);
+            let mut expected = pseudo_random(width, 21);
+            let mut got = expected.clone();
+            for (row, &value) in weights.chunks_exact(stride).zip(&input) {
+                for j in 0..width {
+                    expected[j] += row[offset + j] * value;
+                }
+            }
+            (kernels.matvec)(&weights, stride, offset, &mut got, &input);
+            assert_eq!(got, expected);
+        }
     }
 
     /// The dispatched kernels must agree with the portable bodies. If the CPU has no SIMD
