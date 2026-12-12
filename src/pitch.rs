@@ -72,7 +72,7 @@ impl PitchFinder {
 
         // Both coarse windows are views of the same 4x downsampled history.
         let coarse = &mut self.scratch[..PITCH_BUF_SIZE / 4];
-        for (sample, pair) in coarse.iter_mut().zip(y.chunks_exact(2)) {
+        for (sample, pair) in coarse.iter_mut().zip(y.as_chunks::<2>().0) {
             *sample = pair[0];
         }
         let x_lp4 = &coarse[PITCH_MAX_PERIOD / 4..];

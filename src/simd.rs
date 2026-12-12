@@ -123,14 +123,10 @@ const LANES: usize = 8;
 #[inline(always)]
 fn dot_body(xs: &[f32], ys: &[f32]) -> f32 {
     debug_assert_eq!(xs.len(), ys.len());
-    let n = xs.len();
-    let n_lanes = n - n % LANES;
-
+    let (x_blocks, x_tail) = xs.as_chunks::<LANES>();
+    let (y_blocks, y_tail) = ys.as_chunks::<LANES>();
     let mut acc = [0.0f32; LANES];
-    for (x, y) in xs[..n_lanes]
-        .chunks_exact(LANES)
-        .zip(ys[..n_lanes].chunks_exact(LANES))
-    {
+    for (x, y) in x_blocks.iter().zip(y_blocks) {
         for k in 0..LANES {
             acc[k] += x[k] * y[k];
         }
@@ -140,7 +136,7 @@ fn dot_body(xs: &[f32], ys: &[f32]) -> f32 {
     for &a in &acc {
         sum += a;
     }
-    for (&x, &y) in xs[n_lanes..].iter().zip(&ys[n_lanes..]) {
+    for (&x, &y) in x_tail.iter().zip(y_tail) {
         sum += x * y;
     }
     sum
@@ -182,9 +178,10 @@ fn matvec_body(w: &[f32], stride: usize, offset: usize, out: &mut [f32], input: 
     debug_assert!(offset + n <= stride);
     // Keep each output in a register across four input rows. The additions for
     // each neuron stay in input order, with independent neurons in SIMD lanes.
-    let mut rows = w.chunks_exact(4 * stride);
-    let mut inputs = input.chunks_exact(4);
-    for (block, v) in rows.by_ref().zip(inputs.by_ref()) {
+    let rows = w.chunks_exact(4 * stride);
+    let remaining = rows.remainder();
+    let (inputs, tail) = input.as_chunks::<4>();
+    for (block, v) in rows.zip(inputs) {
         let row = |i: usize| &block[i * stride + offset..][..n];
         let (a, b, c, d) = (row(0), row(1), row(2), row(3));
         for j in 0..n {
@@ -194,11 +191,7 @@ fn matvec_body(w: &[f32], stride: usize, offset: usize, out: &mut [f32], input: 
             out[j] += d[j] * v[3];
         }
     }
-    for (col, &inp) in rows
-        .remainder()
-        .chunks_exact(stride)
-        .zip(inputs.remainder())
-    {
+    for (col, &inp) in remaining.chunks_exact(stride).zip(tail) {
         for (&x, o) in col[offset..][..n].iter().zip(out.iter_mut()) {
             *o += x * inp;
         }

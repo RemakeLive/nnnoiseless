@@ -361,10 +361,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut out_buf = vec![0.0; FRAME_SIZE * channels];
     // Mono uses the interleaved buffers directly. For multiple channels the
     // planar output views can be reused for the entire stream.
-    let planar_len = if channels == 1 { 0 } else { interleaved.len() };
-    let mut planar_in = vec![0.0; planar_len];
-    let mut planar_out = vec![0.0; planar_len];
-    let mut outputs: Vec<_> = planar_out.chunks_exact_mut(FRAME_SIZE).collect();
+    let planar_channels = if channels == 1 { 0 } else { channels };
+    let mut planar_in = vec![[0.0; FRAME_SIZE]; planar_channels];
+    let mut planar_out = vec![[0.0; FRAME_SIZE]; planar_channels];
+    let mut outputs: Vec<_> = planar_out.iter_mut().map(|frame| &mut frame[..]).collect();
 
     // Frames still inside the denoiser's delay line when the input runs out.
     let mut pending = latency;
@@ -396,7 +396,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 extra = vec![&[][..]; channels];
                 &mut extra[..]
             };
-            for (ch, buf) in planar_in.chunks_exact_mut(FRAME_SIZE).enumerate() {
+            for (ch, buf) in planar_in.iter_mut().enumerate() {
                 for (slot, frame) in buf.iter_mut().zip(interleaved.chunks_exact(channels)) {
                     *slot = frame[ch];
                 }

@@ -147,7 +147,7 @@ pub(crate) struct CommonState {
     /// The analysis window scaled so that the inverse FFT does not need a separate
     /// normalization pass.
     synthesis_window: [f32; WINDOW_SIZE],
-    dct_table: [f32; NB_BANDS * NB_BANDS],
+    dct_table: [[f32; NB_BANDS]; NB_BANDS],
     wnorm: f32,
     pub(crate) bands: BandTables,
     pub(crate) kernels: simd::Kernels,
@@ -182,13 +182,12 @@ pub(crate) fn common() -> &'static CommonState {
             *s = w * leftover;
         }
 
-        let mut dct_table = [0.0; NB_BANDS * NB_BANDS];
+        let mut dct_table = [[0.0; NB_BANDS]; NB_BANDS];
         for i in 0..NB_BANDS {
             for j in 0..NB_BANDS {
-                dct_table[i * NB_BANDS + j] =
-                    ((i as f64 + 0.5) * j as f64 * pi / NB_BANDS as f64).cos() as f32;
+                dct_table[i][j] = ((i as f64 + 0.5) * j as f64 * pi / NB_BANDS as f64).cos() as f32;
                 if j == 0 {
-                    dct_table[i * NB_BANDS + j] *= 0.5f32.sqrt();
+                    dct_table[i][j] *= 0.5f32.sqrt();
                 }
             }
         }
@@ -219,7 +218,7 @@ impl CommonState {
 /// Accumulate the requested DCT coefficients together, in table row order.
 fn dct<const N: usize>(x: &[f32; NB_BANDS]) -> [f32; N] {
     let mut sums = [0.0; N];
-    for (&value, row) in x.iter().zip(common().dct_table.chunks_exact(NB_BANDS)) {
+    for (&value, row) in x.iter().zip(&common().dct_table) {
         for i in 0..N {
             sums[i] += value * row[i];
         }
