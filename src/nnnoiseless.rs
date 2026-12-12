@@ -256,7 +256,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .arg(arg!(--model <PATH> "path to a custom model file").required(false))
         .arg(arg!(--preset <NAME> "use an optional RNNoise model (default: original)")
                 .required(false)
-                .possible_values(["fast", "balanced"])
+                .possible_values(["fast", "balanced", "best"])
                 .conflicts_with("model"))
         .arg(arg!(--"max-attenuation" <DB> "limit suppression to this many dB, leaving a noise floor (default: unlimited)")
                 .required(false)
@@ -338,6 +338,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let bytes: &[u8] = match preset {
             "fast" => include_bytes!("../training/variant-small.rnn"),
             "balanced" => include_bytes!("../training/candidate-balanced.rnn"),
+            "best" => include_bytes!("../training/variant-large.rnn"),
             _ => unreachable!("validated by clap"),
         };
         RnnModel::from_static_bytes(bytes).context("Failed to parse preset")?

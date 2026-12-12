@@ -8,7 +8,7 @@ const CLI: &str = env!("CARGO_BIN_EXE_nnnoiseless");
 fn preset_errors_are_reported_before_io() {
     for (args, expected) in [
         (&["--preset", "fast", "--model", "unused"][..], "--model"),
-        (&["--preset", "best"], "best"),
+        (&["--preset", "ultra"], "ultra"),
     ] {
         let output = Command::new(CLI)
             .args(args)
@@ -49,6 +49,7 @@ fn default_and_presets_match_explicit_files() {
     for (preset, path) in [
         ("fast", "training/variant-small.rnn"),
         ("balanced", "training/candidate-balanced.rnn"),
+        ("best", "training/variant-large.rnn"),
     ] {
         let actual = render(&["--preset", preset]);
         assert!(actual != default);

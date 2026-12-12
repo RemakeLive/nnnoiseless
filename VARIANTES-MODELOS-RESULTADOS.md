@@ -1,14 +1,14 @@
 # Variantes de tamaño de RNNoise
 
-**Recomiendo `balanced` para uso general y `fast` cuando el coste importa. Dejaría `best` sin asignar.** El modelo grande alcanza la mayor SI-SDR media en las dos suites, pero la ganancia sobre balanced es pequeña para su coste. La selección quedó fijada en validación y se confirmó en una única pasada de prueba por modelo y caso, sin ajustes posteriores.
+**Recomiendo `balanced` para uso general, `fast` cuando el coste importa y `best` solo como opción objetiva de máxima calidad medida.** El modelo grande alcanza la mayor SI-SDR media en las dos suites, pero la ganancia sobre balanced es pequeña para su coste. La selección de pesos quedó fijada en validación y se confirmó en una única pasada de prueba por modelo y caso, sin ajustes posteriores.
 
 | Decisión | Evidencia de validación | Confirmación en prueba |
 |---|---|---|
 | Fast | −43,94 % de MAC y −14,89 % de tiempo de CLI frente al original. +0,598 dB de SI-SDR. | +0,606 dB frente al original, con 67 victorias de 72. Cede 0,167 dB frente a balanced. |
 | Balanced | +0,627 dB de SI-SDR y 71 victorias de 72 frente al original con los mismos MAC. | +0,774 dB de SI-SDR y +0,698 dB de SNR. Gana las 72 mezclas en ambas métricas. |
-| Grande, sin preset | +0,145 dB de SI-SDR y +0,141 dB de SNR frente a balanced, con 83,32 % más MAC. | +0,123 y +0,109 dB respectivamente, con 60 y 58 victorias de 72. La CLI tarda un 29,25 % más que con el original. |
+| Best | +0,145 dB de SI-SDR y +0,141 dB de SNR frente a balanced, con 83,32 % más MAC. | +0,123 y +0,109 dB respectivamente, con 60 y 58 victorias de 72. La CLI tarda un 29,25 % más que con el original. |
 
-Al comparar tiempo mediano y SI-SDR media, fast, balanced y la grande forman la frontera de Pareto en ambas suites. El salto de fast a balanced aporta sobre todo regularidad. El último salto aporta una mejora medible, con 15 derrotas de SI-SDR frente a balanced en validación y 12 en prueba. En la pausa del caso 17 de prueba el residual de la grande subió de −71,89 a −59,68 dBFS frente a balanced. No hay evidencia perceptual para valorar esas décimas de dB como una mejora material. El T4 anterior tiene la menor pérdida de características y el menor ECM VAD, pero pierde fidelidad media con respecto al original en las dos suites.
+Al comparar tiempo mediano y SI-SDR media, fast, balanced y la grande forman la frontera de Pareto en ambas suites. El salto de fast a balanced aporta sobre todo regularidad. El último salto aporta una mejora medible, con 15 derrotas de SI-SDR frente a balanced en validación y 12 en prueba. En la pausa del caso 17 de prueba el residual de la grande subió de −71,89 a −59,68 dBFS frente a balanced. No hay evidencia perceptual para valorar esas décimas de dB como una mejora material; por eso `best` es una opción explícita y no la recomendación general. El T4 anterior tiene la menor pérdida de características y el menor ECM VAD, pero pierde fidelidad media con respecto al original en las dos suites.
 
 ## Resultados de audio y paridad
 
@@ -80,7 +80,7 @@ Cada celda está en dB frente al original sobre 12 mezclas. Los JSONL también a
 
 ## Qué se entrenó
 
-El original sigue siendo el predeterminado. `--preset fast` usa [variant-small.rnn](training/variant-small.rnn) y `--preset balanced` usa [candidate-balanced.rnn](training/candidate-balanced.rnn). La CLI rechaza combinar `--preset` y `--model`. La [variante grande](training/variant-large.rnn) queda disponible mediante `--model`. Solo la CLI integra los dos archivos de presets. El binario local release pasó de 2 446 232 a 2 585 904 bytes (+139 672). La API de la biblioteca y el DSP no cambian.
+El original sigue siendo el predeterminado. `--preset fast` usa [variant-small.rnn](training/variant-small.rnn), `--preset balanced` usa [candidate-balanced.rnn](training/candidate-balanced.rnn) y `--preset best` usa [variant-large.rnn](training/variant-large.rnn). La CLI rechaza combinar `--preset` y `--model`. Solo la CLI integra los tres archivos de presets. El binario local release pasó de 2 446 232 a 2 746 400 bytes (+300 168). La API de la biblioteca y el DSP no cambian.
 
 [model.py](training/model.py) valida tipos, activaciones, dimensiones de 1 a 4096 (incluidas las concatenaciones), conexiones internas y consumo exacto del archivo. `Model.fresh((d, v, n, s))` crea pesos nuevos. `Model(path)` conserva las activaciones y calcula los tres tamaños de estado. `export(path)` escribe v2 y `export(path, legacy=True)` permite reconstruir v1 cuando todas las dimensiones caben en 127. En [train.py](training/train.py) se elige entre `--initial archivo.rnn` y `--widths D V N S`. El checkpoint incluye la arquitectura y [export.py](training/export.py) admite también checkpoints históricos sin descriptores.
 
@@ -142,7 +142,7 @@ En procesamiento offline o con muchos flujos independientes se pueden apilar can
 
 ## Reproducción y artefactos
 
-El [manifiesto congelado](training/results/variants/frozen.json) del commit `58cd83d` fija los cinco SHA-256, el código de la suite, el registro de validación, los pasos y la asignación de presets antes de prueba. El orden de las filas de un JSONL de suite es cabecera con hashes y casos, seguida de una fila por modelo con puntuaciones, comparaciones frente al original y, a partir de balanced, también frente a balanced. Los barridos iniciales son exploratorios. Durante el último barrido de calibración se recompiló la CLI con los presets. La comparación definitiva repitió la **validación** con un solo ejecutable y los cinco finalistas, con puntuaciones y paridad idénticas a las observadas antes.
+El [manifiesto congelado](training/results/variants/frozen.json) del commit `58cd83d` fija los cinco SHA-256, el código de la suite, el registro de validación, los pasos y la asignación de presets antes de prueba. Esa asignación inicial dejó `best` sin preset por la mejora modesta; la exposición posterior de `best` es una decisión de producto para permitir la elección explícita del usuario y no cambió pesos, selección ni evaluación. El orden de las filas de un JSONL de suite es cabecera con hashes y casos, seguida de una fila por modelo con puntuaciones, comparaciones frente al original y, a partir de balanced, también frente a balanced. Los barridos iniciales son exploratorios. Durante el último barrido de calibración se recompiló la CLI con los presets. La comparación definitiva repitió la **validación** con un solo ejecutable y los cinco finalistas, con puntuaciones y paridad idénticas a las observadas antes.
 
 | Archivo | SHA-256 |
 |---|---|
