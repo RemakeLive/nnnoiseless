@@ -146,64 +146,32 @@ fn dot_body(xs: &[f32], ys: &[f32]) -> f32 {
     sum
 }
 
+// Accumulate neighbouring lags in parallel, retaining the original addition
+// order within each lag. The coarse search has 144 such lags plus a dot tail.
+#[inline(always)]
+fn xcorr_block<const N: usize>(xs: &[f32], ys: &[f32], out: &mut [f32]) {
+    let mut sums = [0.0; N];
+    for (&x, window) in xs.iter().zip(ys.windows(N)) {
+        for j in 0..N {
+            sums[j] += x * window[j];
+        }
+    }
+    out.copy_from_slice(&sums);
+}
+
 #[inline(always)]
 fn xcorr_body(xs: &[f32], ys: &[f32], xcorr: &mut [f32]) {
-    // Computing four lags at a time lets each loaded `ys` value be reused four times, which
-    // is what makes this memory-bound loop fast.
-    let xcorr_len_4 = xcorr.len() - xcorr.len() % 4;
-    let xs_len_4 = xs.len() - xs.len() % 4;
-
-    for i in (0..xcorr_len_4).step_by(4) {
-        let mut c0 = 0.0;
-        let mut c1 = 0.0;
-        let mut c2 = 0.0;
-        let mut c3 = 0.0;
-
-        let mut y0 = ys[i];
-        let mut y1 = ys[i + 1];
-        let mut y2 = ys[i + 2];
-        let mut y3 = ys[i + 3];
-
-        for (x, y) in xs.chunks_exact(4).zip(ys[(i + 4)..].chunks_exact(4)) {
-            c0 += x[0] * y0;
-            c1 += x[0] * y1;
-            c2 += x[0] * y2;
-            c3 += x[0] * y3;
-
-            y0 = y[0];
-            c0 += x[1] * y1;
-            c1 += x[1] * y2;
-            c2 += x[1] * y3;
-            c3 += x[1] * y0;
-
-            y1 = y[1];
-            c0 += x[2] * y2;
-            c1 += x[2] * y3;
-            c2 += x[2] * y0;
-            c3 += x[2] * y1;
-
-            y2 = y[2];
-            c0 += x[3] * y3;
-            c1 += x[3] * y0;
-            c2 += x[3] * y1;
-            c3 += x[3] * y2;
-
-            y3 = y[3];
-        }
-
-        for j in xs_len_4..xs.len() {
-            c0 += xs[j] * ys[i + j];
-            c1 += xs[j] * ys[i + 1 + j];
-            c2 += xs[j] * ys[i + 2 + j];
-            c3 += xs[j] * ys[i + 3 + j];
-        }
-        xcorr[i] = c0;
-        xcorr[i + 1] = c1;
-        xcorr[i + 2] = c2;
-        xcorr[i + 3] = c3;
+    let mut i = 0;
+    while i + 48 <= xcorr.len() {
+        xcorr_block::<48>(xs, &ys[i..], &mut xcorr[i..i + 48]);
+        i += 48;
     }
-
-    for i in xcorr_len_4..xcorr.len() {
+    while i + 4 <= xcorr.len() {
+        xcorr_block::<4>(xs, &ys[i..], &mut xcorr[i..i + 4]);
+        i += 4;
+    }
+    // Keep the eight-lane reduction of the original final one to three lags.
+    for i in i..xcorr.len() {
         xcorr[i] = dot_body(xs, &ys[i..(i + xs.len())]);
     }
 }
@@ -369,6 +337,26 @@ mod tests {
             }
             (kernels.matvec)(&weights, stride, offset, &mut got, &input);
             assert_eq!(got, expected);
+        }
+    }
+
+    #[test]
+    fn xcorr_preserves_lag_reduction_order() {
+        let kernels = Kernels::detect();
+        for (n, lags) in [(860, 5), (240, 147), (61, 56)] {
+            let x = pseudo_random(n, 16);
+            let y = pseudo_random(n + lags - 1, 17);
+            let mut got = vec![0.0; lags];
+            (kernels.xcorr)(&x, &y, &mut got);
+            for i in 0..lags {
+                let window = &y[i..i + n];
+                let expected = if i < lags - lags % 4 {
+                    x.iter().zip(window).fold(0.0, |sum, (a, b)| sum + a * b)
+                } else {
+                    dot_body(&x, window)
+                };
+                assert_eq!(got[i], expected);
+            }
         }
     }
 
