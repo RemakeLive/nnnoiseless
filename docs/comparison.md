@@ -5,6 +5,10 @@
 The Vite demo includes a **Comparison** page. It keeps the published
 FastEnhancer acoustic benchmarks separate from measurements on the
 AMD BC-250.
+Choose a test condition and switch between processing cost and speech
+fidelity. The charts show their units and scale. Expand the timing table
+for per-hop costs. Chart animation respects the browser's reduced-motion
+preference.
 
 ```sh
 cd web

@@ -1,4 +1,5 @@
 import './style.css';
+import './motion.css';
 import evidence from './published.json';
 import localData from './bc250.json';
 
@@ -73,21 +74,32 @@ function signed(value: number | null, digits = 2): string {
 }
 
 type ChartRow = { label: string; value: number; display: string; category?: 'neutral' | 'reference' };
-function chart(rows: ChartRow[], label: string): HTMLElement {
+function chart(
+  rows: ChartRow[], label: string, suggestedMax: number, unitLabel: string,
+): HTMLElement {
+  const chartFrame = element('div', undefined, 'chart-frame');
   const list = element('ul', undefined, 'chart');
   list.setAttribute('aria-label', label);
-  const scale = Math.max(...rows.map((row) => row.value), Number.EPSILON);
-  for (const row of rows) {
+  const scale = Math.max(...rows.map((row) => row.value), suggestedMax);
+  const scaleFmt = new Intl.NumberFormat('en', { maximumFractionDigits: 3 });
+  for (const [index, row] of rows.entries()) {
     const li = element('li');
+    li.style.setProperty('--bar-index', String(index));
     const track = element('span', undefined, 'track');
     track.setAttribute('aria-hidden', 'true');
     const bar = element('span', undefined, 'fill' + (row.category ? ' ' + row.category : ''));
-    bar.style.width = Math.max(0, row.value / scale * 100) + '%';
+    bar.style.width = Math.abs(row.value) / scale * 100 + '%';
     track.append(bar);
     li.append(element('span', row.label), track, element('span', row.display, 'value'));
     list.append(li);
   }
-  return list;
+  const axis = element('div', undefined, 'chart-axis');
+  axis.setAttribute('aria-hidden', 'true');
+  const scaleNote = element('span', undefined, 'chart-scale');
+  scaleNote.append(element('span', '0'), element('span', scaleFmt.format(scale / 2)), element('span', scaleFmt.format(scale) + ' ' + unitLabel));
+  axis.append(scaleNote);
+  chartFrame.append(list, axis);
+  return chartFrame;
 }
 
 function heading(overline: string, title: string, description: string): HTMLElement {
@@ -108,7 +120,7 @@ function publishedBars(): void {
   const categories = (id: string) => id === 'input' ? 'neutral' as const : id === 'vi' ? 'reference' as const : undefined;
   voice.append(
     heading('Published · VoiceBank–DEMAND p257', 'Noisy speech fidelity', validation.clips + ' files · mean SI-SDR in dB, higher is better'),
-    chart(validation.rows.map((r) => ({ label: r.label, value: r.mean, display: format(r.mean, 2, ' dB'), category: categories(r.id) })), 'Published VoiceBank–DEMAND mean SI-SDR'),
+    chart(validation.rows.map((r) => ({ label: r.label, value: r.mean, display: format(r.mean, 2, ' dB'), category: categories(r.id) })), 'Published VoiceBank–DEMAND mean SI-SDR', 20, 'dB'),
     element('p', 'Medium Speech v9 was ' + signed(validation.pairedV9VsVoiceIsolator.mean, 3) +
       ' ahead of Voice Isolator on average, with a reported 95% interval of ' +
       validation.pairedV9VsVoiceIsolator.ci95.map((x) => format(x, 3)).join(' to ') + ' dB.'),
@@ -121,7 +133,7 @@ function publishedBars(): void {
   );
   echo.append(
     heading('Reported · Internal reverb set', 'Residual room echo', reverberation.cases + ' cases · late-tail RMS, lower is better'),
-    chart(reverberation.rows.map((r) => ({ label: r.label, value: r.tailRms, display: format(r.tailRms, 5), category: categories(r.id) })), 'Published late-tail RMS'),
+    chart(reverberation.rows.map((r) => ({ label: r.label, value: r.tailRms, display: format(r.tailRms, 5), category: categories(r.id) })), 'Published late-tail RMS', 0.006, 'RMS'),
     element('p', 'RTS left more tail than Dry but had zero full-scale samples on this set. That is not a clipping guarantee.'),
     disclosure('All reported reverberation scores', table(
       ['Model', 'Tail RMS', 'Direct-speech gain', 'Clean SI-SDR', 'Full-scale samples'],
@@ -156,6 +168,9 @@ function disclosure(label: string, contents: HTMLElement): HTMLElement {
 
 function table(headers: string[], rows: string[][], label: string): HTMLElement {
   const wrapper = element('div', undefined, 'scroll');
+  wrapper.tabIndex = 0;
+  wrapper.setAttribute('role', 'region');
+  wrapper.setAttribute('aria-label', label + ' (scrollable)');
   const table = document.createElement('table');
   table.setAttribute('aria-label', label);
   const header = table.createTHead().insertRow();
@@ -183,7 +198,10 @@ function table(headers: string[], rows: string[][], label: string): HTMLElement 
 
 function localSection(): void {
   const select = document.querySelector<HTMLSelectElement>('#scenario');
-  if (!select) throw new Error('Missing benchmark selector');
+  const metric = document.querySelector<HTMLSelectElement>('#metric');
+  if (!select || !metric) throw new Error('Missing benchmark controls');
+  const scenarioSelect = select;
+  const metricSelect = metric;
   for (const scenario of local.scenarios) {
     select.add(new Option(scenario.label, scenario.id));
   }
@@ -196,9 +214,23 @@ function localSection(): void {
     });
     const panel = element('div', undefined, 'local-result');
     const figure = element('div');
-    figure.append(element('h3', 'Real-time factor'), chart(items.map(({ model, run }) => ({
-      label: modelName(model), value: run.rtf, display: format(run.rtf, 3, ' RTF'), category: model.id === 'rnnoise' ? 'reference' : undefined,
-    })), 'Measured real-time factor'));
+    if (metricSelect.value === 'quality') {
+      const scoreRows = items.filter(({ run }) => run.siSdrDb !== null).map(({ model, run }) => ({
+        label: modelName(model), value: run.siSdrDb ?? 0,
+        display: format(run.siSdrDb, 2, ' dB'), category: model.id === 'rnnoise' ? 'reference' as const : undefined,
+      }));
+      figure.append(element('h3', 'Output speech fidelity'));
+      if (scoreRows.some(({ value }) => value < 0)) {
+        figure.append(table(['Model', 'SI-SDR'], scoreRows.map((row) => [row.label, row.display]), 'Measured speech fidelity'));
+      } else {
+        figure.append(chart(scoreRows, 'Measured speech fidelity', 20, 'dB SI-SDR'));
+      }
+    } else {
+      figure.append(element('h3', 'Real-time factor'), chart(items.map(({ model, run }) => ({
+        label: modelName(model), value: run.rtf, display: format(run.rtf, 3, ' RTF'),
+        category: model.id === 'rnnoise' ? 'reference' : undefined,
+      })), 'Measured real-time factor', 1, 'RTF'));
+    }
     const detail = element('div');
     detail.append(table(
       ['Model', 'Run time', 'SI-SDR', 'SI-SDR Δ', 'Full-scale samples'],
@@ -222,15 +254,22 @@ function localSection(): void {
     if (order.length > 0) {
       const winner = order[0];
       const aboveScale = items.filter(({ run }) => run.clippedSamples > 0).map(({ model }) => modelName(model));
-      const note = element('p', modelName(winner.model) + ' had the lowest measured processing cost in this condition.' +
-        (aboveScale.length ? ' Full-scale samples: ' + aboveScale.join(', ') + '.' : ' No model reached full scale on these clips.'));
+      const scores = items.filter((item) => item.run.siSdrDb !== null).sort((a, b) =>
+        (b.run.siSdrDb ?? -Infinity) - (a.run.siSdrDb ?? -Infinity));
+      const finding = metricSelect.value === 'quality' && scores[0]
+        ? modelName(scores[0].model) + ' had the highest measured output SI-SDR in this condition.'
+        : modelName(winner.model) + ' had the lowest measured processing cost in this condition.';
+      const note = element('p', finding + (aboveScale.length
+        ? ' Full-scale samples: ' + aboveScale.join(', ') + '.'
+        : ' No model reached full scale on these clips.'), 'finding');
       mount('local-result').replaceChildren(panel, note);
     } else {
       mount('local-result').replaceChildren(element('p', 'No measured results for this condition.'));
     }
   }
-  select.addEventListener('change', () => render(select.value));
-  render(select.value);
+  scenarioSelect.addEventListener('change', () => render(scenarioSelect.value));
+  metricSelect.addEventListener('change', () => render(scenarioSelect.value));
+  render(scenarioSelect.value);
 }
 
 function methodology(): void {

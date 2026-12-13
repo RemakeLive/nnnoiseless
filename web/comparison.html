@@ -17,16 +17,21 @@
         </nav>
       </div>
     </header>
-    <main id="main" class="container">
+    <main id="main" class="container" tabindex="-1">
       <section class="overview" aria-labelledby="title">
         <p class="eyebrow">48 kHz · Speech enhancement</p>
         <h1 id="title">Which denoiser fits your audio?</h1>
-        <p>Compare speech quality on published test sets and processing cost on the AMD BC-250. The best model for a close mic may not be the best one for a reverberant room.</p>
+        <p>How much speech can you preserve, and how much CPU does it cost? Compare published acoustic results with measurements on the AMD BC-250.</p>
         <ul class="evidence-key" aria-label="Evidence types">
           <li class="badge published">Published quality</li>
           <li class="badge measured">Local CPU measurements</li>
         </ul>
       </section>
+      <nav class="section-nav" aria-label="Jump to comparison">
+        <a href="#validation">Speech quality</a>
+        <a href="#reverberation">Room echo</a>
+        <a href="#local-title">CPU &amp; latency</a>
+      </nav>
       <section class="summary-grid" id="summary" aria-label="At a glance"></section>
       <section class="published-grid" aria-label="Published evaluations">
         <article class="panel" id="validation"></article>
@@ -39,7 +44,13 @@
             <h2 id="local-title">Performance on the BC-250</h2>
             <p id="local-subtitle"></p>
           </div>
-          <label for="scenario">Test condition<select id="scenario"></select></label>
+          <div class="local-controls">
+            <label for="scenario">Test condition<select id="scenario"></select></label>
+            <label for="metric">Chart metric<select id="metric">
+              <option value="rtf">Processing cost</option>
+              <option value="quality">Speech fidelity</option>
+            </select></label>
+          </div>
         </div>
         <div id="local-result" aria-live="polite"></div>
       </section>
