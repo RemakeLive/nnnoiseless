@@ -102,6 +102,13 @@ try {
     });
     assert.equal(bounds.length, neighborCount, scenario + ' inset keeps the neighboring points');
     assert.ok(bounds.every(Boolean), scenario + ' inset contains every marker');
+    assert.ok(await desktop.locator('.tradeoff-svg').evaluate(svg => {
+      const frame = svg.querySelector('.loupe-frame').getBBox();
+      return Array.from(svg.querySelectorAll('.tradeoff-dot:not(.loupe-dot)')).every(dot => {
+        const { e: x, f: y } = dot.transform.baseVal.getItem(0).matrix;
+        return x < frame.x || x > frame.x + frame.width || y < frame.y || y > frame.y + frame.height;
+      });
+    }), scenario + ' inset does not cover the primary plot markers');
   }
   await desktop.getByText('Exact measurements').click();
   await condition.selectOption('fan');

@@ -53,8 +53,18 @@ export function tradeoffChart(points: Point[]): HTMLElement {
     });
     if (neighbors.length < 2) return;
 
-    const centerX = origin.x > (left + right) / 2 ? 137 : 396;
+    const center = (left + right) / 2;
+    const opposite = origin.x > center ? [137, center, 396] : [396, center, 137];
     const box = { top: 20, width: 152, height: 136 };
+    const clearance = 14;
+    const positions = opposite.map(cx => ({
+      cx,
+      covered: coordinates.filter(point =>
+        Math.abs(point.x - cx) < box.width / 2 + clearance &&
+        point.y > box.top - clearance && point.y < box.top + box.height + clearance
+      ).length,
+    }));
+    const centerX = positions.reduce((best, p) => p.covered < best.covered ? p : best).cx;
     const pad = 16;
     const labelHeight = 24;
     const minX = Math.min(...neighbors.map(n => n.dx)), maxX = Math.max(...neighbors.map(n => n.dx));
@@ -89,7 +99,9 @@ export function tradeoffChart(points: Point[]): HTMLElement {
       marker.toggleAttribute('data-selected', i === index);
       button.setAttribute('aria-pressed', String(i === index));
     }
-    plot.append(entries[index].marker, loupe);
+    plot.append(loupe);
+    for (const { marker } of entries) plot.append(marker);
+    plot.append(entries[index].marker);
     showLoupe(index);
     const point = visible[index];
     readout.textContent = point.label + ': ' + format(point.rtf, 4, ' RTF') + ' · ' + format(point.quality, 2, ' dB') + ' SI-SDR';
