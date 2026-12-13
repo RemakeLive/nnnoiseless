@@ -1,294 +1,219 @@
 import './style.css';
-import './motion.css';
 import evidence from './published.json';
-import localData from './bc250.json';
+import local from './bc250.json';
+import { chart, type ChartRow } from './chart';
+import { tradeoffChart } from './tradeoff';
+import { drawIllustrativeSignal } from './graphics';
+import { disclosure, element, format, mount, signed, source, table } from './ui';
 
-type Run = {
-  scenario: string;
-  elapsedMs: number;
-  rtf: number;
-  clippedSamples: number;
-  peak: number;
-  clips: number;
-  siSdrDb: number | null;
-  deltaSiSdrDb: number | null;
-};
-type Model = {
-  id: string;
-  label: string;
-  hopSamples: number;
-  alignmentSamples: number;
-  results: Run[];
-  hopP50Ms: number | null;
-  hopP99Ms: number | null;
-};
-type LocalReport = {
-  sampleRate: number;
-  repeats: number;
-  scenarios: { id: string; label: string }[];
-  models: Model[];
-  limitations: string[];
-  provenance: { cpu: string; corpus: string; license: string; licenseUrl: string; inputUrl: string; notes: string | string[] };
-};
-
-const local: LocalReport = localData;
 const { validation, reverberation } = evidence;
+type Model = (typeof local.models)[number];
+type Run = Model['results'][number];
+type Row = { model: Model; run: Run };
 const names: Record<string, string> = {
-  rnnoise: 'RNNoise (default)',
-  'medium-speech-v9': 'Medium Speech v9',
-  rts: 'RTS',
-  dry: 'Dry',
+  rnnoise: 'RNNoise (default)', 'medium-speech-v9': 'Medium Speech v9', rts: 'RTS', dry: 'Dry',
 };
-const modelName = (model: Model) => names[model.id] ?? model.label;
+const modelName = ({ id, label }: Model) => names[id] ?? label;
+const tones: Record<string, ChartRow['tone']> = {
+  rnnoise: 'reference', vi: 'reference', input: 'input', rts: 'rts', dry: 'dry',
+};
 
-function element(tag: string, text?: string, cls?: string): HTMLElement {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  if (cls) node.className = cls;
-  return node;
+const motions = matchMedia('(prefers-reduced-motion: reduce)');
+let motion: ReturnType<typeof import('./motion').createMotion> | undefined;
+let previousPlot: Element | undefined;
+
+function drawWhenVisible(root: Element): void {
+  if (typeof IntersectionObserver !== 'function') { motion?.draw(root); return; }
+  const observer = new IntersectionObserver((entries) => {
+    if (!entries.some(({ isIntersecting }) => isIntersecting)) return;
+    observer.disconnect();
+    motion?.draw(root);
+  }, { threshold: 0.15 });
+  observer.observe(root);
 }
 
-function mount(id: string): HTMLElement {
-  const node = document.getElementById(id);
-  if (!node) throw new Error('Missing comparison element: ' + id);
-  return node;
+function summary(): void {
+  const data = [
+    [String(local.models.length), 'Models', 'RNNoise + 3 FastEnhancer variants'],
+    [String(local.scenarios.length), 'Conditions', 'Clean, fan, keyboard and room'],
+    [String(validation.clips), 'Published samples', 'VoiceBank–DEMAND p257'],
+  ];
+  const nodes = data.map(([value, title, description]) => {
+    const article = element('article', undefined, 'sample-cell');
+    article.append(element('strong', value), element('h2', title), element('p', description));
+    return article;
+  });
+  mount('summary').append(...nodes);
 }
 
-function source(label: string, href: string): HTMLElement {
-  const node = document.createElement('a');
-  node.textContent = label;
-  // Sources are versioned, reviewed build-time benchmark data.
-  const url = new URL(href);
-  if (url.protocol !== 'https:') throw new Error('Expected an HTTPS source URL');
-  node.href = url.href;
-  return node;
-}
-
-function format(value: number | null, digits: number, suffix = ''): string {
-  return value == null || !Number.isFinite(value) ? '—' : value.toFixed(digits) + suffix;
-}
-
-function signed(value: number | null, digits = 2): string {
-  if (value == null) return '—';
-  return (value > 0 ? '+' : '') + value.toFixed(digits) + ' dB';
-}
-
-type ChartRow = { label: string; value: number; display: string; category?: 'neutral' | 'reference' };
-function chart(
-  rows: ChartRow[], label: string, suggestedMax: number, unitLabel: string,
-): HTMLElement {
-  const chartFrame = element('div', undefined, 'chart-frame');
-  const list = element('ul', undefined, 'chart');
-  list.setAttribute('aria-label', label);
-  const scale = Math.max(...rows.map((row) => row.value), suggestedMax);
-  const scaleFmt = new Intl.NumberFormat('en', { maximumFractionDigits: 3 });
-  for (const [index, row] of rows.entries()) {
-    const li = element('li');
-    li.style.setProperty('--bar-index', String(index));
-    const track = element('span', undefined, 'track');
-    track.setAttribute('aria-hidden', 'true');
-    const bar = element('span', undefined, 'fill' + (row.category ? ' ' + row.category : ''));
-    bar.style.width = Math.abs(row.value) / scale * 100 + '%';
-    track.append(bar);
-    li.append(element('span', row.label), track, element('span', row.display, 'value'));
-    list.append(li);
-  }
-  const axis = element('div', undefined, 'chart-axis');
-  axis.setAttribute('aria-hidden', 'true');
-  const scaleNote = element('span', undefined, 'chart-scale');
-  scaleNote.append(element('span', '0'), element('span', scaleFmt.format(scale / 2)), element('span', scaleFmt.format(scale) + ' ' + unitLabel));
-  axis.append(scaleNote);
-  chartFrame.append(list, axis);
-  return chartFrame;
-}
-
-function heading(overline: string, title: string, description: string): HTMLElement {
+function evidenceHead(number: string, id: string, title: string, description: string): HTMLElement {
   const header = element('header');
-  header.append(element('p', overline, 'eyebrow'), element('h2', title), element('p', description));
+  const h = element('h3', title);
+  h.id = id;
+  header.append(element('p', number, 'kicker evidence-kicker'), h, element('p', description, 'evidence-meta'));
   return header;
-}
-
-function footnote(text: string, url: string): HTMLElement {
-  const node = element('p', undefined, 'source');
-  node.append(source(text, url));
-  return node;
 }
 
 function publishedBars(): void {
   const voice = mount('validation');
   const echo = mount('reverberation');
-  const categories = (id: string) => id === 'input' ? 'neutral' as const : id === 'vi' ? 'reference' as const : undefined;
+  const paired = validation.pairedV9VsVoiceIsolator;
   voice.append(
-    heading('Published · VoiceBank–DEMAND p257', 'Noisy speech fidelity', validation.clips + ' files · mean SI-SDR in dB, higher is better'),
-    chart(validation.rows.map((r) => ({ label: r.label, value: r.mean, display: format(r.mean, 2, ' dB'), category: categories(r.id) })), 'Published VoiceBank–DEMAND mean SI-SDR', 20, 'dB'),
-    element('p', 'Medium Speech v9 was ' + signed(validation.pairedV9VsVoiceIsolator.mean, 3) +
-      ' ahead of Voice Isolator on average, with a reported 95% interval of ' +
-      validation.pairedV9VsVoiceIsolator.ci95.map((x) => format(x, 3)).join(' to ') + ' dB.'),
-    disclosure('All published speech scores', table(
+    evidenceHead('A / VoiceBank–DEMAND p257', 'speech-title', 'Noisy speech fidelity', validation.clips + ' files · mean SI-SDR · higher is better'),
+    chart(validation.rows.map((r) => ({ label: r.label, value: r.mean, display: format(r.mean, 2, ' dB'), tone: tones[r.id] })), 'Published mean speech fidelity', 20, 'dB'),
+    element('p', 'Medium Speech v9 averaged ' + signed(paired.mean, 3) + ' over streaming Voice Isolator (95% interval: ' + paired.ci95.map((x) => format(x, 3)).join(' to ') + ' dB).', 'evidence-note'),
+    disclosure('Speech scores table', table(
       ['Model', 'Mean', 'P5', 'Median'],
       validation.rows.map((r) => [r.label, format(r.mean, 2, ' dB'), format(r.p5, 2, ' dB'), format(r.median, 2, ' dB')]),
       'Published speech quality summary',
     )),
-    footnote('Source: per-file benchmark results', validation.source),
+    source('Per-file results ↗', validation.source),
   );
   echo.append(
-    heading('Reported · Internal reverb set', 'Residual room echo', reverberation.cases + ' cases · late-tail RMS, lower is better'),
-    chart(reverberation.rows.map((r) => ({ label: r.label, value: r.tailRms, display: format(r.tailRms, 5), category: categories(r.id) })), 'Published late-tail RMS', 0.006, 'RMS'),
-    element('p', 'RTS left more tail than Dry but had zero full-scale samples on this set. That is not a clipping guarantee.'),
-    disclosure('All reported reverberation scores', table(
+    evidenceHead('B / Reported internal set', 'echo-title', 'Residual room echo', reverberation.cases + ' cases · late-tail RMS · lower is better'),
+    chart(reverberation.rows.map((r) => ({ label: r.label, value: r.tailRms, display: format(r.tailRms, 5), tone: tones[r.id] })), 'Reported late-tail RMS', 0.006, 'RMS'),
+    element('p', 'RTS left more tail than Dry but had no full-scale samples in this set. That is not a clipping guarantee.', 'evidence-note'),
+    disclosure('Reverberation scores table', table(
       ['Model', 'Tail RMS', 'Direct-speech gain', 'Clean SI-SDR', 'Full-scale samples'],
       reverberation.rows.map((r) => [r.label, format(r.tailRms, 5), signed(r.dryGain), format(r.cleanSisdR, 2, ' dB'), String(r.clipped)]),
       'Reported reverberation summary',
     )),
-    footnote('Source: original model report', reverberation.source),
+    source('Original model report ↗', reverberation.source),
   );
 }
 
-function summary(): void {
-  const students = new Set(['v9', 'rts', 'dry']);
-  const speech = validation.rows.filter((r) => students.has(r.id)).reduce((a, b) => b.mean > a.mean ? b : a);
-  const reverb = reverberation.rows.filter((r) => students.has(r.id)).reduce((a, b) => b.tailRms < a.tailRms ? b : a);
-  const cards = [
-    ['Close-mic speech', speech.label, format(speech.mean, 2, ' dB') + ' mean SI-SDR · best of the three students on p257.'],
-    ['Strongest dereverberation', reverb.label, format(reverb.tailRms, 5) + ' late-tail RMS · ' + reverb.clipped + ' samples reached full scale in the internal set.'],
-    ['BC-250 comparison', local.models.length + ' models', local.scenarios.length + ' conditions · ' + local.repeats + ' timed passes per clip.'],
-  ];
-  for (const [label, value, detail] of cards) {
-    const node = element('article', undefined, 'summary');
-    node.append(element('p', label, 'eyebrow'), element('strong', value), element('p', detail));
-    mount('summary').append(node);
-  }
-}
+const metrics = {
+  rtf: { name: 'Real-time factor', test: 'Lower is faster · 1.0 = audio duration', unit: 'RTF', scale: 1,
+    read: (r: Run) => r.rtf, display: (v: number | null) => format(v, 3), higher: false },
+  quality: { name: 'Output speech fidelity', test: 'Higher is better · absolute SI-SDR', unit: 'dB', scale: 10,
+    read: (r: Run) => r.siSdrDb, display: (v: number | null) => format(v, 2, ' dB'), higher: true },
+  gain: { name: 'Speech quality change', test: 'Compared with unprocessed input · higher is better', unit: 'dB', scale: 5,
+    read: (r: Run) => r.deltaSiSdrDb, display: (v: number | null) => signed(v), higher: true },
+} as const;
+type Metric = keyof typeof metrics | 'tradeoff';
+const tradeoffTitle = 'Speed vs. speech fidelity';
 
-function disclosure(label: string, contents: HTMLElement): HTMLElement {
-  const details = element('details');
-  details.append(element('summary', label), contents);
-  return details;
-}
-
-function table(headers: string[], rows: string[][], label: string): HTMLElement {
-  const wrapper = element('div', undefined, 'scroll');
-  wrapper.tabIndex = 0;
-  wrapper.setAttribute('role', 'region');
-  wrapper.setAttribute('aria-label', label + ' (scrollable)');
-  const table = document.createElement('table');
-  table.setAttribute('aria-label', label);
-  const header = table.createTHead().insertRow();
-  for (const title of headers) {
-    const th = document.createElement('th');
-    th.scope = 'col';
-    th.textContent = title;
-    header.append(th);
+function chartView(items: Row[], metric: Metric, condition: string): [HTMLElement, string] {
+  const figure = element('div', undefined, 'local-chart');
+  const chartHeader = element('header', undefined, 'chart-header');
+  const copy = element('div');
+  copy.append(element('h3', metric === 'tradeoff' ? tradeoffTitle : metrics[metric].name),
+    element('p', metric === 'tradeoff' ? 'Top left is fastest and highest-scoring · logarithmic speed axis' : metrics[metric].test));
+  chartHeader.append(copy, element('span', condition, 'condition-tag'));
+  figure.append(chartHeader);
+  if (metric === 'tradeoff') {
+    figure.append(tradeoffChart(items.map(({ model, run }) => ({
+      label: modelName(model), rtf: run.rtf, quality: run.siSdrDb, tone: tones[model.id],
+    }))));
+    return [figure, 'Compare processing cost and output SI-SDR for ' + condition + '.'];
   }
-  const body = table.createTBody();
-  for (const row of rows) {
-    const tr = body.insertRow();
-    row.forEach((value, i) => {
-      if (i === 0) {
-        const th = document.createElement('th');
-        th.scope = 'row';
-        th.textContent = value;
-        tr.append(th);
-      } else tr.insertCell().textContent = value;
-    });
+  const spec = metrics[metric];
+  const chartRows: ChartRow[] = items.map(({ model, run }) => {
+    const value = spec.read(run);
+    return { label: modelName(model), value, display: spec.display(value), tone: tones[model.id] };
+  });
+  const ranked = chartRows.filter((r): r is ChartRow & { value: number } => r.value != null)
+    .sort((a, b) => spec.higher ? b.value - a.value : a.value - b.value);
+  if (ranked.length) {
+    figure.append(chart(chartRows, spec.name + ' · ' + condition, spec.scale, spec.unit, metric === 'rtf'));
+  } else {
+    figure.append(element('p', 'No finite difference is available: the original clean input is the reference itself. Choose an added-noise condition to measure change.', 'empty-chart'));
   }
-  wrapper.append(table);
-  return wrapper;
+  const best = ranked[0];
+  const finding = best ? best.label + (ranked[1]?.value === best.value ? ' tied for the best result (' : ' led this condition (') +
+    best.display + (metric === 'rtf' ? ' RTF' : '') + ').' : 'Change is not available for ' + condition + '.';
+  const note = element('div', undefined, 'finding');
+  note.append(element('span', 'IN THIS TEST', 'kicker'), element('p', finding));
+  figure.append(note);
+  return [figure, finding];
 }
 
 function localSection(): void {
-  const select = document.querySelector<HTMLSelectElement>('#scenario');
-  const metric = document.querySelector<HTMLSelectElement>('#metric');
-  if (!select || !metric) throw new Error('Missing benchmark controls');
-  const scenarioSelect = select;
-  const metricSelect = metric;
-  for (const scenario of local.scenarios) {
-    select.add(new Option(scenario.label, scenario.id));
-  }
-  if (local.scenarios.some((s) => s.id === 'fan')) select.value = 'fan';
-  mount('local-subtitle').textContent = local.sampleRate / 1000 + ' kHz mono · median of ' + local.repeats + ' runs per clip · lower real-time factor is faster.';
-  function render(scenario: string): void {
+  const scenarioSelect = document.querySelector<HTMLSelectElement>('#scenario')!;
+  const metricSelect = document.querySelector<HTMLSelectElement>('#metric')!;
+  const result = mount('local-result');
+  const status = mount('chart-status');
+  for (const scenario of local.scenarios) scenarioSelect.add(new Option(scenario.label, scenario.id));
+  if (local.scenarios.some((s) => s.id === 'fan')) scenarioSelect.value = 'fan';
+  mount('local-subtitle').textContent = local.provenance.cpu + ' · ' + local.sampleRate / 1000 +
+    ' kHz mono · ' + local.repeats + ' timed passes per clip. Added noise and reverberation are simulated.';
+
+  function render(announce = true): void {
+    const metric = metricSelect.value as Metric;
+    const condition = scenarioSelect.selectedOptions[0].label;
     const items = local.models.flatMap((model) => {
-      const run = model.results.find((r) => r.scenario === scenario);
+      const run = model.results.find((r) => r.scenario === scenarioSelect.value);
       return run ? [{ model, run }] : [];
     });
-    const panel = element('div', undefined, 'local-result');
-    const figure = element('div');
-    if (metricSelect.value === 'quality') {
-      const scoreRows = items.filter(({ run }) => run.siSdrDb !== null).map(({ model, run }) => ({
-        label: modelName(model), value: run.siSdrDb ?? 0,
-        display: format(run.siSdrDb, 2, ' dB'), category: model.id === 'rnnoise' ? 'reference' as const : undefined,
-      }));
-      figure.append(element('h3', 'Output speech fidelity'));
-      if (scoreRows.some(({ value }) => value < 0)) {
-        figure.append(table(['Model', 'SI-SDR'], scoreRows.map((row) => [row.label, row.display]), 'Measured speech fidelity'));
-      } else {
-        figure.append(chart(scoreRows, 'Measured speech fidelity', 20, 'dB SI-SDR'));
-      }
-    } else {
-      figure.append(element('h3', 'Real-time factor'), chart(items.map(({ model, run }) => ({
-        label: modelName(model), value: run.rtf, display: format(run.rtf, 3, ' RTF'),
-        category: model.id === 'rnnoise' ? 'reference' : undefined,
-      })), 'Measured real-time factor', 1, 'RTF'));
-    }
-    const detail = element('div');
-    detail.append(table(
-      ['Model', 'Run time', 'SI-SDR', 'SI-SDR Δ', 'Full-scale samples'],
-      items.map(({ model, run }) => [modelName(model), format(run.elapsedMs, 1, ' ms'), format(run.siSdrDb, 2, ' dB'), signed(run.deltaSiSdrDb), String(run.clippedSamples)]),
-      'Detailed local timings and measurement',
+    const open = Array.from(result.querySelectorAll('details'), (d) => d.open);
+    const [figure, finding] = chartView(items, metric, condition);
+    const measurements = disclosure('Exact measurements', table(
+      ['Model', 'RTF', 'Run time', 'SI-SDR', 'Change vs. input', 'Full-scale samples'],
+      items.map(({ model, run }) => [modelName(model), format(run.rtf, 4), format(run.elapsedMs, 1, ' ms'),
+        format(run.siSdrDb, 2, ' dB'), signed(run.deltaSiSdrDb), String(run.clippedSamples)]),
+      'Detailed local measurements',
     ));
-    detail.append(element('p', 'SI-SDR change is against the unprocessed input for this condition. “—” means the metric does not apply or was not measured.'));
-    detail.append(disclosure('Frame timing and alignment', table(
+    const frames = disclosure('Frame timing and alignment', table(
       ['Model', 'Hop', 'Hop p50', 'Hop p99', 'Alignment delay'],
-      items.map(({ model }) => [
-        modelName(model),
-        format(model.hopSamples / local.sampleRate * 1000, 2, ' ms'),
-        format(model.hopP50Ms, 3, ' ms'),
-        format(model.hopP99Ms, 3, ' ms'),
-        format(model.alignmentSamples / local.sampleRate * 1000, 2, ' ms'),
-      ]),
+      items.map(({ model }) => [modelName(model), format(model.hopSamples / local.sampleRate * 1000, 2, ' ms'),
+        format(model.hopP50Ms, 3, ' ms'), format(model.hopP99Ms, 3, ' ms'),
+        format(model.alignmentSamples / local.sampleRate * 1000, 2, ' ms')]),
       'Per-hop timings and model alignment',
-    )));
-    panel.append(figure, detail);
-    const order = [...items].sort((a, b) => a.run.rtf - b.run.rtf);
-    if (order.length > 0) {
-      const winner = order[0];
-      const aboveScale = items.filter(({ run }) => run.clippedSamples > 0).map(({ model }) => modelName(model));
-      const scores = items.filter((item) => item.run.siSdrDb !== null).sort((a, b) =>
-        (b.run.siSdrDb ?? -Infinity) - (a.run.siSdrDb ?? -Infinity));
-      const finding = metricSelect.value === 'quality' && scores[0]
-        ? modelName(scores[0].model) + ' had the highest measured output SI-SDR in this condition.'
-        : modelName(winner.model) + ' had the lowest measured processing cost in this condition.';
-      const note = element('p', finding + (aboveScale.length
-        ? ' Full-scale samples: ' + aboveScale.join(', ') + '.'
-        : ' No model reached full scale on these clips.'), 'finding');
-      mount('local-result').replaceChildren(panel, note);
-    } else {
-      mount('local-result').replaceChildren(element('p', 'No measured results for this condition.'));
+    ));
+    [measurements.open, frames.open] = [open[0] ?? false, open[1] ?? false];
+    const details = element('div', undefined, 'local-drawers');
+    details.append(measurements, frames);
+    if (previousPlot) motion?.cancel(previousPlot);
+    previousPlot = figure;
+    result.replaceChildren(figure, details);
+    if (announce) {
+      status.textContent = condition + '. ' + (metric === 'tradeoff' ? tradeoffTitle : metrics[metric].name) + '. ' + finding;
+      motion?.draw(figure);
     }
   }
-  scenarioSelect.addEventListener('change', () => render(scenarioSelect.value));
-  metricSelect.addEventListener('change', () => render(scenarioSelect.value));
-  render(scenarioSelect.value);
+
+  scenarioSelect.addEventListener('change', () => render());
+  metricSelect.addEventListener('change', () => render());
+  render(false);
 }
 
 function methodology(): void {
-  const lines = [
-    'The published quality sets do not include an RNNoise baseline. Compare native RNNoise with FastEnhancer only within the local experiment.',
-    'Local data: ' + local.provenance.corpus + '. License: ' + local.provenance.license + '.',
-    ...local.limitations,
-    'A real-time factor below 1 is not a callback guarantee: RTS and Medium Speech v9 exceeded their 6.67 ms hop budget at p99 in this run.',
-    'Keep the native default until listening tests and capture-to-playback timing on the target microphone justify a change.',
+  const limits = mount('limits');
+  const p99 = local.models.filter((m) => m.hopP99Ms != null && m.hopP99Ms > m.hopSamples / local.sampleRate * 1000)
+    .map(modelName).join(' and ');
+  const entries = [
+    ['Comparable within this page', 'Local tests use the same four LibriSpeech utterances from one speaker across all four models. The separate published tests do not include RNNoise.'],
+    ['Not capture-to-playback', p99 ? p99 + ' exceeded their hop budget at p99 in this run, even though their throughput averaged below 1.0 RTF.' : 'Throughput does not establish a microphone-to-speaker latency guarantee.'],
+    ['Reproducible, not representative', 'The BC-250 run used one logical CPU on a shared machine. There was no microphone capture, device playback or listening panel. “—” means unavailable or not applicable.'],
   ];
-  const list = mount('limits');
-  list.append(...lines.map((line) => element('li', line)));
-  const sources = element('li');
-  sources.append(source('Pinned speech sample', local.provenance.inputUrl), ' · ',
-    source('LibriSpeech attribution and license', local.provenance.licenseUrl));
-  list.append(sources);
+  for (const [title, description] of entries) {
+    const li = element('li');
+    li.append(element('h3', title), element('p', description));
+    limits.append(li);
+  }
+  const links = element('li', undefined, 'source-cell');
+  links.append(element('h3', 'Source material'), source('Pinned speech sample ↗', local.provenance.inputUrl),
+    source('LibriSpeech attribution ↗', local.provenance.licenseUrl), element('p', 'CC BY 4.0'));
+  limits.append(links);
 }
 
+drawIllustrativeSignal();
 summary();
-publishedBars();
 localSection();
+publishedBars();
 methodology();
+
+async function startMotion(): Promise<void> {
+  if (motions.matches || motion) return;
+  const { createMotion } = await import('./motion');
+  if (motions.matches || motion) return;
+  motion = createMotion();
+  motion.intro();
+  const plot = previousPlot;
+  if (plot) drawWhenVisible(plot);
+  for (const card of document.querySelectorAll('.evidence-card')) drawWhenVisible(card);
+}
+void startMotion().catch(() => { /* The complete static experience still works. */ });
+motions.addEventListener('change', () => {
+  if (!motions.matches) void startMotion().catch(() => {});
+});

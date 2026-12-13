@@ -1,69 +1,117 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Compare speech denoising quality and measured CPU performance across nnnoiseless and FastEnhancer models." />
-    <title>Model comparison · nnnoiseless</title>
-  </head>
-  <body>
-    <a class="skip" href="#main">Skip to results</a>
-    <header class="site-bar">
-      <div class="container bar-inner">
-        <a class="brand" href="./index.html">nnnoiseless</a>
-        <nav aria-label="Main navigation">
-          <a href="./index.html">Audio demo</a>
-          <a href="./comparison.html" aria-current="page">Comparison</a>
-        </nav>
-      </div>
-    </header>
-    <main id="main" class="container" tabindex="-1">
-      <section class="overview" aria-labelledby="title">
-        <p class="eyebrow">48 kHz · Speech enhancement</p>
-        <h1 id="title">Which denoiser fits your audio?</h1>
-        <p>How much speech can you preserve, and how much CPU does it cost? Compare published acoustic results with measurements on the AMD BC-250.</p>
-        <ul class="evidence-key" aria-label="Evidence types">
-          <li class="badge published">Published quality</li>
-          <li class="badge measured">Local CPU measurements</li>
-        </ul>
-      </section>
-      <nav class="section-nav" aria-label="Jump to comparison">
-        <a href="#validation">Speech quality</a>
-        <a href="#reverberation">Room echo</a>
-        <a href="#local-title">CPU &amp; latency</a>
-      </nav>
-      <section class="summary-grid" id="summary" aria-label="At a glance"></section>
-      <section class="published-grid" aria-label="Published evaluations">
-        <article class="panel" id="validation"></article>
-        <article class="panel" id="reverberation"></article>
-      </section>
-      <section class="panel local" aria-labelledby="local-title">
-        <div class="panel-head">
-          <div>
-            <p class="eyebrow">Measured locally</p>
-            <h2 id="local-title">Performance on the BC-250</h2>
-            <p id="local-subtitle"></p>
-          </div>
-          <div class="local-controls">
-            <label for="scenario">Test condition<select id="scenario"></select></label>
-            <label for="metric">Chart metric<select id="metric">
-              <option value="rtf">Processing cost</option>
-              <option value="quality">Speech fidelity</option>
-            </select></label>
-          </div>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Explore measured processing cost and published speech quality for nnnoiseless and FastEnhancer.">
+  <meta name="theme-color" content="#f5f2e9">
+  <title>Denoising Lab · nnnoiseless</title>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to results</a>
+  <header class="page-wrap masthead">
+    <a class="wordmark" href="./index.html" aria-label="nnnoiseless audio demo">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 16h5l3-7 4 14 4-15 3 8h5" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linejoin="round"/></svg>
+      <span>nnnoiseless<span class="submark"> / LAB</span></span>
+    </a>
+    <nav class="flex items-center gap-2 sm:gap-5" aria-label="Main navigation">
+      <a class="quiet-link" href="#published">Research</a>
+      <a class="nav-link" href="./index.html">Audio demo <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+
+  <main id="main" class="page-wrap" tabindex="-1">
+    <section class="hero grid items-stretch lg:grid-cols-[1.08fr_0.92fr]" aria-labelledby="title">
+      <div class="hero-copy">
+        <p class="kicker flex items-center gap-2"><span class="signal-square" aria-hidden="true"></span> The denoising lab <span class="kicker-slash">/</span> 48 kHz</p>
+        <h1 id="title">Less noise.<br><span>More signal.</span></h1>
+        <p class="hero-deck">Compare what RNNoise and FastEnhancer keep, what they remove, and how much CPU they need.</p>
+        <div class="hero-actions flex flex-wrap items-center gap-x-5 gap-y-3">
+          <a class="primary-action" href="#explorer">Explore the benchmark <span aria-hidden="true">↓</span></a>
+          <a class="text-link" href="#methodology">How we tested <span aria-hidden="true">↘</span></a>
         </div>
-        <div id="local-result" aria-live="polite"></div>
-      </section>
-      <section class="panel method" id="methodology" aria-labelledby="method-title">
-        <p class="eyebrow">Reading the results</p>
-        <h2 id="method-title">What these numbers can tell you</h2>
-        <ul id="limits"></ul>
-      </section>
-    </main>
-    <footer class="container footer">
-      <span>nnnoiseless · Model comparison</span>
-      <a href="https://github.com/nglmercer/nnnoiseless/releases/tag/fastenhancer-students-48k-v1">Download FastEnhancer models</a>
-    </footer>
-    <script type="module" src="/src/comparison/main.ts"></script>
-  </body>
+      </div>
+      <figure class="scope" aria-labelledby="scope-caption">
+        <div class="scope-top flex items-center justify-between gap-2" aria-hidden="true">
+          <span class="flex items-center gap-2"><span class="scope-led"></span> SIGNAL MONITOR</span><span class="scope-stamp">ILLUSTRATIVE SIGNAL</span>
+        </div>
+        <div class="scope-screen">
+          <div class="trace-band">
+            <span class="trace-label"><span>01</span> NOISY INPUT</span>
+            <svg viewBox="0 0 540 76" preserveAspectRatio="none" aria-hidden="true"><path id="noisy-signal" vector-effect="non-scaling-stroke"/></svg>
+          </div>
+          <div class="trace-band">
+            <span class="trace-label"><span>02</span> FILTERED OUTPUT</span>
+            <svg viewBox="0 0 540 76" preserveAspectRatio="none" aria-hidden="true"><path id="filtered-signal" vector-effect="non-scaling-stroke"/></svg>
+          </div>
+          <span class="scope-sweep" aria-hidden="true"></span>
+        </div>
+        <figcaption id="scope-caption" class="scope-caption">
+          <span>Illustrative waveform · not benchmark audio</span>
+          <a href="./index.html" aria-label="Open the audio demo to listen">Listen <span aria-hidden="true">↗</span></a>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section class="sample-strip grid grid-cols-3" aria-label="Comparison at a glance" id="summary"></section>
+
+    <section id="explorer" aria-labelledby="local-title" class="section-shell">
+      <div class="section-intro">
+        <div>
+          <p class="kicker"><span class="section-number">01</span> Local measurement</p>
+          <h2 id="local-title">Test bench</h2>
+        </div>
+        <p id="local-subtitle" class="section-deck"></p>
+      </div>
+      <div class="instrument">
+        <div class="control-bar grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+          <label for="scenario">Test condition<select id="scenario"></select></label>
+          <label for="metric">Chart metric<select id="metric">
+            <option value="rtf">Processing cost (RTF)</option>
+            <option value="quality">Speech fidelity (SI-SDR)</option>
+            <option value="gain">Change vs. input (Δ SI-SDR)</option>
+            <option value="tradeoff">Speed vs. quality</option>
+          </select></label>
+          <span class="instrument-badge">BC-250 <span>/</span> CPU</span>
+        </div>
+        <p class="sr-only" aria-live="polite" id="chart-status"></p>
+        <div id="local-result" class="instrument-body"></div>
+        <noscript><p class="noscript">Enable JavaScript to explore the charts and tables.</p></noscript>
+      </div>
+    </section>
+
+    <section id="published" aria-labelledby="published-title" class="section-shell">
+      <div class="section-intro">
+        <div>
+          <p class="kicker"><span class="section-number">02</span> External benchmarks</p>
+          <h2 id="published-title">Published evidence</h2>
+        </div>
+        <p class="section-deck">Two separate FastEnhancer evaluations. Neither includes RNNoise, so don’t compare these values with the local test bench.</p>
+      </div>
+      <div class="evidence-grid grid gap-4 lg:grid-cols-2">
+        <article id="validation" class="evidence-card" aria-labelledby="speech-title"></article>
+        <article id="reverberation" class="evidence-card" aria-labelledby="echo-title"></article>
+      </div>
+    </section>
+
+    <section class="section-shell" id="methodology" aria-labelledby="method-title">
+      <div class="section-intro">
+        <div>
+          <p class="kicker"><span class="section-number">03</span> Read the fine print</p>
+          <h2 id="method-title">Method &amp; limits</h2>
+        </div>
+        <p class="section-deck">Use the comparisons to pick what to test next, not to guarantee how a model will sound or perform live.</p>
+      </div>
+      <ul id="limits" class="limits"></ul>
+    </section>
+  </main>
+  <footer class="page-wrap footer flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+    <span class="footer-brand">nnnoiseless <span>/</span> Denoising Lab</span>
+    <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
+      <a href="https://github.com/nglmercer/nnnoiseless/releases/tag/fastenhancer-students-48k-v1">Download models <span aria-hidden="true">↗</span></a>
+      <a href="https://github.com/nglmercer/nnnoiseless">GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </footer>
+  <script type="module" src="/src/comparison/main.ts"></script>
+</body>
 </html>

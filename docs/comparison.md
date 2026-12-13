@@ -5,10 +5,18 @@
 The Vite demo includes a **Comparison** page. It keeps the published
 FastEnhancer acoustic benchmarks separate from measurements on the
 AMD BC-250.
-Choose a test condition and switch between processing cost and speech
-fidelity. The charts show their units and scale. Expand the timing table
-for per-hop costs. Chart animation respects the browser's reduced-motion
-preference.
+In the Test Bench, choose a condition and compare real-time factor,
+output SI-SDR, or the change in SI-SDR relative to unprocessed input.
+The speed-versus-quality plot shows both measurements for each model on
+the same axes. Select a model to highlight its marker and zoom in when
+nearby points overlap. Open **Exact measurements** or **Frame timing and alignment**
+for the underlying values. The two published charts use different test
+sets and are shown separately.
+
+The illustrated waveform in the header is not a recording or a benchmark
+result. The optional animation respects the operating system's
+reduced-motion preference. Tailwind is used only on the comparison page;
+Anime.js loads separately and is not fetched when reduced motion is on.
 
 ```sh
 cd web
