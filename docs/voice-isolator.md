@@ -1,5 +1,7 @@
 # Native RNNoise students vs. Inworld Voice Isolator
 
+[Documentation index](README.md)
+
 Keep the existing presets. The selected native student (`candidate-vi512.rnn`) scored 9.09 dB mean SI-SDR on 72 external mixtures, compared with 9.30 dB for `best`, 16.82 dB for Inworld offline, and 15.81 dB for Inworld streaming. It reduced residual on all six noise-only clips versus `best`, but it did not demonstrate a general benefit from distillation. A matched-width student and control scored almost identically in validation.
 
 These are native i8 RNNoise students. They do not load the Inworld teacher at inference and are not the separate FastEnhancer ONNX/PyTorch weights. The external test compares different systems and latency budgets; it is not a speed comparison on the same hardware.

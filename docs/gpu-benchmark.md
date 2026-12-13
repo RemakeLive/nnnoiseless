@@ -1,5 +1,7 @@
 # Experimental RNNoise inference on Vulkan
 
+[Documentation index](README.md)
+
 Keep the CPU for live mono denoising. On a Tesla T4 the Vulkan prototype was **10.63× slower** when every mono frame required a separate submit and readback. With many independent streams, it was **1.65× faster** at 32 streams and **2.58× faster** at 128 streams than eight SIMD CPU threads for the base model. These are **RNN-stage** timings, including host transfers, not end-to-end audio speedups.
 
 The [standalone prototype](../gpu) has its own lockfile and is not part of the crate's normal API. It starts at precomputed features and ends at 22 gains plus one voice-activity output. It excludes feature extraction, FFT, filtering, synthesis, audio I/O, and the time to fill a batch.

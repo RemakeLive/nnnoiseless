@@ -1,5 +1,7 @@
 # Native RNNoise model results
 
+[Documentation index](README.md)
+
 The built-in model remains the default. Use `fast` when CPU cost matters, `balanced` as the general-purpose opt-in choice, and `best` for the highest mean fidelity measured on the internal suites. The names are trade-offs, not rankings for every recording. See [training and data provenance](training.md) before redistributing derived weights.
 
 ## Presets and model formats

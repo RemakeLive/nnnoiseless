@@ -1,5 +1,7 @@
 # CPU performance and numerical parity
 
+[Documentation index](README.md)
+
 These measurements do not predict device latency. A frame contains 480
 samples per channel at 48 kHz. Real-time factor (RTF) is processing time
 divided by audio duration; lower is better. The

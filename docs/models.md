@@ -1,5 +1,7 @@
 # Model catalog
 
+[Documentation index](README.md)
+
 ## Native RNNoise
 
 The default Rust and CLI runtime is a 48 kHz RNNoise-style model.

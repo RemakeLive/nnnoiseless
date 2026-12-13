@@ -1,5 +1,7 @@
 # Training native RNNoise models
 
+[Documentation index](README.md)
+
 Use this guide to reproduce the original Tesla T4 fine-tune or the subsequent CPU-trained balanced candidate. See [model results](model-results.md) for the measurements, model hashes, and limitations. These candidates are optional. Training does not replace the built-in weights or change the inference API.
 
 ## Model compatibility
