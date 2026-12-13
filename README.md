@@ -16,6 +16,12 @@ The CLI defaults to the original model and writes 48 kHz, 16-bit audio.
 For Rust integration, PCM input, and denoising controls, start with the
 [Rust and CLI guide](docs/usage.md).
 
+## Model comparison
+
+[![Published speech quality and local BC-250 processing cost charts. Speech v9 leads the published student scores; RNNoise processes the simulated fan condition fastest.](docs/assets/model-comparison.svg)](docs/comparison.md)
+
+See the [comparison guide](docs/comparison.md) for the interactive dashboard and methodology.
+
 ## Explore
 
 - [Documentation index](docs/README.md): usage, development, and research.

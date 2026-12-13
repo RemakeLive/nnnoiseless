@@ -81,3 +81,9 @@ pinned upstream evaluation JSON and README to
 
 [speech]: https://huggingface.co/datasets/hf-internal-testing/librispeech_asr_dummy/resolve/9bdb584900393a31cdaf379d9eab732d1f3370ac/clean/librispeech_asr_dummy-validation.parquet
 [release]: https://github.com/nglmercer/nnnoiseless/releases/tag/fastenhancer-students-48k-v1
+
+Regenerate the README graphic after updating either report:
+
+```sh
+python3 benchmarks/render-readme-chart.py
+```
