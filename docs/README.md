@@ -11,6 +11,7 @@ denoise a file. The guides below separate supported usage from model research.
 | Choose a model and verify its format, downloads, and terms | [Model catalog](models.md) |
 | Run the optional 16 kHz backend | [Hush backend](hush.md) |
 | Run the WebAssembly demo | [Browser demo](../web/README.md) |
+| Compare model quality and CPU cost | [Comparison dashboard](comparison.md) |
 | Validate a change or update the docs | [Development checks](development.md) |
 
 ## Training and evaluation

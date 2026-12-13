@@ -7,6 +7,10 @@ and supports a live microphone through an AudioWorklet. RNNoise runs at
 48 kHz. The optional [Hush backend](../docs/hush.md) runs at 16 kHz and
 requires its own model archive.
 
+The [comparison dashboard](../docs/comparison.md) is separate: visit
+`/comparison.html` to see the published evaluations and local CPU results.
+It does not load model files or use the microphone.
+
 ## Requirements
 
 - Rust with the `wasm32-unknown-unknown` target:
@@ -79,3 +83,18 @@ The build includes Hush's Tract runtime, but never embeds the model bytes.
 - [src/app/](src/app/) connects the model, audio pipeline, and UI.
 - [src/denoise-worklet.ts](src/denoise-worklet.ts) runs the realtime path.
 - [smoke-test.mjs](smoke-test.mjs) validates the compiled bindings in Node.
+
+## Comparison browser tests
+
+After building the Vite bundle, install the Playwright browser and run
+the local regression suite:
+
+```sh
+npx playwright install --only-shell chromium
+npm run test:comparison
+```
+
+The suite starts an isolated HTTP server, serves the built pages under a
+subpath and checks the charts against the reports. It also checks keyboard
+navigation, the zoom inset, reduced motion, and accessibility on desktop and
+mobile layouts. It does not use a microphone or download model weights.

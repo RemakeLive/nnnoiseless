@@ -1,0 +1,102 @@
+# Comparing 48 kHz denoisers
+
+[Documentation index](README.md)
+
+The Vite demo includes a **Comparison** page. It keeps the published
+FastEnhancer acoustic benchmarks separate from measurements on the
+AMD BC-250.
+In the Test Bench, choose a condition and compare real-time factor,
+output SI-SDR, or the change in SI-SDR relative to unprocessed input.
+The speed-versus-quality plot shows both measurements for each model on
+the same axes. Select a model to highlight its marker and zoom in when
+nearby points overlap. Open **Exact measurements** or **Frame timing and alignment**
+for the underlying values. Hop percentiles pool all conditions and timed\npasses. The two published charts use different test
+sets and are shown separately.
+
+The illustrated waveform in the header is not a recording or a benchmark
+result. The optional animation respects the operating system's
+reduced-motion preference. Tailwind is used only on the comparison page;
+Anime.js loads separately and is not fetched when reduced motion is on.
+
+```sh
+cd web
+npm ci
+npm run dev
+```
+
+Open **`/comparison.html`** on the localhost address Vite prints.
+The comparison has no WebAssembly, model download, microphone permission,
+or server requirement beyond the Vite development server. The separate
+listening demo needs the [WebAssembly build](../web/README.md). For a static
+build of the entire demo, including the comparison page, use the same
+browser-guide commands.
+
+## What is measured
+
+- **Published quality:** VoiceBank–DEMAND p257 has 431 examples with
+  per-file SI-SDR. The internal reverberation report has 140 examples.
+  The latter's late-tail RMS and full-scale sample counts describe only
+  those test signals. Neither set provides a native RNNoise baseline.
+- **Local quality:** The same four licensed speech excerpts and deterministic
+  corruptions are passed to all four models. The recorded speech is real;
+  the added fan/keyboard noise and reverberation are simulated. A small
+  fixture is a diagnostic, not a population-level conclusion or a
+  blinded listening test.
+- **Local speed:** Wall time and real-time factor describe the measured
+  in-memory workload. Hop measurements describe compute per invocation.
+  Alignment delay is an algorithmic property. None includes
+  microphone capture, device buffering, I/O, or playback scheduling.
+
+The [model catalog](models.md) lists the formats and downloads.
+FastEnhancer ONNX files are not native `.rnn` files and are not loaded
+by the existing browser or Rust backend. Use the release's Python runner
+for a separate A/B listen on audio you have permission to process.
+
+## Decision gate for a TikTools integration
+
+Keep the native default. First repeat the comparison with multiple
+recordings and rooms, evaluate speech preservation at normal and low
+input levels, and measure capture-to-playback delay on the actual target.
+Then prototype the best candidate as an opt-in local audio path. Do not
+treat the benchmark dashboard as a microphone backend or add a
+dependency to TikTools before validating that path.
+
+## Reproduce the local report
+
+Use Linux, Rust, FFmpeg and a Python version supported by the pinned wheels.
+The run below uses the public [LibriSpeech sample][speech] (CC BY 4.0) and
+the published [FastEnhancer bundle][release]. It checks corpus and model
+hashes before inference. The Python runner does not deserialize PyTorch
+checkpoints and does not open a microphone.
+
+```sh
+python3 -m venv /tmp/nnnoiseless-comparison-venv
+. /tmp/nnnoiseless-comparison-venv/bin/activate
+python -m pip install -r benchmarks/requirements.txt
+cargo build --locked --release --manifest-path benchmarks/Cargo.toml
+
+# Replace the paths below with your downloaded parquet and extracted bundle.
+# Pick an allowed logical CPU; the checked-in run used CPU 6.
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+taskset -c 6 python benchmarks/compare.py \
+  --speech /path/to/librispeech_asr_dummy-validation.parquet \
+  --assets /path/to/fastenhancer-students-48k-v1 \
+  --native benchmarks/target/release/native_probe \
+  --output web/src/comparison/bc250.json
+```
+
+The precomputed report is versioned so the dashboard also works without
+running the benchmark. Record the machine and workload when regenerating
+it, and do not compare runtimes from different systems as if they were a
+controlled test. To regenerate the compact published summaries, pass the
+pinned upstream evaluation JSON and README to
+`python3 benchmarks/prepare-published.py EVALUATION_JSON UPSTREAM_README web/src/comparison/published.json`.
+
+[speech]: https://huggingface.co/datasets/hf-internal-testing/librispeech_asr_dummy/resolve/9bdb584900393a31cdaf379d9eab732d1f3370ac/clean/librispeech_asr_dummy-validation.parquet
+[release]: https://github.com/nglmercer/nnnoiseless/releases/tag/fastenhancer-students-48k-v1
+
+Regenerate the README graphic after updating either report:
+
+```sh
+python3 benchmarks/render-readme-chart.py
+```

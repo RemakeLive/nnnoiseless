@@ -1,3 +1,4 @@
+import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, transformWithEsbuild, type Plugin } from 'vite';
 
 const audioWorkletRaw: Plugin = {
@@ -24,7 +25,7 @@ const audioWorkletRaw: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [audioWorkletRaw],
+  plugins: [tailwindcss(), audioWorkletRaw],
   // Relative base so the built site works from any subdirectory, including
   // `file://` previews and GitHub Pages.
   base: './',
@@ -34,6 +35,7 @@ export default defineConfig({
     // from a URL, so it cannot be inlined as a data URI.
     assetsInlineLimit: 0,
     outDir: 'dist',
+    rollupOptions: { input: ['index.html', 'comparison.html'] },
   },
   server: {
     port: 5173,
