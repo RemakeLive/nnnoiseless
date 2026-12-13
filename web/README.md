@@ -1,116 +1,81 @@
 # nnnoiseless in the browser
 
-A [Vite](https://vite.dev/) demo of the `nnnoiseless` speech denoiser compiled
-to WebAssembly. It shows both ways audio usually reaches a page:
+[Documentation index](../docs/README.md)
 
-- **a decoded clip**, denoised in one call with `denoiseBuffer`, with the
-  original and the result drawn side by side and playable A/B;
-- **live microphone input**, denoised by the streaming `Denoiser` running inside
-  an `AudioWorklet`, with a speech-probability meter.
-- **Hush**, an optional 16 kHz DeepFilterNet-SE backend. Load the released
-  `advanced_dfnet16k_model_best_onnx.tar.gz` bundle with the model picker to
-  test decoded clips and live microphone input.
-
-The denoising parameters (`max_attenuation_db`, `vad_threshold`, `lookahead`)
-are wired to sliders and take effect immediately on both paths.
+This Vite demo compares an original recording with its denoised output
+and supports a live microphone through an AudioWorklet. RNNoise runs at
+48 kHz. The optional [Hush backend](../docs/hush.md) runs at 16 kHz and
+requires its own model archive.
 
 ## Requirements
 
-- Rust with the `wasm32-unknown-unknown` target
-  (`rustup target add wasm32-unknown-unknown`);
-- [`wasm-pack`](https://rustwasm.github.io/wasm-pack/) on `PATH`;
-- Node 18 or newer.
-- The Hush model bundle is optional and is not bundled in this repository.
+- Rust with the `wasm32-unknown-unknown` target:
+  `rustup target add wasm32-unknown-unknown`.
+- [wasm-pack](https://rustwasm.github.io/wasm-pack/) on your PATH.
+- Node.js 20.19+ within the 20.x series, or Node.js 22.12 or newer, as
+  required by the version of Vite in `package-lock.json`.
 
 ## Build and run
 
-```bash
-npm install
-npm run wasm     # compiles the Rust crate to WebAssembly (both targets)
-npm run dev      # http://localhost:5173
+From the repository root:
+
+```sh
+cd web
+npm ci
+npm run wasm
+npm run dev
 ```
 
-Select **Hush — 16 kHz**, choose the model bundle, and then load a clip. The
-Hush live microphone path requests a 16 kHz `AudioContext`; browsers that do
-not honor that requested rate report an error instead of silently running the
-model at the wrong rate.
+Open the localhost URL printed by Vite. Start with a decoded audio file.
+For live microphone input, use headphones to avoid feedback and grant
+microphone access. A deployed demo needs HTTPS for microphone access;
+localhost works for development. The browser requests the backend's
+sample rate and disables its own echo cancellation, noise suppression,
+and automatic gain control in the microphone constraints.
 
-For a production bundle, which also runs the WebAssembly smoke test:
+To use Hush, select **Hush — 16 kHz** and load the archive from the
+[Hush guide](../docs/hush.md). The decoded-file path can resample other
+rates to 16 kHz and back. The microphone path does not resample inside
+the worklet and reports a rate mismatch for Hush. The VAD and lookahead
+controls apply to the RNNoise path, not Hush.
 
-```bash
+## Production build and smoke tests
+
+From `web/` after installing dependencies:
+
+```sh
 npm run build
 npm run preview
 ```
 
-To check the WebAssembly build on its own, without a browser:
+The build regenerates both WebAssembly targets, type-checks TypeScript,
+builds the site, and runs a Node smoke test. After compiling WebAssembly,
+run `npm test` to repeat just the smoke test. To exercise the actual Hush
+archive as well:
 
-```bash
-npm test
+```sh
+HUSH_MODEL=/absolute/path/to/advanced_dfnet16k_model_best_onnx.tar.gz npm test
 ```
 
-It denoises a synthetic noisy clip and asserts that noise actually went down
-and speech did not, then exercises the streaming API with the 128-sample blocks
-an `AudioWorklet` delivers.
+Without `HUSH_MODEL`, the model-dependent Hush checks are skipped. The
+Node test exercises WebAssembly and its streaming API, not browser
+microphone permission, the browser UI, or a hardware audio device.
 
-For a finite recording passed through `HushDenoiser.push`, call
-`HushDenoiser.finish()` after the last block. It pads any partial frame,
-returns the delayed tail, and resets the session for the next recording. The
-live microphone path remains open-ended and does not call `finish()`.
+## How the worklet loads WebAssembly
 
-To exercise Hush in the same smoke test and print its load time, microseconds
-per 10 ms frame, and realtime factor:
-
-```bash
-HUSH_MODEL=/path/to/advanced_dfnet16k_model_best_onnx.tar.gz npm test
-```
-
-## Why there are two wasm builds
-
-`npm run wasm` produces the same `.wasm` binary twice, with different
-JavaScript glue:
-
-| Output | wasm-pack target | Used by |
+| Generated directory | wasm-pack target | Used by |
 | --- | --- | --- |
-| `src/pkg/` | `web` | the main thread, as an ES module |
-| `src/pkg-worklet/` | `no-modules` | the `AudioWorklet` |
+| `src/pkg/` | `web` | Main thread as an ES module |
+| `src/pkg-worklet/` | `no-modules` | AudioWorklet processor |
 
-An `AudioWorkletGlobalScope` has no `fetch`, so it cannot load a wasm module by
-URL itself. The `no-modules` glue and the processor source are concatenated into
-a single blob and registered with `addModule`, and the main thread compiles the
-wasm and hands the `WebAssembly.Module` over by `postMessage` for
-`initSync`. The two `.wasm` files are byte-identical, so Vite emits one asset
-and both paths share the same Wasm download. Enabling Hush makes this binary
-substantially larger because it includes the Tract inference runtime; the Hush
-weights remain an external model bundle.
+The worklet has no `fetch`. The main thread compiles the module and
+passes it to the worklet, which initializes it synchronously using the
+generated glue. Neither generated directory is committed. Vite can
+deduplicate the WebAssembly assets when their contents are identical.
+The build includes Hush's Tract runtime, but never embeds the model bytes.
 
-## Notes
+## Source layout
 
-- The page requests a 48 kHz `AudioContext` for RNNoise and a 16 kHz context for
-  Hush, so the live paths do not resample inside the worklet. The decoded-clip
-  Hush path resamples other rates to 16 kHz and back.
-- The microphone is opened with `echoCancellation`, `noiseSuppression` and
-  `autoGainControl` all disabled — otherwise the browser's own noise suppression
-  would be doing the job this demo is meant to show.
-- Use headphones for the live path, or the output will feed back into the input.
-- Output lags input by one 10 ms frame, plus one frame per unit of lookahead.
-  `denoiseBuffer` compensates for this; the live path does not, since latency is
-  the point there.
-- Hush's `latencySamples` reports its 20 ms algorithmic latency; its streaming
-  frame alignment uses the 10 ms overlap-add synthesis delay.
-- The synthetic sample is deterministic so the demo works offline and always
-  sounds the same. Being harmonic, it flatters a pitch-driven model — load a
-  real recording for a fair impression.
-
-## Layout
-
-- `index.html` — page structure;
-- `src/main.ts` — application wiring and initialization;
-- `src/app/` — focused modules for UI/state, settings, clips, waveforms,
-  playback, and microphone setup;
-- `src/denoise-worklet.ts` — the typed `AudioWorkletProcessor`;
-- `src/style.css` — styling, light and dark;
-- `src/audio-worklet.d.ts` — the missing Web Audio worklet globals;
-- `tsconfig.json` — strict browser-side type checking;
-- `vite.config.ts` — Vite configuration and raw-worklet transpilation;
-- `smoke-test.mjs` — headless verification of the wasm build;
-- `src/pkg/`, `src/pkg-worklet/` — generated, not checked in.
+- [src/app/](src/app/) connects the model, audio pipeline, and UI.
+- [src/denoise-worklet.ts](src/denoise-worklet.ts) runs the realtime path.
+- [smoke-test.mjs](smoke-test.mjs) validates the compiled bindings in Node.
