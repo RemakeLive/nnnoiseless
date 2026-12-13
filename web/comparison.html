@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Compare speech denoising quality and measured CPU performance across nnnoiseless and FastEnhancer models." />
+    <title>Model comparison · nnnoiseless</title>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to results</a>
+    <header class="site-bar">
+      <div class="container bar-inner">
+        <a class="brand" href="./index.html">nnnoiseless</a>
+        <nav aria-label="Main navigation">
+          <a href="./index.html">Audio demo</a>
+          <a href="./comparison.html" aria-current="page">Comparison</a>
+        </nav>
+      </div>
+    </header>
+    <main id="main" class="container">
+      <section class="overview" aria-labelledby="title">
+        <p class="eyebrow">48 kHz · Speech enhancement</p>
+        <h1 id="title">Which denoiser fits your audio?</h1>
+        <p>Compare speech quality on published test sets and processing cost on the AMD BC-250. The best model for a close mic may not be the best one for a reverberant room.</p>
+        <ul class="evidence-key" aria-label="Evidence types">
+          <li class="badge published">Published quality</li>
+          <li class="badge measured">Local CPU measurements</li>
+        </ul>
+      </section>
+      <section class="summary-grid" id="summary" aria-label="At a glance"></section>
+      <section class="published-grid" aria-label="Published evaluations">
+        <article class="panel" id="validation"></article>
+        <article class="panel" id="reverberation"></article>
+      </section>
+      <section class="panel local" aria-labelledby="local-title">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Measured locally</p>
+            <h2 id="local-title">Performance on the BC-250</h2>
+            <p id="local-subtitle"></p>
+          </div>
+          <label for="scenario">Test condition<select id="scenario"></select></label>
+        </div>
+        <div id="local-result" aria-live="polite"></div>
+      </section>
+      <section class="panel method" id="methodology" aria-labelledby="method-title">
+        <p class="eyebrow">Reading the results</p>
+        <h2 id="method-title">What these numbers can tell you</h2>
+        <ul id="limits"></ul>
+      </section>
+    </main>
+    <footer class="container footer">
+      <span>nnnoiseless · Model comparison</span>
+      <a href="https://github.com/nglmercer/nnnoiseless/releases/tag/fastenhancer-students-48k-v1">Download FastEnhancer models</a>
+    </footer>
+    <script type="module" src="/src/comparison/main.ts"></script>
+  </body>
+</html>

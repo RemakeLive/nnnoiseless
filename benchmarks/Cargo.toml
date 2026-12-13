@@ -1,0 +1,16 @@
+[package]
+name = "nnnoiseless-benchmark"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "native_probe"
+path = "native_probe.rs"
+
+[dependencies]
+nnnoiseless = { path = "..", default-features = false }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

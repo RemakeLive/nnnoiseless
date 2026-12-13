@@ -34,6 +34,7 @@ export default defineConfig({
     // from a URL, so it cannot be inlined as a data URI.
     assetsInlineLimit: 0,
     outDir: 'dist',
+    rollupOptions: { input: ['index.html', 'comparison.html'] },
   },
   server: {
     port: 5173,

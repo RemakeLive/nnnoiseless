@@ -7,6 +7,10 @@ and supports a live microphone through an AudioWorklet. RNNoise runs at
 48 kHz. The optional [Hush backend](../docs/hush.md) runs at 16 kHz and
 requires its own model archive.
 
+The [comparison dashboard](../docs/comparison.md) is separate: visit
+`/comparison.html` to see the published evaluations and local CPU results.
+It does not load model files or use the microphone.
+
 ## Requirements
 
 - Rust with the `wasm32-unknown-unknown` target:

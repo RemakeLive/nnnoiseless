@@ -21,7 +21,7 @@ For Rust integration, PCM input, and denoising controls, start with the
 - [Documentation index](docs/README.md): usage, development, and research.
 - [Model catalog](docs/models.md): native RNNoise presets, optional Hush,
   and the separately runnable 48 kHz FastEnhancer Students models.
-- [Browser demo](web/README.md): denoise an audio file or try a microphone.
+- [Browser demo and comparison](web/README.md): try the denoiser or inspect model results.
 
 The Rust crate is BSD-3-Clause ([COPYING](COPYING)). Model terms and
 publication status are documented separately in the [model catalog](docs/models.md).

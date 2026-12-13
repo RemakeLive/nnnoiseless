@@ -1,0 +1,292 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "host": "CachyOS",
+    "cpu": "AMD BC-250",
+    "platform": "x86_64",
+    "cpuAffinity": [
+      6
+    ],
+    "loadAverageEnd": [
+      7.95,
+      11.41,
+      9.02
+    ],
+    "generated_utc": "2026-12-13T23:06:59+00:00",
+    "corpus": "LibriSpeech dev-clean excerpt (four utterances, one speaker)",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://www.openslr.org/12",
+    "inputUrl": "https://huggingface.co/datasets/hf-internal-testing/librispeech_asr_dummy/resolve/9bdb584900393a31cdaf379d9eab732d1f3370ac/clean/librispeech_asr_dummy-validation.parquet",
+    "inputSha256": "fd11276386797f22ccd59b7e6e438fea37681795e08e767d85c2d069fe8ddeb6",
+    "sourceClipIds": [
+      "1272-128104-0000",
+      "1272-128104-0001",
+      "1272-128104-0002",
+      "1272-128104-0003"
+    ],
+    "modelReleaseUrl": "https://github.com/nglmercer/nnnoiseless/releases/tag/fastenhancer-students-48k-v1",
+    "workload": "Recorded read speech, digitally mixed with simulated interference",
+    "notes": "Native release inference and ONNX Runtime CPU (one thread); no microphone, device I/O or listening panel.",
+    "onnxRuntime": "1.32.0",
+    "numpy": "2.5.5",
+    "sampleSeconds": 9.0,
+    "clipSeconds": 2,
+    "clipTailSamples": 12000,
+    "nativeProbeSha256": "0428f2fd76d7e4c64e3ccd0c58f17e6cebfc43fe45c472ea18a2dae35ffd9745",
+    "python": "3.14.10",
+    "ffmpeg": "ffmpeg version n9.1"
+  },
+  "sampleRate": 48000,
+  "repeats": 3,
+  "seed": 20261213,
+  "scenarios": [
+    {
+      "id": "clean",
+      "label": "Clean speech"
+    },
+    {
+      "id": "fan",
+      "label": "Fan-like hum"
+    },
+    {
+      "id": "keyboard",
+      "label": "Keyboard-like clicks"
+    },
+    {
+      "id": "reverb",
+      "label": "Simulated room"
+    }
+  ],
+  "models": [
+    {
+      "id": "rnnoise",
+      "label": "RNNoise (native default)",
+      "sha256": "e6de5fbfadf7ec91d1b24d6a6ccfd0290cb4d8bf555c5eab3ce41506f67a58b1",
+      "hopSamples": 480,
+      "alignmentSamples": 480,
+      "hopP50Ms": 0.039018,
+      "hopP99Ms": 0.242641,
+      "results": [
+        {
+          "scenario": "clean",
+          "clips": 4,
+          "elapsedMs": 10.680308,
+          "rtf": 0.0047468,
+          "clippedSamples": 0,
+          "peak": 0.706731,
+          "inputSiSdrDb": null,
+          "siSdrDb": 16.682387,
+          "deltaSiSdrDb": null
+        },
+        {
+          "scenario": "fan",
+          "clips": 4,
+          "elapsedMs": 10.757567,
+          "rtf": 0.00478114,
+          "clippedSamples": 0,
+          "peak": 0.880866,
+          "inputSiSdrDb": -0.089374,
+          "siSdrDb": 1.908489,
+          "deltaSiSdrDb": 1.997863
+        },
+        {
+          "scenario": "keyboard",
+          "clips": 4,
+          "elapsedMs": 9.553548,
+          "rtf": 0.00424602,
+          "clippedSamples": 0,
+          "peak": 0.757688,
+          "inputSiSdrDb": 5.002481,
+          "siSdrDb": 9.044186,
+          "deltaSiSdrDb": 4.041705
+        },
+        {
+          "scenario": "reverb",
+          "clips": 4,
+          "elapsedMs": 9.854319,
+          "rtf": 0.0043797,
+          "clippedSamples": 0,
+          "peak": 0.951617,
+          "inputSiSdrDb": 3.085513,
+          "siSdrDb": 3.039345,
+          "deltaSiSdrDb": -0.046169
+        }
+      ]
+    },
+    {
+      "id": "medium-speech-v9",
+      "label": "medium-speech-v9",
+      "sha256": "215aa4308321ffb2d5beb08320df4e6b2570033dd9b52b7f80fd666d812da315",
+      "hopSamples": 320,
+      "alignmentSamples": 704,
+      "hopP50Ms": 5.000551,
+      "hopP99Ms": 11.725258,
+      "results": [
+        {
+          "scenario": "clean",
+          "clips": 4,
+          "elapsedMs": 1850.503752,
+          "rtf": 0.82244611,
+          "clippedSamples": 0,
+          "peak": 0.66939,
+          "inputSiSdrDb": null,
+          "siSdrDb": 44.587268,
+          "deltaSiSdrDb": null
+        },
+        {
+          "scenario": "fan",
+          "clips": 4,
+          "elapsedMs": 1979.466848,
+          "rtf": 0.87976304,
+          "clippedSamples": 0,
+          "peak": 0.710066,
+          "inputSiSdrDb": -0.089374,
+          "siSdrDb": 6.295726,
+          "deltaSiSdrDb": 6.385099
+        },
+        {
+          "scenario": "keyboard",
+          "clips": 4,
+          "elapsedMs": 1778.636951,
+          "rtf": 0.79050531,
+          "clippedSamples": 0,
+          "peak": 0.42818,
+          "inputSiSdrDb": 5.002481,
+          "siSdrDb": 22.64422,
+          "deltaSiSdrDb": 17.641739
+        },
+        {
+          "scenario": "reverb",
+          "clips": 4,
+          "elapsedMs": 1650.879123,
+          "rtf": 0.73372405,
+          "clippedSamples": 0,
+          "peak": 0.875986,
+          "inputSiSdrDb": 3.085513,
+          "siSdrDb": 3.74121,
+          "deltaSiSdrDb": 0.655697
+        }
+      ]
+    },
+    {
+      "id": "rts",
+      "label": "rts",
+      "sha256": "f91f3c61167415a5db5421b0147489c473f0730e810349aeec8115cd6f4968d5",
+      "hopSamples": 320,
+      "alignmentSamples": 704,
+      "hopP50Ms": 4.874078,
+      "hopP99Ms": 8.659932,
+      "results": [
+        {
+          "scenario": "clean",
+          "clips": 4,
+          "elapsedMs": 1744.041723,
+          "rtf": 0.77512965,
+          "clippedSamples": 0,
+          "peak": 0.70191,
+          "inputSiSdrDb": null,
+          "siSdrDb": 39.648828,
+          "deltaSiSdrDb": null
+        },
+        {
+          "scenario": "fan",
+          "clips": 4,
+          "elapsedMs": 1664.330459,
+          "rtf": 0.73970243,
+          "clippedSamples": 0,
+          "peak": 0.757339,
+          "inputSiSdrDb": -0.089374,
+          "siSdrDb": 10.398806,
+          "deltaSiSdrDb": 10.488179
+        },
+        {
+          "scenario": "keyboard",
+          "clips": 4,
+          "elapsedMs": 1737.941174,
+          "rtf": 0.7724183,
+          "clippedSamples": 0,
+          "peak": 0.439281,
+          "inputSiSdrDb": 5.002481,
+          "siSdrDb": 21.473613,
+          "deltaSiSdrDb": 16.471131
+        },
+        {
+          "scenario": "reverb",
+          "clips": 4,
+          "elapsedMs": 1759.120298,
+          "rtf": 0.78183124,
+          "clippedSamples": 0,
+          "peak": 0.745794,
+          "inputSiSdrDb": 3.085513,
+          "siSdrDb": 7.843543,
+          "deltaSiSdrDb": 4.75803
+        }
+      ]
+    },
+    {
+      "id": "dry",
+      "label": "dry",
+      "sha256": "d35280a6c1aca6b7f89d97df8a2db44acdd15dde39bf7921b05d74f733003660",
+      "hopSamples": 320,
+      "alignmentSamples": 704,
+      "hopP50Ms": 4.087798,
+      "hopP99Ms": 6.389363,
+      "results": [
+        {
+          "scenario": "clean",
+          "clips": 4,
+          "elapsedMs": 1569.476042,
+          "rtf": 0.69754491,
+          "clippedSamples": 0,
+          "peak": 0.700709,
+          "inputSiSdrDb": null,
+          "siSdrDb": 22.222054,
+          "deltaSiSdrDb": null
+        },
+        {
+          "scenario": "fan",
+          "clips": 4,
+          "elapsedMs": 1512.419167,
+          "rtf": 0.6721863,
+          "clippedSamples": 0,
+          "peak": 0.683091,
+          "inputSiSdrDb": -0.089374,
+          "siSdrDb": 9.150305,
+          "deltaSiSdrDb": 9.239679
+        },
+        {
+          "scenario": "keyboard",
+          "clips": 4,
+          "elapsedMs": 1441.255517,
+          "rtf": 0.64055801,
+          "clippedSamples": 0,
+          "peak": 0.426768,
+          "inputSiSdrDb": 5.002481,
+          "siSdrDb": 18.939291,
+          "deltaSiSdrDb": 13.93681
+        },
+        {
+          "scenario": "reverb",
+          "clips": 4,
+          "elapsedMs": 1287.039544,
+          "rtf": 0.57201757,
+          "clippedSamples": 0,
+          "peak": 0.723559,
+          "inputSiSdrDb": 3.085513,
+          "siSdrDb": 6.662186,
+          "deltaSiSdrDb": 3.576672
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "One recorded speaker; fan-like noise, keyboard-like clicks and room echoes are simulated, not hardware recordings.",
+    "SI-SDR measures similarity to dry speech, not listening preference. Clean input has no finite baseline; its delta is omitted.",
+    "Clip time is median across clips of the median of repeated offline processing loops; RTF is clip processing time divided by clip duration.",
+    "Per-hop values time inference calls and include language/runtime overhead, not input/output device scheduling.",
+    "Algorithmic alignment delay is not measured end-to-end microphone latency.",
+    "Clipping counts pre-PCM samples at or above full scale once per clip, before export.",
+    "Shared desktop under other workloads; these timings are indicative, not an idle-host throughput baseline.",
+    "No acoustic ranking across different corpora; training-data overlap was not assessed."
+  ]
+}
