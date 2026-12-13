@@ -214,6 +214,7 @@ select:hover { background: #f7fae8; }
 .data-drawer { border-top: 1px solid var(--line); }
 .data-drawer summary { font-size: .82rem; font-weight: 800; padding-block: .64rem; cursor: pointer; width: fit-content; }
 .data-drawer summary:hover { color: var(--accent-dark); }
+.timing-note { color: var(--muted); font-size: .78rem; margin-bottom: .55rem; }
 .scroll { overflow-x: auto; max-width: 100%; border: 1px solid var(--line); margin-bottom: .65rem; }
 table { border-collapse: collapse; width: 100%; min-width: max-content; text-align: left; font-size: .78rem; }
 th, td { padding: .5rem .68rem; border-bottom: 1px solid var(--line); }

@@ -53,20 +53,28 @@ export function tradeoffChart(points: Point[]): HTMLElement {
     });
     if (neighbors.length < 2) return;
 
-    const centerX = origin.x > (left + right) / 2 ? 123 : 408;
-    const centerY = 60;
-    const nearest = Math.min(...neighbors.filter(p => p.i !== index).map(p => Math.hypot(p.dx, p.dy)));
-    const zoom = Math.min(5, Math.max(2, Math.ceil(19 / Math.max(nearest, 1))));
-    const padding = 58;
-    const edgeX = centerX < origin.x ? centerX + padding : centerX - padding;
+    const centerX = origin.x > (left + right) / 2 ? 137 : 396;
+    const box = { top: 20, width: 152, height: 136 };
+    const pad = 16;
+    const labelHeight = 24;
+    const minX = Math.min(...neighbors.map(n => n.dx)), maxX = Math.max(...neighbors.map(n => n.dx));
+    const minY = Math.min(...neighbors.map(n => n.dy)), maxY = Math.max(...neighbors.map(n => n.dy));
+    const centerDx = (minX + maxX) / 2, centerDy = (minY + maxY) / 2;
+    const centerY = box.top + (box.height + labelHeight) / 2;
+    // Fit the complete cluster, including marker radii and the title, before scaling it.
+    const fit = Math.min(5, (box.width - 2 * pad) / Math.max(maxX - minX, 1),
+      (box.height - labelHeight - 2 * pad) / Math.max(maxY - minY, 1));
+    const zoom = Math.floor(fit * 10) / 10;
+    const edgeX = centerX + Math.sign(origin.x - centerX) * box.width / 2;
     loupe.append(
       svg('line', { x1: origin.x, y1: origin.y, x2: edgeX, y2: centerY, class: 'loupe-anchor' }),
-      svg('rect', { x: centerX - padding, y: 20, width: padding * 2, height: 91, class: 'loupe-frame' }),
-      svg('text', { x: centerX, y: 34, 'text-anchor': 'middle', class: 'loupe-label' }, 'ZOOM ×' + zoom),
+      svg('rect', { x: centerX - box.width / 2, y: box.top, width: box.width, height: box.height, class: 'loupe-frame' }),
+      svg('text', { x: centerX, y: box.top + 15, 'text-anchor': 'middle', class: 'loupe-label' }, 'ZOOM ×' + zoom),
     );
-    for (const p of [...neighbors.filter(p => p.i !== index), neighbors.find(p => p.i === index)!]) {
-      const cx = centerX + p.dx * zoom, cy = centerY + 8 + p.dy * zoom;
-      if (Math.abs(cx - centerX) > 47 || cy < 45 || cy > 101) continue;
+    const stacked = [...neighbors].sort((a, b) => Number(a.i === index) - Number(b.i === index));
+    for (const p of stacked) {
+      const cx = centerX + (p.dx - centerDx) * zoom;
+      const cy = centerY + (p.dy - centerDy) * zoom;
       const badge = svg('g', { class: 'tradeoff-dot loupe-dot', transform: 'translate(' + cx + ',' + cy + ')',
         'data-tone': visible[p.i].tone ?? 'v9' });
       if (p.i === index) badge.setAttribute('data-selected', '');

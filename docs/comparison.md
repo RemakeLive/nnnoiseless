@@ -10,7 +10,7 @@ output SI-SDR, or the change in SI-SDR relative to unprocessed input.
 The speed-versus-quality plot shows both measurements for each model on
 the same axes. Select a model to highlight its marker and zoom in when
 nearby points overlap. Open **Exact measurements** or **Frame timing and alignment**
-for the underlying values. The two published charts use different test
+for the underlying values. Hop percentiles pool all conditions and timed\npasses. The two published charts use different test
 sets and are shown separately.
 
 The illustrated waveform in the header is not a recording or a benchmark
@@ -76,8 +76,9 @@ python -m pip install -r benchmarks/requirements.txt
 cargo build --locked --release --manifest-path benchmarks/Cargo.toml
 
 # Replace the paths below with your downloaded parquet and extracted bundle.
+# Pick an allowed logical CPU; the checked-in run used CPU 6.
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
-python benchmarks/compare.py \
+taskset -c 6 python benchmarks/compare.py \
   --speech /path/to/librispeech_asr_dummy-validation.parquet \
   --assets /path/to/fastenhancer-students-48k-v1 \
   --native benchmarks/target/release/native_probe \

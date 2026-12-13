@@ -153,13 +153,15 @@ function localSection(): void {
         format(run.siSdrDb, 2, ' dB'), signed(run.deltaSiSdrDb), String(run.clippedSamples)]),
       'Detailed local measurements',
     ));
-    const frames = disclosure('Frame timing and alignment', table(
+    const timeDetails = element('div');
+    timeDetails.append(element('p', 'Hop p50 and p99 pool all test conditions and timed passes.', 'timing-note'), table(
       ['Model', 'Hop', 'Hop p50', 'Hop p99', 'Alignment delay'],
       items.map(({ model }) => [modelName(model), format(model.hopSamples / local.sampleRate * 1000, 2, ' ms'),
         format(model.hopP50Ms, 3, ' ms'), format(model.hopP99Ms, 3, ' ms'),
         format(model.alignmentSamples / local.sampleRate * 1000, 2, ' ms')]),
       'Per-hop timings and model alignment',
     ));
+    const frames = disclosure('Frame timing and alignment', timeDetails);
     [measurements.open, frames.open] = [open[0] ?? false, open[1] ?? false];
     const details = element('div', undefined, 'local-drawers');
     details.append(measurements, frames);
@@ -181,10 +183,12 @@ function methodology(): void {
   const limits = mount('limits');
   const p99 = local.models.filter((m) => m.hopP99Ms != null && m.hopP99Ms > m.hopSamples / local.sampleRate * 1000)
     .map(modelName).join(' and ');
+  const cpuCount = local.provenance.cpuAffinity.length;
+  const affinity = cpuCount === 1 ? 'one logical CPU' : cpuCount + ' allowed logical CPUs';
   const entries = [
     ['Comparable within this page', 'Local tests use the same four LibriSpeech utterances from one speaker across all four models. The separate published tests do not include RNNoise.'],
-    ['Not capture-to-playback', p99 ? p99 + ' exceeded their hop budget at p99 in this run, even though their throughput averaged below 1.0 RTF.' : 'Throughput does not establish a microphone-to-speaker latency guarantee.'],
-    ['Reproducible, not representative', 'The BC-250 run used one logical CPU on a shared machine. There was no microphone capture, device playback or listening panel. “—” means unavailable or not applicable.'],
+    ['Not capture-to-playback', p99 ? p99 + ' exceeded their hop budget at p99 in this run, even though the reported median RTFs are below 1.0.' : 'Throughput does not establish a microphone-to-speaker latency guarantee.'],
+    ['Reproducible, not representative', 'The ' + local.provenance.cpu + ' run used ' + affinity + '. There was no microphone capture, device playback or listening panel. “—” means unavailable or not applicable.'],
   ];
   for (const [title, description] of entries) {
     const li = element('li');
