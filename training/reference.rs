@@ -12,8 +12,13 @@ fn predict_cache() {
         assert_eq!(model.to_bytes(), bytes);
     }
     let output = std::env::var("NNN_OUTPUT_DIR").unwrap_or_else(|_| "training/cache".into());
+    let input = std::env::var("NNN_CACHE_DIR").unwrap_or_else(|_| "training/cache".into());
+    let selected = std::env::var("NNN_SPLIT").ok();
     for split in ["val", "test"] {
-        let path = format!("training/cache/{split}");
+        if selected.as_deref().is_some_and(|s| s != split) {
+            continue;
+        }
+        let path = format!("{input}/{split}");
         let data = std::fs::read(format!("{path}.f32")).unwrap();
         assert_eq!(data.len() % (65 * 4 * 2000), 0);
         let file = std::fs::File::create(format!("{output}/{split}.pred")).unwrap();

@@ -18,7 +18,7 @@ if __name__ == "__main__":
     saved = torch.load(path, map_location="cpu", weights_only=True)
     if saved["validation"] != best["validation"] or saved["step"] != best["step"]:
         raise ValueError("Checkpoint does not match the metrics log")
-    model = Model()
+    model = Model(descriptors=saved.get("descriptors"))
     model.load_state_dict(saved["model"])
     model.export(args.output)
     print(path, saved["validation"], "->", args.output)

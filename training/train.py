@@ -1,5 +1,6 @@
 """Fine-tune the shipped model on CUDA, selecting checkpoints after i8 rounding."""
 import argparse
+import copy
 import json
 from pathlib import Path
 import time
@@ -14,15 +15,22 @@ CHUNK = 50
 STEPS = 2000 // CHUNK
 
 
-def capture(model, batch):
+def capture(model, batch, spectral_loss=None):
     # Only forward + backward are captured. Warmup never steps the optimizer.
-    rows = torch.zeros(CHUNK, batch, 65, device="cuda")
-    state = [torch.zeros(batch, n, device="cuda") for n in (24, 48, 96)]
+    rows = torch.zeros(CHUNK, batch, 65 + (66 if spectral_loss else 0), device="cuda")
+    state = [torch.zeros(batch, n, device="cuda") for n in model.state_sizes]
+
+    if spectral_loss:
+        state.append(torch.zeros(batch, 22, device="cuda"))
 
     def backward():
         model.zero_grad(set_to_none=True)
-        pred, new = model(rows[..., :42], rows[..., 64:] >= 0, state, qat=True)
-        value = loss(pred, rows[..., 42:])
+        pred, new = model(rows[..., :42], rows[..., 64:65] >= 0, state[:3], qat=True)
+        if spectral_loss:
+            value, previous = spectral_loss(pred, rows[..., 42:65], rows[..., 65:], state[3])
+            new = (*new, previous)
+        else:
+            value = loss(pred, rows[..., 42:])
         value.backward()
         return value.detach(), [h.detach() for h in new]
 
@@ -55,8 +63,8 @@ def train(args):
     rng = np.random.default_rng(SEED)
     data = cache("train")
     val = torch.tensor(cache("val")).transpose(0, 1).contiguous()
-    model = Model().cuda()
-    check = Model()
+    check = Model.fresh(args.widths) if args.widths else Model(args.initial)
+    model = copy.deepcopy(check).cuda()
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr, fused=True)
     out = Path("training/checkpoints") / args.run
     out.mkdir(parents=True)
@@ -99,7 +107,8 @@ def train(args):
         history = torch.stack(losses).tolist()
         score = validation()
         checkpoint = out / f"step-{total}.pt"
-        torch.save(dict(model=model.state_dict(), optimizer=optimizer.state_dict(),
+        torch.save(dict(model=model.state_dict(), descriptors=model.descriptors,
+                        optimizer=optimizer.state_dict(),
                         step=total, rng=rng.bit_generator.state, args=vars(args),
                         validation=score), checkpoint)
         if score < best:
@@ -123,4 +132,7 @@ if __name__ == "__main__":
     parser.add_argument("--every", type=int, default=8, help="groups per checkpoint")
     parser.add_argument("--batch", type=int, default=64)
     parser.add_argument("--lr", type=float, default=0.00015)
+    init = parser.add_mutually_exclusive_group()
+    init.add_argument("--initial", default="src/weights.rnn")
+    init.add_argument("--widths", nargs=4, type=int, metavar=("DENSE", "VAD", "NOISE", "DENOISE"))
     train(parser.parse_args())

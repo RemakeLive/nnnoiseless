@@ -254,6 +254,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .required(false)
                 .validator(parse_positive::<u16>))
         .arg(arg!(--model <PATH> "path to a custom model file").required(false))
+        .arg(arg!(--preset <NAME> "use an optional RNNoise model (default: original)")
+                .required(false)
+                .possible_values(["fast", "balanced", "best"])
+                .conflicts_with("model"))
         .arg(arg!(--"max-attenuation" <DB> "limit suppression to this many dB, leaving a noise floor (default: unlimited)")
                 .required(false)
                 .validator(|s| s.parse::<f32>().map(|_| ())))
@@ -330,6 +334,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let model = if let Some(model_path) = matches.value_of("model") {
         let data = std::fs::read(model_path).context("Failed to open model file")?;
         RnnModel::from_bytes(&data).context("Failed to parse model file")?
+    } else if let Some(preset) = matches.value_of("preset") {
+        let bytes: &[u8] = match preset {
+            "fast" => include_bytes!("../training/variant-small.rnn"),
+            "balanced" => include_bytes!("../training/candidate-balanced.rnn"),
+            "best" => include_bytes!("../training/variant-large.rnn"),
+            _ => unreachable!("validated by clap"),
+        };
+        RnnModel::from_static_bytes(bytes).context("Failed to parse preset")?
     } else {
         RnnModel::default()
     };

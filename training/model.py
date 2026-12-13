@@ -8,9 +8,57 @@ from torch import nn
 
 BASE = Path("src/weights.rnn")
 HEADER = struct.pack("<4sHH", b"NNNM", 2, 6)
-# kind, activation, inputs, units
-LAYERS = [(0, 0, 42, 24), (1, 2, 24, 24), (1, 2, 90, 48),
-          (1, 2, 114, 96), (0, 1, 96, 22), (0, 1, 24, 1)]
+V2_LAYER = struct.Struct("<BBII")
+KINDS = (0, 1, 1, 1, 0, 0)
+ACTIVATIONS = (torch.tanh, torch.sigmoid, torch.relu)
+
+
+def architecture(widths, activations=(0, 2, 2, 2, 1, 1)):
+    d, v, n, s = widths
+    inputs = (42, d, 42+d+v, 42+v+n, s, v)
+    outputs = (d, v, n, s, 22, 1)
+    if any(not isinstance(x, int) or not 1 <= x <= 4096 for x in inputs + outputs):
+        raise ValueError("Invalid layer dimensions")
+    if len(activations) != 6 or any(a not in range(3) for a in activations):
+        raise ValueError("Invalid activation")
+    return tuple(zip(KINDS, activations, inputs, outputs))
+
+
+def shapes(kind, inputs, n):
+    return ((inputs, 3*n), (n, 3*n), (3*n,)) if kind else ((inputs, n), (n,))
+
+
+def decode(data):
+    v2 = data.startswith(b"NNNM")
+    if v2 and not data.startswith(HEADER):
+        raise ValueError("Invalid version or layer count")
+    pos = len(HEADER) if v2 else 0
+    descriptors, arrays = [], []
+    for kind in KINDS:
+        if v2:
+            if pos + V2_LAYER.size > len(data):
+                raise ValueError("Truncated v2 layer")
+            tag, act, inputs, n = V2_LAYER.unpack_from(data, pos)
+            pos += V2_LAYER.size
+            if tag != kind or not (1 <= inputs <= 4096 and 1 <= n <= 4096):
+                raise ValueError("Invalid v2 layer")
+        else:
+            inputs, n, act = data[pos:pos+3]
+            pos += 3
+            if not (1 <= inputs <= 127 and 1 <= n <= 127):
+                raise ValueError("Invalid legacy layer")
+        descriptors.append((kind, act, inputs, n))
+        layer = []
+        for shape in shapes(kind, inputs, n):
+            values = np.frombuffer(data, np.int8, int(np.prod(shape)), pos)
+            pos += values.size
+            layer.append(values.reshape(shape))
+        arrays.append(layer)
+    expected = architecture([desc[3] for desc in descriptors[:4]],
+                            [desc[1] for desc in descriptors])
+    if tuple(descriptors) != expected or pos != len(data):
+        raise ValueError("Inconsistent dimensions or trailing data")
+    return expected, arrays
 
 
 def quantize(x):
@@ -18,33 +66,40 @@ def quantize(x):
 
 
 class Model(nn.Module):
-    def __init__(self, path=BASE):
+    def __init__(self, path=BASE, *, descriptors=None):
         super().__init__()
-        data = Path(path).read_bytes()
-        v2 = data.startswith(HEADER)
-        pos = len(HEADER) if v2 else 0
+        if descriptors is None:
+            descriptors, arrays = decode(Path(path).read_bytes())
+        else:
+            arrays = None
+        self.descriptors = descriptors
+        self.state_sizes = tuple(desc[3] for desc in descriptors[1:4])
         self.layers = nn.ModuleList()
-        for kind, act, inputs, n in LAYERS:
-            header = (struct.pack("<BBII", kind, act, inputs, n) if v2
-                      else bytes([inputs, n, act]))
-            if not data.startswith(header, pos):
-                raise ValueError(f"Incompatible layer at offset {pos}")
-            pos += len(header)
-            shapes = [(inputs, 3*n), (n, 3*n), (3*n,)] if kind else [(inputs, n), (n,)]
+        for i, (kind, _, inputs, n) in enumerate(descriptors):
             layer = nn.ParameterList()
-            for shape in shapes:
-                values = np.frombuffer(data, np.int8, int(np.prod(shape)), pos)
-                pos += values.size
-                layer.append(nn.Parameter(torch.tensor(values.reshape(shape), dtype=torch.float32) / 256))
+            for j, shape in enumerate(shapes(kind, inputs, n)):
+                if arrays is None:
+                    param = torch.zeros(shape)
+                    if param.ndim == 2:
+                        nn.init.xavier_uniform_(param)
+                else:
+                    param = torch.tensor(arrays[i][j], dtype=torch.float32) / 256
+                layer.append(nn.Parameter(param))
             self.layers.append(layer)
-        if pos != len(data):
-            raise ValueError("Trailing weight data")
 
-    def export(self, path):
+    @classmethod
+    def fresh(cls, widths, **kwargs):
+        return cls(descriptors=architecture(widths, **kwargs))
+
+    def export(self, path, *, legacy=False):
+        if legacy and any(max(desc[2:]) > 127 for desc in self.descriptors):
+            raise ValueError("Too wide for v1")
         with Path(path).open("wb") as f:
-            f.write(HEADER)
-            for desc, layer in zip(LAYERS, self.layers):
-                f.write(struct.pack("<BBII", *desc))
+            if not legacy:
+                f.write(HEADER)
+            for desc, layer in zip(self.descriptors, self.layers):
+                _, act, inputs, n = desc
+                f.write(bytes((inputs, n, act)) if legacy else V2_LAYER.pack(*desc))
                 for p in layer:
                     f.write(quantize(p.detach()).to(torch.int8).cpu().numpy().tobytes())
 
@@ -55,27 +110,28 @@ class Model(nn.Module):
                 yield p + (quantize(p)/256 - p).detach() if qat else p
 
         if state is None:
-            state = [x.new_zeros(x.shape[1], n) for n in (24, 48, 96)]
+            state = [x.new_zeros(x.shape[1], n) for n in self.state_sizes]
         dense, voice, noise, suppress, gains, vad = map(weights, self.layers)
         w, b = dense
-        d = torch.tanh(x @ w + b)
-        v = gru(d, valid, state[0], *voice)
-        n = gru(torch.cat((d, v, x), -1), valid, state[1], *noise)
-        s = gru(torch.cat((v, n, x), -1), valid, state[2], *suppress)
+        act = [ACTIVATIONS[desc[1]] for desc in self.descriptors]
+        d = act[0](x @ w + b)
+        v = gru(d, valid, state[0], *voice, act[1])
+        n = gru(torch.cat((d, v, x), -1), valid, state[1], *noise, act[2])
+        s = gru(torch.cat((v, n, x), -1), valid, state[2], *suppress, act[3])
         wg, bg = gains
         wv, bv = vad
-        pred = torch.cat((s @ wg + bg, v @ wv + bv), -1).sigmoid()
+        pred = torch.cat((act[4](s @ wg + bg), act[5](v @ wv + bv)), -1)
         return pred * valid, (v[-1], n[-1], s[-1])
 
 
-def gru(x, valid, h, w, recurrent, bias):
+def gru(x, valid, h, w, recurrent, bias, activation):
     n = h.shape[-1]
     gates, candidate = recurrent.split([2*n, n], -1)
     rows = []
     for xt, active in zip((x @ w + bias).unbind(), valid.unbind()):
         zr, c = xt.split([2*n, n], -1)
         z, r = (zr + h @ gates).sigmoid().chunk(2, -1)
-        c = torch.relu(c + (r * h) @ candidate)
+        c = activation(c + (r * h) @ candidate)
         h = torch.where(active, z*h + (1-z)*c, h)
         rows.append(h)
     return torch.stack(rows)
@@ -111,31 +167,41 @@ def predict(model, rows, qat=False):
     return torch.cat(predictions)
 
 
-if __name__ == "__main__":
-    import json
+def parity(path, split, rows, folder, output):
+    """Check one split, with both Rust and PyTorch reading the same feature cache."""
     import os
     import subprocess
     import sys
 
-    torch.set_num_threads(1)
-    path = sys.argv[1]
     model = Model(path)
-    output = Path(os.getenv("NNN_OUTPUT_DIR", "training/cache"))
-    # Refresh both .pred files from the same weights before comparing.
     subprocess.run(["cargo", "test", "--locked", "--release", "--lib", "predict_cache",
-                    "--", "--ignored"], env=dict(os.environ, NNN_MODEL=path),
-                   stdout=sys.stderr, check=True)
-    scores = {}
-    for split in ("val", "test"):
-        rows = torch.tensor(cache(split)).transpose(0, 1).contiguous()
-        pred = predict(model, rows)
-        ref = np.fromfile(output / f"{split}.pred", "<f4").reshape(-1, 2000, 23)
-        ref = torch.from_numpy(ref).transpose(0, 1)
-        diff = (pred-ref).abs()
-        torch.testing.assert_close(pred, ref, atol=1e-3, rtol=0)
-        active = rows[..., 64] >= 0
-        vad_error = ref[..., 22] - rows[..., 64]
-        scores[split] = dict(rust_loss=loss(ref, rows[..., 42:]).item(),
-                             vad_mse=vad_error[active].square().mean().item(),
-                             mae=diff.mean().item(), max_error=diff.max().item())
+                    "--", "--ignored"], env=dict(os.environ, NNN_MODEL=str(path),
+                    NNN_SPLIT=split, NNN_CACHE_DIR=str(folder), NNN_OUTPUT_DIR=str(output)),
+                    stdout=sys.stderr, check=True)
+    rows = torch.tensor(rows).transpose(0, 1).contiguous()
+    pred = predict(model, rows)
+    ref = np.fromfile(output / f"{split}.pred", "<f4").reshape(-1, 2000, 23)
+    ref = torch.from_numpy(ref).transpose(0, 1)
+    diff = (pred-ref).abs()
+    torch.testing.assert_close(pred, ref, atol=1e-3, rtol=0)
+    active = rows[..., 64] >= 0
+    vad_error = ref[..., 22] - rows[..., 64]
+    return dict(rust_loss=loss(ref, rows[..., 42:]).item(),
+                vad_mse=vad_error[active].square().mean().item(),
+                mae=diff.mean().item(), max_error=diff.max().item())
+
+
+if __name__ == "__main__":
+    import argparse
+    import json
+    import os
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("path", type=Path)
+    parser.add_argument("--split", choices=("val", "test"))
+    args = parser.parse_args()
+    torch.set_num_threads(1)
+    output = Path(os.getenv("NNN_OUTPUT_DIR", "training/cache"))
+    splits = [args.split] if args.split else ["val", "test"]
+    scores = {s: parity(args.path, s, cache(s), Path("training/cache"), output) for s in splits}
     print(json.dumps(scores, indent=2, allow_nan=False))
