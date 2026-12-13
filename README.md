@@ -18,7 +18,7 @@ For Rust integration, PCM input, and denoising controls, start with the
 
 ## Model comparison
 
-[![Published speech quality and local BC-250 processing cost charts. Speech v9 leads the published student scores; RNNoise processes the simulated fan condition fastest.](docs/assets/model-comparison.svg)](docs/comparison.md)
+[![Two separate benchmarks: Speech v9 leads the published student speech scores, and RNNoise is fastest on the simulated fan test on the BC-250. Published speech scores do not include RNNoise.](docs/assets/model-comparison.svg)](docs/comparison.md)
 
 See the [comparison guide](docs/comparison.md) for the interactive dashboard and methodology.
 
