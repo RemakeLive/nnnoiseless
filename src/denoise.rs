@@ -269,11 +269,18 @@ impl<'model> DenoiseState<'model> {
                 crate::interp_band_gain(&mut gf[..], &self.gains[..]);
                 self.feat.apply_gain(&gf);
             }
-            self.feat.frame_synthesis(output);
+            self.finish_frame(output);
             return self.vad_scratch;
         }
 
         self.synthesize_delayed(output, silence)
+    }
+
+    fn finish_frame(&mut self, output: &mut [f32]) {
+        if self.params.phase_compensation_enabled() {
+            self.feat.compensate_phase();
+        }
+        self.feat.frame_synthesis(output);
     }
 
     /// The lookahead path: hold each spectrum back for a few frames and apply the largest gain
@@ -309,7 +316,7 @@ impl<'model> DenoiseState<'model> {
             crate::interp_band_gain(&mut gf[..], &combined[..]);
             self.feat.apply_gain(&gf);
         }
-        self.feat.frame_synthesis(output);
+        self.finish_frame(output);
 
         // The frame we just emitted entered the delay line `look` frames ago.
         let emitted_vad = self.vad_ring[(self.ring_pos + 1) % (look + 1)];
@@ -431,6 +438,31 @@ mod tests {
             out
         };
         assert_eq!(a, b);
+    }
+
+    #[test]
+    fn phase_only_changes_synthesis() {
+        let input = speech_like(24000);
+        for look in [0, 2, 4] {
+            let params = DenoiseParams::default().lookahead(look);
+            assert_eq!(
+                run(params, &input),
+                run(params.phase_compensation(false), &input)
+            );
+            let mut a = DenoiseState::with_params(params);
+            let mut b = DenoiseState::with_params(params.phase_compensation(true));
+            assert_eq!(a.latency_frames(), b.latency_frames());
+            let mut x = [0.; FRAME_SIZE];
+            let mut y = x;
+            let mut different = false;
+            for f in input.chunks_exact(FRAME_SIZE) {
+                assert_eq!(a.process_frame(&mut x, f), b.process_frame(&mut y, f));
+                assert_eq!(a.gains, b.gains);
+                assert!(y.iter().all(|v| v.is_finite()));
+                different |= x != y;
+            }
+            assert!(different);
+        }
     }
 
     /// A gain floor must actually stop the denoiser from suppressing all the way down.

@@ -264,6 +264,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .arg(arg!(--"vad-threshold" <PROB> "attenuate frames whose speech probability is below this (0..1, default 0)")
                 .required(false)
                 .validator(|s| s.parse::<f32>().map(|_| ())))
+        .arg(arg!(--"phase-compensation" "compensate high-pass phase during synthesis (experimental)"))
         .arg(arg!(--lookahead <FRAMES> "look this many 10ms frames ahead to protect speech onsets (default 0)")
                 .required(false)
                 .validator(|s| s.parse::<usize>().map(|_| ())))
@@ -346,7 +347,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         RnnModel::default()
     };
 
-    let mut params = DenoiseParams::default();
+    let mut params =
+        DenoiseParams::default().phase_compensation(matches.is_present("phase-compensation"));
     if let Some(db) = matches.value_of("max-attenuation") {
         params = params.max_attenuation_db(db.parse()?);
     }

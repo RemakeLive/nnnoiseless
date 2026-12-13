@@ -316,6 +316,29 @@ impl DenoiseFeatures {
         false
     }
 
+    pub(crate) fn compensate_phase(&mut self) {
+        // H(z) at each bin centre. Rotate by conj(H)/|H|, without inverting
+        // its attenuation. DC has no phase and Nyquist must stay real.
+        static ROTATIONS: std::sync::OnceLock<[Complex; FREQ_SIZE]> = std::sync::OnceLock::new();
+        let rotations = ROTATIONS.get_or_init(|| {
+            let hp = crate::util::BIQUAD_HP;
+            std::array::from_fn(|k| {
+                if k == 0 || k == FREQ_SIZE - 1 {
+                    return Complex::new(1., 0.);
+                }
+                let angle = -std::f64::consts::TAU * k as f64 / WINDOW_SIZE as f64;
+                let z = realfft::num_complex::Complex64::from_polar(1., angle);
+                let poly = |c: [f32; 2]| 1. + z * (c[0] as f64 + z * c[1] as f64);
+                let h = poly(hp.b) / poly(hp.a);
+                let r = h.conj() / h.norm();
+                Complex::new(r.re as f32, r.im as f32)
+            })
+        });
+        for (x, r) in self.x.iter_mut().zip(rotations) {
+            *x *= r;
+        }
+    }
+
     /// Applies a filter to the audio, attenuating pitches that have poor correlation with the
     /// pitch-lagged signal.
     pub fn pitch_filter(&mut self, gain: &[f32; NB_BANDS]) {

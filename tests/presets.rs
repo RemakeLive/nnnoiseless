@@ -46,6 +46,7 @@ fn default_and_presets_match_explicit_files() {
     };
     let default = render(&[]);
     assert!(default == render(&["--model", "src/weights.rnn"]));
+    assert!(default != render(&["--phase-compensation"]));
     for (preset, path) in [
         ("fast", "training/variant-small.rnn"),
         ("balanced", "training/candidate-balanced.rnn"),
