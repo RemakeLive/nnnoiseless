@@ -1,3 +1,4 @@
+import { publishedComparison } from './frontier';
 import './style.css';
 import evidence from './published.json';
 import local from './bc250.json';
@@ -34,8 +35,8 @@ function drawWhenVisible(root: Element): void {
 
 function summary(): void {
   const data = [
-    [String(local.models.length), 'Models', 'RNNoise + 3 FastEnhancer variants'],
-    [String(local.scenarios.length), 'Conditions', 'Clean, fan, keyboard and room'],
+    [String(local.models.length), 'Local models', 'RNNoise + 3 FastEnhancer variants'],
+    [String(local.scenarios.length), 'Local conditions', 'Clean, fan, keyboard and room'],
     [String(validation.clips), 'Published samples', 'VoiceBank–DEMAND p257'],
   ];
   const nodes = data.map(([value, title, description]) => {
@@ -203,6 +204,7 @@ function methodology(): void {
 
 drawIllustrativeSignal();
 summary();
+publishedComparison();
 localSection();
 publishedBars();
 methodology();
