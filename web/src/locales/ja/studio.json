@@ -49,6 +49,8 @@
     "rewind": "先頭に戻る",
     "position": "再生位置",
     "positionReadout": "{position} / {duration}",
+    "volume": "音量",
+    "volumeValue": "{value}%",
     "save": "WAV を保存"
   },
   "processing": {

@@ -49,6 +49,8 @@
     "rewind": "Torna all’inizio",
     "position": "Posizione di riproduzione",
     "positionReadout": "{position} di {duration}",
+    "volume": "Volume",
+    "volumeValue": "{value}%",
     "save": "Salva WAV"
   },
   "processing": {

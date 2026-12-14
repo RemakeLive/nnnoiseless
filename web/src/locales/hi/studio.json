@@ -49,6 +49,8 @@
     "rewind": "शुरुआत में लौटें",
     "position": "प्लेबैक की स्थिति",
     "positionReadout": "{duration} में से {position}",
+    "volume": "वॉल्यूम",
+    "volumeValue": "{value}%",
     "save": "WAV सहेजें"
   },
   "processing": {

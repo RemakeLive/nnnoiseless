@@ -49,6 +49,8 @@
     "rewind": "返回开头",
     "position": "播放位置",
     "positionReadout": "{position} / {duration}",
+    "volume": "音量",
+    "volumeValue": "{value}%",
     "save": "保存 WAV"
   },
   "processing": {

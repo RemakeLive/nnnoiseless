@@ -21,7 +21,7 @@ import init, { activeIsa, version } from './pkg/nnnoiseless.js';
 const { settings, resetSettings } = useSettings();
 const {
   voiceId, voice, scene, level, seed, renderer, noise, achieved, fallback, localFile, clip, denoised, clipStatus, processStatus,
-  loadClip, position, duration, activeTrack, stopPlayback, play, seek,
+  loadClip, position, duration, volume, activeTrack, stopPlayback, play, seek, setVolume,
 } = useClip(settings);
 const { micStatus, micError, meter, bypass, startMic, stopMic } = useMicrophone(settings);
 const engineStatus = ref<'loading' | 'ready' | 'failed'>('loading');
@@ -65,6 +65,9 @@ const voiceModelUrl = computed(() => voice.value.model.includes('Phonon')
 const displayPosition = computed(() => clock(position.value));
 const displayDuration = computed(() => clock(clip.value ? duration.value : 0));
 const progress = computed(() => percentOf(position.value, duration.value));
+const volumeOpen = ref(false);
+const volumePercent = computed(() => Math.round(volume.value * 100));
+const volumeLevel = computed(() => volumePercent.value + '%');
 const micErrorText = computed(() => {
   const error = micError.value;
   if (error?.type === 'backendChanged') return t('studio.mic.backendChanged');
@@ -239,6 +242,31 @@ onMounted(async () => {
           </figure>
           <div class="transport">
             <TransportMeter :samples="playingSamples" :position="position" :rate="clip?.sampleRate ?? 48000" />
+            <div class="volume">
+              <button id="volume-toggle" type="button" :aria-expanded="volumeOpen" :aria-label="t('studio.clip.volume')" @click="volumeOpen = !volumeOpen">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 9v6h4l5 4V5L8 9H4Z"/>
+                  <path v-if="volume === 0" d="m16 9.5 5 5m0-5-5 5"/>
+                  <template v-else>
+                    <path d="M16 9.5a3.5 3.5 0 0 1 0 5"/>
+                    <path v-if="volume >= .5" d="M18.5 6.8a7.5 7.5 0 0 1 0 10.4"/>
+                  </template>
+                </svg>
+              </button>
+              <input
+                v-if="volumeOpen"
+                id="volume"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                :value="volumePercent"
+                :aria-label="t('studio.clip.volume')"
+                :aria-valuetext="t('studio.clip.volumeValue', { value: volumePercent })"
+                :style="{ '--level': volumeLevel }"
+                @input="setVolume(($event.currentTarget as HTMLInputElement).valueAsNumber / 100)"
+              >
+            </div>
             <button id="rewind" type="button" :aria-label="t('studio.clip.rewind')" @click="seek(0)">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14m14-14L9 12l10 7Z"/></svg>
             </button>

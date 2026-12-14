@@ -98,6 +98,8 @@ input[type=range]::-webkit-slider-thumb { appearance: none; height: 15px; width:
 input[type=range]::-moz-range-thumb { background: var(--thumb,var(--ink)); border: none; }
 input:disabled { opacity: .45; cursor: default; }
 #seek { --fill: var(--wave-before); --thumb: white; --rail: #5d5a61; }
+.volume { display: inline-flex; align-items: center; gap: .35rem; min-width: 0; flex: none; }
+#volume { --fill: white; --thumb: white; --rail: #5d5a61; width: 6.5rem; flex: none; margin: 0; }
 .mic { margin-top: 1.25rem; padding: 1.45rem 1.7rem; display: grid; grid-template-columns: auto 1fr auto auto; gap: 1.4rem 3vw; align-items: center; }
 .mic-title svg { background: #e4edbe; padding: .7rem; width: 3.3rem; height: 3.3rem; border-radius: 50%; }
 .mic.files-only { grid-template-columns: 1fr auto; }
@@ -128,6 +130,7 @@ footer { padding: 1.5rem 0 2rem; font: .77rem/1.6 var(--mono); color: var(--mute
   #format { margin-left: 0; }
   .results { flex-wrap: wrap; }
   .transport { gap: .55rem; }
+  #volume { width: 4.5rem; }
 }
 
 /* The sample bank sits above the linked A/B transport. */
@@ -187,6 +190,7 @@ footer { padding: 1.5rem 0 2rem; font: .77rem/1.6 var(--mono); color: var(--mute
 footer a { font: inherit; text-decoration: underline; text-underline-offset: 3px; }
 footer span { overflow-wrap: anywhere; }
 @keyframes enter-console { from { opacity: .1; transform: translateY(7px); } }
+@keyframes volume-in { from { width: 0; opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
   html[data-motion=full] :is(.deck,.settings,.library,.mic) { animation: enter-console .36s cubic-bezier(.2,.75,.25,1) backwards; }
   html[data-motion=full] .deck { animation-delay: 50ms; }
@@ -195,6 +199,7 @@ footer span { overflow-wrap: anywhere; }
   html[data-motion=full] :is(button,.filebutton,canvas,.track) { transition: color .16s,background-color .16s,transform .18s,opacity .2s,box-shadow .18s; }
   html[data-motion=full] :is(button:enabled,.filebutton):active { transform: scale(.97); }
   html[data-motion=full] figcaption button:hover { transform: scale(1.08); }
+  html[data-motion=full] #volume { animation: volume-in .22s ease; }
 }
 @media(max-width: 1050px) {
   .library { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: .85rem 1.5rem; }
