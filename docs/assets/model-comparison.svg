@@ -1,51 +1,110 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 300" role="img" aria-labelledby="title description">
-<title id="title">Denoising model comparison</title>
-<desc id="description">VoiceBank–DEMAND speech fidelity is published data. CPU speed is measured separately on the BC-250 using recorded speech and simulated fan noise.</desc>
-<rect width="740" height="300" rx="12" fill="#ecf3ef"/>
-<rect x="8" y="8" width="724" height="284" rx="8" fill="#fff"/>
-<g font-family="system-ui, sans-serif" fill="#142424">
-<text x="24" y="35" font-size="19" font-weight="700">48 kHz denoising comparison</text>
-<line x1="367" y1="55" x2="367" y2="254" stroke="#d8e4df"/>
-<text x="24" y="72" font-size="15" font-weight="700">Speech fidelity · higher is better</text>
-<text x="24" y="91" font-size="12" fill="#3e5751">Published VoiceBank–DEMAND · 431 files</text>
-<text x="24" y="120" font-size="13" >Speech v9</text>
-<rect x="131" y="111" width="162" height="8" rx="2" fill="#edf3f0"/>
-<rect x="131" y="111" width="148.0" height="8" rx="2" fill="#087c68"/>
-<text x="350" y="120" font-size="12" text-anchor="end" font-family="monospace" font-weight="600">18.28 dB</text>
-<text x="24" y="149" font-size="13" >Voice Isolator</text>
-<rect x="131" y="140" width="162" height="8" rx="2" fill="#edf3f0"/>
-<rect x="131" y="140" width="146.7" height="8" rx="2" fill="#5368a2"/>
-<text x="350" y="149" font-size="12" text-anchor="end" font-family="monospace" font-weight="600">18.12 dB</text>
-<text x="24" y="178" font-size="13" >RTS</text>
-<rect x="131" y="169" width="162" height="8" rx="2" fill="#edf3f0"/>
-<rect x="131" y="169" width="139.1" height="8" rx="2" fill="#087c68"/>
-<text x="350" y="178" font-size="12" text-anchor="end" font-family="monospace" font-weight="600">17.18 dB</text>
-<text x="24" y="207" font-size="13" >Dry</text>
-<rect x="131" y="198" width="162" height="8" rx="2" fill="#edf3f0"/>
-<rect x="131" y="198" width="130.1" height="8" rx="2" fill="#087c68"/>
-<text x="350" y="207" font-size="12" text-anchor="end" font-family="monospace" font-weight="600">16.06 dB</text>
-<text x="24" y="236" font-size="13" >Noisy input</text>
-<rect x="131" y="227" width="162" height="8" rx="2" fill="#edf3f0"/>
-<rect x="131" y="227" width="68.0" height="8" rx="2" fill="#7b8f84"/>
-<text x="350" y="236" font-size="12" text-anchor="end" font-family="monospace" font-weight="600">8.39 dB</text>
-<text x="385" y="72" font-size="15" font-weight="700">CPU cost · lower is better</text>
-<text x="385" y="91" font-size="12" fill="#3e5751">BC-250 · simulated fan · real-time factor</text>
-<text x="385" y="120" font-size="13" >RNNoise</text>
-<rect x="492" y="111" width="162" height="8" rx="2" fill="#edf3f0"/>
-<rect x="492" y="111" width="1.0" height="8" rx="2" fill="#5368a2"/>
-<text x="711" y="120" font-size="12" text-anchor="end" font-family="monospace" font-weight="600">0.005</text>
-<text x="385" y="149" font-size="13" >Dry</text>
-<rect x="492" y="140" width="162" height="8" rx="2" fill="#edf3f0"/>
-<rect x="492" y="140" width="108.9" height="8" rx="2" fill="#087c68"/>
-<text x="711" y="149" font-size="12" text-anchor="end" font-family="monospace" font-weight="600">0.672</text>
-<text x="385" y="178" font-size="13" >RTS</text>
-<rect x="492" y="169" width="162" height="8" rx="2" fill="#edf3f0"/>
-<rect x="492" y="169" width="119.8" height="8" rx="2" fill="#087c68"/>
-<text x="711" y="178" font-size="12" text-anchor="end" font-family="monospace" font-weight="600">0.740</text>
-<text x="385" y="207" font-size="13" >Speech v9</text>
-<rect x="492" y="198" width="162" height="8" rx="2" fill="#edf3f0"/>
-<rect x="492" y="198" width="142.5" height="8" rx="2" fill="#087c68"/>
-<text x="711" y="207" font-size="12" text-anchor="end" font-family="monospace" font-weight="600">0.880</text>
-<text x="24" y="276" font-size="12" fill="#3e5751">Different workloads. Published speech scores do not include RNNoise. CPU timing excludes audio I/O.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 848 473" width="848" height="473" role="img" aria-labelledby="title description">
+<title id="title">48 kHz denoising comparison</title>
+<desc id="description">Two independent charts: published mean speech fidelity, and median processing cost on a BC-250 for simulated fan noise. The speech benchmark does not include RNNoise. CPU timing excludes audio input and output.</desc>
+<style>
+  text{font-family:system-ui,sans-serif;fill:#22221d}
+  .mono{font-family:ui-monospace,monospace}
+  .brand,.top-title{fill:#f5f2e9;font-weight:700}
+  .brand{font-size:12px;letter-spacing:1.35px}
+  .top-title{font-size:30px;letter-spacing:-.65px}
+  .heading{font-size:22px;font-weight:750;letter-spacing:-.3px}
+  .scope{font-size:11px;font-weight:700;letter-spacing:.5px}
+  .note{font-size:12px;fill:#54534b}
+  .label{font-size:14px;font-weight:650}
+  .value{font-size:14px;font-weight:700}
+  .paper{fill:#f5f2e9;stroke:#989381}
+  .panel{fill:#fffdf7;stroke:#a6a08f}
+  .track{fill:#e9e5d9}
+  .axis{stroke:#777164;fill:none}
+  .tag{fill:#dded9e}
+  .tag-text{fill:#22221d;font-size:12px;font-weight:700}
+  .v9{fill:#b15137}
+  .reference{fill:#302b36}
+  .input{fill:#83786b}
+  .rts{fill:#836999}
+  .dry{fill:#5d7040}
+  @media (prefers-color-scheme:dark){
+    text{fill:#f5f2e9}
+    .note{fill:#d1cbbb}
+    .paper{fill:#1a181e;stroke:#777080}
+    .panel{fill:#222027;stroke:#6b6572}
+    .track{fill:#36313f}
+    .axis{stroke:#a29aa8}
+    .v9{fill:#fc947b}
+    .reference{fill:#ddd4eb}
+    .input{fill:#aa9c8f}
+    .rts{fill:#c6afe0}
+    .dry{fill:#b8cc7e}
+  }
+</style>
+<rect x=".5" y=".5" width="847" height="472" class="paper"/>
+<path d="M1 1h846v90H1Z" fill="#25212c"/>
+<rect x="20" y="22" width="33" height="33" fill="#dded9e"/>
+<path d="M25 39h5l3-7 4 13 4-15 3 9h4" fill="none" stroke="#25212c" stroke-width="1.8" stroke-linejoin="round"/>
+<text x="65" y="33" class="mono brand" text-anchor="start">NNNOISELESS / DENOISING LAB</text>
+<text x="65" y="67" class="top-title" text-anchor="start">48 kHz model comparison</text>
+<path d="M632 47h196M632 29h196M632 65h196" fill="none" stroke="#4d4656"/>
+<path d="M632 47h15l5-3 5 7 6-10 5 8 7-4 6 10 7-16 7 20 7-28 7 33 7-39 8 42 7-28 7 14 7-9 7 8 7-3 7 2h26" fill="none" stroke="#dded9e" stroke-width="1.8" stroke-linejoin="round"/>
+<g class="chart"><rect x="20" y="109" width="392" height="306" class="panel"/>
+<rect x="35" y="124" width="27" height="23" class="tag"/>
+<text x="48.5" y="140" class="mono tag-text" text-anchor="middle">A</text>
+<text x="72" y="140" class="mono scope" text-anchor="start">PUBLISHED / P257</text>
+<text x="35" y="174" class="heading" text-anchor="start">Speech fidelity</text>
+<text x="35" y="196" class="note" text-anchor="start">VoiceBank–DEMAND · 431 files · mean SI-SDR</text>
+<text x="398" y="140" class="mono note" text-anchor="end">HIGHER IS BETTER</text>
+<text x="35" y="227" class="label" text-anchor="start">Speech v9</text>
+<rect x="167" y="214" width="176" height="11" class="track"/>
+<rect x="167" y="214" width="160.84" height="11" class="v9"/>
+<text x="398" y="227" class="mono value" text-anchor="end">18.28</text>
+<text x="35" y="259" class="label" text-anchor="start">Voice Isolator</text>
+<rect x="167" y="246" width="176" height="11" class="track"/>
+<rect x="167" y="246" width="159.42" height="11" class="reference"/>
+<text x="398" y="259" class="mono value" text-anchor="end">18.12</text>
+<text x="35" y="291" class="label" text-anchor="start">RTS</text>
+<rect x="167" y="278" width="176" height="11" class="track"/>
+<rect x="167" y="278" width="151.14" height="11" class="rts"/>
+<text x="398" y="291" class="mono value" text-anchor="end">17.18</text>
+<text x="35" y="323" class="label" text-anchor="start">Dry</text>
+<rect x="167" y="310" width="176" height="11" class="track"/>
+<rect x="167" y="310" width="141.35" height="11" class="dry"/>
+<text x="398" y="323" class="mono value" text-anchor="end">16.06</text>
+<text x="35" y="355" class="label" text-anchor="start">Noisy input</text>
+<rect x="167" y="342" width="176" height="11" class="track"/>
+<rect x="167" y="342" width="73.84" height="11" class="input"/>
+<text x="398" y="355" class="mono value" text-anchor="end">8.39</text>
+<path d="M167 388h176 M167 383v10 M255 383v10 M343 383v10" class="axis"/>
+<text x="167" y="404" class="mono note" text-anchor="start">0</text>
+<text x="255" y="404" class="mono note" text-anchor="middle">10</text>
+<text x="343" y="404" class="mono note" text-anchor="end">20 dB</text>
 </g>
+<g class="chart"><rect x="426" y="109" width="392" height="306" class="panel"/>
+<rect x="441" y="124" width="27" height="23" class="tag"/>
+<text x="454.5" y="140" class="mono tag-text" text-anchor="middle">B</text>
+<text x="478" y="140" class="mono scope" text-anchor="start">MEASURED / BC-250</text>
+<text x="441" y="174" class="heading" text-anchor="start">CPU processing cost</text>
+<text x="441" y="196" class="note" text-anchor="start">Simulated fan noise · median real-time factor</text>
+<text x="804" y="140" class="mono note" text-anchor="end">LOWER IS BETTER</text>
+<text x="441" y="227" class="label" text-anchor="start">RNNoise</text>
+<rect x="573" y="214" width="176" height="11" class="track"/>
+<rect x="573" y="214" width="0.84" height="11" class="reference"/>
+<text x="804" y="227" class="mono value" text-anchor="end">0.005</text>
+<text x="441" y="259" class="label" text-anchor="start">Dry</text>
+<rect x="573" y="246" width="176" height="11" class="track"/>
+<rect x="573" y="246" width="118.30" height="11" class="dry"/>
+<text x="804" y="259" class="mono value" text-anchor="end">0.672</text>
+<text x="441" y="291" class="label" text-anchor="start">RTS</text>
+<rect x="573" y="278" width="176" height="11" class="track"/>
+<rect x="573" y="278" width="130.19" height="11" class="rts"/>
+<text x="804" y="291" class="mono value" text-anchor="end">0.740</text>
+<text x="441" y="323" class="label" text-anchor="start">Speech v9</text>
+<rect x="573" y="310" width="176" height="11" class="track"/>
+<rect x="573" y="310" width="154.84" height="11" class="v9"/>
+<text x="804" y="323" class="mono value" text-anchor="end">0.880</text>
+<path d="M573 388h176 M573 383v10 M661 383v10 M749 383v10" class="axis"/>
+<text x="573" y="404" class="mono note" text-anchor="start">0</text>
+<text x="661" y="404" class="mono note" text-anchor="middle">0.5</text>
+<text x="749" y="404" class="mono note" text-anchor="end">1 RTF</text>
+</g>
+<text x="20" y="439" class="note" text-anchor="start">Separate tests: published speech scores do not include RNNoise.</text>
+<text x="20" y="457" class="note" text-anchor="start">CPU measurements exclude audio device input and output.</text>
 </svg>
