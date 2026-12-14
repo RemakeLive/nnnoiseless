@@ -10,6 +10,7 @@ denoise a file. The guides below separate supported usage from model research.
 | Process WAV or raw PCM, integrate the Rust API, or use a microphone | [Rust and CLI usage](usage.md) |
 | Choose a model and verify its format, downloads, and terms | [Model catalog](models.md) |
 | Run the optional 16 kHz backend | [Hush backend](hush.md) |
+| Run the optional 48 kHz ONNX presets | [FastEnhancer backend](fastenhancer.md) |
 | Run the WebAssembly demo | [Browser demo](../web/README.md) |
 | Compare model quality and CPU cost | [Comparison dashboard](comparison.md) |
 | Validate a change or update the docs | [Development checks](development.md) |
@@ -26,4 +27,4 @@ denoise a file. The guides below separate supported usage from model research.
 
 FastEnhancer Students use a different architecture from native RNNoise.
 Do not pass their ONNX graphs or PyTorch checkpoints to the Rust `--model`
-loader. For those models, start at the [catalog download instructions](models.md#fastenhancer-students-separate-48-khz-runtime).
+loader. For those models, start at the [catalog download instructions](models.md#fastenhancer-students-opt-in-48-khz-backend).

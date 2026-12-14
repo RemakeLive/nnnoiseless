@@ -26,7 +26,7 @@ See the [comparison guide](docs/comparison.md) for the interactive dashboard and
 
 - [Documentation index](docs/README.md): usage, development, and research.
 - [Model catalog](docs/models.md): native RNNoise presets, optional Hush,
-  and the separately runnable 48 kHz FastEnhancer Students models.
+  and the [optional FastEnhancer Students backend](docs/fastenhancer.md).
 - [Browser demo and comparison](web/README.md): try the denoiser or inspect model results.
 
 The Rust crate is BSD-3-Clause ([COPYING](COPYING)). Model terms and

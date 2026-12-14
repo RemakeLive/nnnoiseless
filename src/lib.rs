@@ -22,6 +22,8 @@ mod signal;
 pub use dasp;
 
 mod denoise;
+#[cfg(all(feature = "fastenhancer", not(target_arch = "wasm32")))]
+mod fastenhancer;
 mod features;
 #[cfg(feature = "hush")]
 mod hush;
@@ -35,6 +37,10 @@ mod simd;
 mod wasm;
 
 pub use denoise::{denoise_offline, DenoiseState};
+#[cfg(all(feature = "fastenhancer", not(target_arch = "wasm32")))]
+pub use fastenhancer::{
+    FastEnhancer, FastEnhancerError, FastEnhancerPreset, FASTENHANCER_SAMPLE_RATE,
+};
 pub use features::DenoiseFeatures;
 #[cfg(feature = "hush")]
 pub use hush::{

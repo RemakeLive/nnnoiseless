@@ -240,8 +240,39 @@ fn parse_positive<T: std::str::FromStr + PartialOrd + Default>(s: &str) -> Resul
     }
 }
 
+#[cfg(all(feature = "fastenhancer", not(target_arch = "wasm32")))]
+fn fastenhance(
+    mut model: nnnoiseless::FastEnhancer,
+    source: &mut dyn FrameSource,
+    writer: &mut dyn FrameWriter,
+) -> Result<(), Error> {
+    let mut input = [0.0; 2048];
+    let mut output = Vec::with_capacity(input.len() + model.preset().delay_samples());
+    loop {
+        let n = source.read_frame(&mut input)?;
+        if n == 0 {
+            model.finish(&mut output)?;
+        } else {
+            for sample in &mut input[..n] {
+                *sample /= 32768.0;
+            }
+            model.process(&input[..n], &mut output)?;
+        }
+        for value in &mut output {
+            *value *= 32768.0;
+        }
+        if !output.is_empty() {
+            writer.write_frame(&output)?;
+            output.clear();
+        }
+        if n == 0 {
+            return writer.finalize();
+        }
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let matches = Command::new("nnnoiseless")
+    let command = Command::new("nnnoiseless")
         .version(crate_version!())
         .about("Remove noise from audio files")
         .arg(arg!(<INPUT> "input audio file"))
@@ -273,18 +304,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .validator(parse_positive::<usize>))
         .arg(arg!(--"link-channels" <MODE> "how to combine gains across channels: independent, max, mean (default: max)")
                 .required(false)
-                .possible_values(["independent", "max", "mean"]))
-        .get_matches();
+                .possible_values(["independent", "max", "mean"]));
+    #[cfg(all(feature = "fastenhancer", not(target_arch = "wasm32")))]
+    let command = command
+        .arg(
+            arg!(--fastenhancer <PRESET> "use a FastEnhancer Students ONNX preset (mono only)")
+                .required(false)
+                .possible_values(nnnoiseless::FastEnhancerPreset::ALL.map(|preset| preset.name()))
+                .requires("fastenhancer-model")
+                .conflicts_with_all(&[
+                    "model",
+                    "preset",
+                    "max-attenuation",
+                    "vad-threshold",
+                    "phase-compensation",
+                    "lookahead",
+                    "pitch-interval",
+                    "link-channels",
+                ]),
+        )
+        .arg(
+            arg!(--"fastenhancer-model" <ONNX> "path to the verified ONNX file for this preset")
+                .required(false)
+                .requires("fastenhancer"),
+        );
+    let matches = command.get_matches();
 
     let in_name = matches.value_of("INPUT").unwrap();
     let out_name = matches.value_of("OUTPUT").unwrap();
     let in_file = BufReader::new(
         File::open(in_name)
             .with_context(|| format!("Failed to open input file \"{}\"", in_name))?,
-    );
-    let out_file = BufWriter::new(
-        File::create(out_name)
-            .with_context(|| format!("Failed to open output file \"{}\"", out_name))?,
     );
     let in_wav =
         matches.is_present("wav-in") || Path::new(in_name).extension() == Some("wav".as_ref());
@@ -316,6 +366,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
     };
 
+    #[cfg(all(feature = "fastenhancer", not(target_arch = "wasm32")))]
+    let fastenhancer = if let Some(name) = matches.value_of("fastenhancer") {
+        if channels != 1 {
+            return Err(anyhow!("FastEnhancer requires mono input").into());
+        }
+        let model_path = matches
+            .value_of("fastenhancer-model")
+            .expect("required by clap");
+        Some(nnnoiseless::FastEnhancer::from_path(
+            name.parse()?,
+            model_path,
+        )?)
+    } else {
+        None
+    };
+
+    let out_file = BufWriter::new(
+        File::create(out_name)
+            .with_context(|| format!("Failed to open output file \"{}\"", out_name))?,
+    );
     let mut frame_writer: Box<dyn FrameWriter> = if out_wav {
         let spec = WavSpec {
             channels,
@@ -331,6 +401,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             buf: Vec::new(),
         })
     };
+
+    #[cfg(all(feature = "fastenhancer", not(target_arch = "wasm32")))]
+    if let Some(model) = fastenhancer {
+        return Ok(fastenhance(model, samples.as_mut(), frame_writer.as_mut())?);
+    }
 
     let model = if let Some(model_path) = matches.value_of("model") {
         let data = std::fs::read(model_path).context("Failed to open model file")?;
