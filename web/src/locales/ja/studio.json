@@ -122,8 +122,7 @@
     "loading": "読み込み中…",
     "ready": "準備完了",
     "failed": "失敗しました。{error}",
-    "generatedSpeech": "合成音声",
-    "simulatedBackground": "模擬背景音"
+    "generatedSpeech": "合成音声"
   },
   "diagnostics": {
     "downloadModel": "{file} をダウンロードできませんでした",
@@ -133,5 +132,22 @@
     "invalidModelOutput": "モデルの出力が無効です",
     "isolatorBusy": "別のタブで Voice Isolator を使用中です。しばらくしてからもう一度お試しください。",
     "isolatorDuration": "10 分以内の録音を選んでください。"
+  },
+  "mixer": {
+    "motion": "動きを減らす",
+    "system": "システム設定で動きを軽減中",
+    "share": "ミックスのリンクをコピー",
+    "copied": "コピーしました",
+    "solo": "ノイズのみ",
+    "take": "別テイク",
+    "legacy": "合成音に切替",
+    "recorded": "録音に切替",
+    "retry": "再試行",
+    "fallback": "録音を取得できないため、合成音を使用しています。",
+    "snr": "信号対雑音比",
+    "measured": "実測 SNR",
+    "field": "環境音の録音",
+    "synthetic": "合成ノイズ",
+    "credits": "音源クレジット"
   }
 }

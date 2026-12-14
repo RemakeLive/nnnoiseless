@@ -22,7 +22,7 @@
       "typing": "Tastatur",
       "rain": "Regen",
       "traffic": "Verkehr",
-      "clean": "Ohne Störgeräusche"
+      "clean": "Ohne Lärm"
     }
   },
   "clip": {
@@ -122,8 +122,7 @@
     "loading": "wird geladen…",
     "ready": "bereit",
     "failed": "fehlgeschlagen: {error}",
-    "generatedSpeech": "Synthetische Sprache",
-    "simulatedBackground": "Simulierte Hintergrundgeräusche"
+    "generatedSpeech": "Synthetische Sprache"
   },
   "diagnostics": {
     "downloadModel": "{file} konnte nicht heruntergeladen werden",
@@ -133,5 +132,22 @@
     "invalidModelOutput": "Ungültige Modellausgabe",
     "isolatorBusy": "Voice Isolator wird in einem anderen Tab verwendet. Versuche es gleich noch einmal.",
     "isolatorDuration": "Wähle eine Aufnahme von höchstens 10 Minuten."
+  },
+  "mixer": {
+    "motion": "Bewegung reduzieren",
+    "system": "Bewegung vom System reduziert",
+    "share": "Mix-Link kopieren",
+    "copied": "Link kopiert",
+    "solo": "Nur Geräusch",
+    "take": "Neue Variante",
+    "legacy": "Synthese nutzen",
+    "recorded": "Aufnahmen nutzen",
+    "retry": "Erneut versuchen",
+    "fallback": "Aufnahme nicht verfügbar. Synthetisches Geräusch aktiv.",
+    "snr": "Signal-Rausch-Verhältnis",
+    "measured": "Gemessenes SNR",
+    "field": "Umgebungsaufnahmen",
+    "synthetic": "Synthetisches Geräusch",
+    "credits": "Tonquellen"
   }
 }

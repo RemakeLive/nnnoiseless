@@ -2,9 +2,9 @@ import { waapi } from 'animejs/waapi';
 
 type Effect = ReturnType<typeof waapi.animate>;
 
-export function createMotion(preference: MediaQueryList) {
+export function createMotion(preference: { readonly value: boolean }) {
   const effects = new Map<Effect, Element>();
-  const allowed = () => !preference.matches && !document.hidden && typeof Element.prototype.animate === 'function';
+  const allowed = () => !preference.value && !document.hidden && typeof Element.prototype.animate === 'function';
   function reset(): void {
     for (const effect of effects.keys()) effect.revert();
     effects.clear();
@@ -21,7 +21,6 @@ export function createMotion(preference: MediaQueryList) {
   function onVisibilityChange(): void {
     if (document.hidden) reset();
   }
-  preference.addEventListener('change', reset);
   document.addEventListener('visibilitychange', onVisibilityChange);
   return {
     intro(scope: Element): void {
@@ -40,7 +39,6 @@ export function createMotion(preference: MediaQueryList) {
     },
     dispose(): void {
       reset();
-      preference.removeEventListener('change', reset);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     },
     cancel(root: Element): void {

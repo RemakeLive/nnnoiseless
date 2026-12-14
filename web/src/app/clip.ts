@@ -4,14 +4,13 @@ import { errorMessage } from './errors';
 import { isolate } from './isolator';
 import { enhance, modelBytes } from './models';
 import { usePlayback } from './playback';
-import { mixScene, type Scene } from './scenes';
+import { assets, defaultSeed, rate as sampleRate, renderScene, scenes, type Renderer, type Scene } from './scenes';
 import type { Backend, Clip, Settings } from './types';
 import kokoro from './voices.json';
 import phonon from './phonon.json';
 
 export const catalog = [...kokoro, ...phonon.map(voice => ({ ...voice, model: 'Gradium Phonon 40M' }))];
 
-const sampleRate = 48_000;
 type ProcessStatus =
   | { type: 'starting' | 'idle' | 'decodeFailed' | 'sampleUnavailable' }
   | { type: 'loadingModel'; engine: Exclude<Backend, 'rnnoise'> }
@@ -45,56 +44,93 @@ async function decode(bytes: ArrayBuffer) {
 export function useClip(settings: Settings) {
   const voiceId = ref(preferredVoice().id);
   const voice = computed(() => catalog.find(item => item.id === voiceId.value) ?? catalog[0]);
-  const scene = ref<Scene>('fan');
-  const level = ref(6);
+  const params = new URLSearchParams(location.search);
+  const scene = ref<Scene>(scenes.find(id => id === params.get('scene')) ?? 'fan');
+  const snr = Number(params.get('snr') || '6');
+  const level = ref(snr >= -6 && snr <= 24 ? Math.round(snr * 2) / 2 : 6);
+  const requestedSeed = Number(params.get('seed') || defaultSeed);
+  const seed = ref(Number.isInteger(requestedSeed) && requestedSeed >= 1 && requestedSeed <= 999999 ? requestedSeed : defaultSeed);
+  const renderer = ref<Renderer>(params.get('mix') === 'legacy' ? 'legacy' : 'recorded');
+  const fallback = ref(false);
+  const noise = shallowRef<Float32Array | null>(null);
+  const achieved = ref<number | null>(null);
   const localFile = shallowRef<File>();
   const clip = shallowRef<Clip | null>(null);
   const denoised = shallowRef<Float32Array | null>(null);
   const clipStatus = ref<'loading' | 'decoding' | 'ready' | 'unavailable'>('loading');
   const processStatus = shallowRef<ProcessStatus>({ type: 'starting' });
-  const playback = usePlayback(clip, denoised);
-  const samples = new Map<string, Promise<Float32Array>>();
-  let loadId = 0;
+  const playback = usePlayback(clip, denoised, noise);
+  const cache = new Map<string, Float32Array>();
+  let loading: AbortController | undefined;
   let processing: AbortController | undefined;
   let currentVoice = '';
 
-  function speech(id: string) {
-    const cached = samples.get(id);
+  function updateLink() {
+    if (localFile.value) return;
+    const url = new URL(location.href);
+    url.searchParams.set('voice', voiceId.value);
+    url.searchParams.set('scene', scene.value);
+    url.searchParams.set('snr', String(level.value));
+    url.searchParams.set('seed', String(seed.value));
+    url.searchParams.set('mix', fallback.value ? 'legacy' : renderer.value);
+    history.replaceState(history.state, '', url);
+  }
+
+  async function fetchSamples(path: string, signal: AbortSignal) {
+    const cached = cache.get(path);
     if (cached) return cached;
-    const pending = fetch(new URL(`audio/${id}.wav`, document.baseURI))
-      .then(async response => {
-        if (!response.ok) throw new Error('Sample unavailable');
-        return decode(await response.arrayBuffer());
-      })
-      .catch(error => {
-        samples.delete(id);
-        throw error;
-      });
-    samples.set(id, pending);
-    return pending;
+    const response = await fetch(new URL(path, document.baseURI), { signal });
+    if (!response.ok) throw new Error('Sample unavailable');
+    const samples = await decode(await response.arrayBuffer());
+    signal.throwIfAborted();
+    cache.set(path, samples);
+    return samples;
   }
 
   async function loadClip() {
+    loading?.abort();
     processing?.abort();
-    const id = ++loadId;
+    const controller = loading = new AbortController();
+    const { signal } = controller;
     const file = localFile.value;
     const selectedVoice = voice.value.id;
     const position = !file && currentVoice === selectedVoice ? playback.position.value : 0;
     playback.stopPlayback(position);
     clipStatus.value = 'decoding';
     processStatus.value = { type: 'idle' };
-    clip.value = denoised.value = null;
+    clip.value = denoised.value = noise.value = null;
+    achieved.value = null;
+    fallback.value = false;
+    const options = { scene: scene.value, snr: level.value, seed: seed.value, renderer: renderer.value };
     try {
-      const clean = file ? await decode(await file.arrayBuffer()) : await speech(selectedVoice);
-      if (id !== loadId) return;
-      const mixed = file ? clean : mixScene(clean, scene.value, level.value);
-      clip.value = { samples: mixed, sampleRate };
+      const clean = file ? await decode(await file.arrayBuffer()) : await fetchSamples(`audio/${selectedVoice}.wav`, signal);
+      if (signal.aborted) return;
+      let samples = clean;
+      if (!file) {
+        const bank: Record<string, Float32Array> = {};
+        try {
+          await Promise.all(assets(options).map(async name => {
+            bank[name] = await fetchSamples(`noise/${name}.flac`, signal);
+          }));
+        } catch {
+          if (signal.aborted) return;
+          fallback.value = true;
+          options.renderer = 'legacy';
+        }
+        if (signal.aborted) return;
+        const mix = renderScene(clean, options, bank);
+        samples = mix.samples;
+        noise.value = mix.noise;
+        achieved.value = mix.achieved;
+        updateLink();
+      }
+      clip.value = { samples, sampleRate };
       currentVoice = file ? '' : selectedVoice;
       clipStatus.value = 'ready';
-      playback.resetTimeline(mixed.length / sampleRate, position);
+      playback.resetTimeline(samples.length / sampleRate, position);
       void processClip();
     } catch (error) {
-      if (id !== loadId) return;
+      if (signal.aborted) return;
       clipStatus.value = 'unavailable';
       processStatus.value = { type: file ? 'decodeFailed' : 'sampleUnavailable' };
       console.warn(errorMessage(error));
@@ -145,15 +181,15 @@ export function useClip(settings: Settings) {
     else voiceId.value = catalog[(catalog.indexOf(voice.value) + 1) % catalog.length].id;
   }
 
-  watch([voiceId, scene, level, localFile], () => void loadClip());
+  watch([voiceId, scene, level, seed, renderer, localFile], () => void loadClip());
   watch(settings, () => void processClip());
   onBeforeUnmount(() => {
-    loadId++;
+    loading?.abort();
     processing?.abort();
   });
 
   return {
-    voiceId, voice, scene, level, localFile, clip, denoised, clipStatus, processStatus,
+    voiceId, voice, scene, level, seed, renderer, noise, achieved, fallback, localFile, clip, denoised, clipStatus, processStatus,
     loadClip, nextVoice, ...playback,
   };
 }

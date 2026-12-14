@@ -5,7 +5,7 @@ import { drawWave } from './waveform';
 
 const props = defineProps<{
   samples: Float32Array | null;
-  track: Track;
+  track: Exclude<Track, 'noise'>;
 }>();
 const emit = defineEmits<{ seek: [fraction: number] }>();
 const canvas = ref<HTMLCanvasElement>();

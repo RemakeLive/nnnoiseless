@@ -122,8 +122,7 @@
     "loading": "caricamento…",
     "ready": "pronto",
     "failed": "errore: {error}",
-    "generatedSpeech": "Parlato generato",
-    "simulatedBackground": "Rumore di fondo simulato"
+    "generatedSpeech": "Parlato generato"
   },
   "diagnostics": {
     "downloadModel": "Impossibile scaricare {file}",
@@ -133,5 +132,22 @@
     "invalidModelOutput": "Output del modello non valido",
     "isolatorBusy": "Voice Isolator è in uso in un’altra scheda. Riprova tra poco.",
     "isolatorDuration": "Scegli una registrazione di massimo 10 minuti."
+  },
+  "mixer": {
+    "motion": "Riduci animazioni",
+    "system": "Animazioni ridotte dal sistema",
+    "share": "Copia link del mix",
+    "copied": "Link copiato",
+    "solo": "Solo rumore",
+    "take": "Altra versione",
+    "legacy": "Usa sintesi",
+    "recorded": "Usa registrazioni",
+    "retry": "Riprova",
+    "fallback": "Registrazione non disponibile. Uso del rumore sintetico.",
+    "snr": "Rapporto segnale-rumore",
+    "measured": "SNR misurato",
+    "field": "Registrazioni ambientali",
+    "synthetic": "Rumore sintetico",
+    "credits": "Crediti audio"
   }
 }

@@ -122,8 +122,7 @@
     "loading": "loading…",
     "ready": "ready",
     "failed": "failed: {error}",
-    "generatedSpeech": "Generated speech",
-    "simulatedBackground": "Simulated background"
+    "generatedSpeech": "Generated speech"
   },
   "diagnostics": {
     "downloadModel": "Could not download {file}",
@@ -133,5 +132,22 @@
     "invalidModelOutput": "Invalid model output",
     "isolatorBusy": "Voice Isolator is busy in another tab. Try again shortly.",
     "isolatorDuration": "Choose a recording of up to 10 minutes."
+  },
+  "mixer": {
+    "motion": "Reduce motion",
+    "system": "Motion reduced by your system",
+    "share": "Copy mix link",
+    "copied": "Link copied",
+    "solo": "Noise only",
+    "take": "New take",
+    "legacy": "Use synthetic",
+    "recorded": "Use recordings",
+    "retry": "Retry",
+    "fallback": "Recording unavailable. Playing synthetic noise.",
+    "snr": "Signal-to-noise ratio",
+    "measured": "Measured SNR",
+    "field": "Field recordings",
+    "synthetic": "Synthetic noise",
+    "credits": "Sound credits"
   }
 }

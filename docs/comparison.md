@@ -50,7 +50,7 @@ passes. The two legacy published charts use different test
 sets and are shown separately.
 
 The header shows the actual input and RNNoise output from the English
-[Phonon demo](../scripts/README-demo.md) with simulated fan noise at +6 dB
+[Phonon demo](../scripts/README-demo.md) with the [desk fan recording](noise-scenes.md) at +6 dB
 SNR and default settings. **Listen** opens that same example. Playwright
 exports the demo canvases as transparent PNGs, so browsing the dashboard
 requires no inference, model weights or audio downloads. From `web/`,

@@ -20,7 +20,9 @@
     "publish:pages": "node publish-pages.mjs",
     "setup:isolator": "python3 local/isolator.py --install",
     "test:isolator": "node tests/isolator.mjs",
-    "test:languages": "node tests/languages.mjs"
+    "test:languages": "node tests/languages.mjs",
+    "test:scenes": "node tests/scenes.mjs",
+    "test:mixer": "node tests/mixer.mjs"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",

@@ -122,8 +122,7 @@
     "loading": "正在加载…",
     "ready": "就绪",
     "failed": "失败：{error}",
-    "generatedSpeech": "合成语音",
-    "simulatedBackground": "模拟背景声"
+    "generatedSpeech": "合成语音"
   },
   "diagnostics": {
     "downloadModel": "无法下载 {file}",
@@ -133,5 +132,22 @@
     "invalidModelOutput": "模型输出无效",
     "isolatorBusy": "其他标签页正在使用 Voice Isolator，请稍后重试。",
     "isolatorDuration": "请选择不超过 10 分钟的录音。"
+  },
+  "mixer": {
+    "motion": "减少动态效果",
+    "system": "系统已减少动态效果",
+    "share": "复制混音链接",
+    "copied": "链接已复制",
+    "solo": "仅听噪声",
+    "take": "换一段",
+    "legacy": "使用合成音",
+    "recorded": "使用录音",
+    "retry": "重试",
+    "fallback": "录音不可用，正在使用合成噪声。",
+    "snr": "信噪比",
+    "measured": "实测信噪比",
+    "field": "环境录音",
+    "synthetic": "合成噪声",
+    "credits": "声音来源"
   }
 }

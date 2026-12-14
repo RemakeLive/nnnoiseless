@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 import { locale, localizedHref, t } from '../i18n';
+import MotionButton from '../MotionButton.vue';
+import { useMotion } from '../motion';
 import LanguagePicker from '../LanguagePicker.vue';
 import Frontier from './Frontier.vue';
 import LocalBench from './LocalBench.vue';
@@ -42,7 +44,7 @@ const method = computed(() => [
 const preview = import.meta.env.BASE_URL + 'preview/';
 const main = ref<HTMLElement>();
 const scope = ref<HTMLElement>();
-const preference = matchMedia('(prefers-reduced-motion: reduce)');
+const { reduced } = useMotion();
 let motion: ReturnType<typeof createMotion> | undefined;
 let observer: IntersectionObserver | undefined;
 let mounted = false;
@@ -59,10 +61,10 @@ function draw(plot: HTMLElement): void {
 }
 
 async function startMotion(): Promise<void> {
-  if (preference.matches || motion) return;
+  if (reduced.value || motion) return;
   const { createMotion } = await import('./motion');
-  if (!mounted || preference.matches || motion) return;
-  motion = createMotion(preference);
+  if (!mounted || reduced.value || motion) return;
+  motion = createMotion(reduced);
   if (scope.value) motion.intro(scope.value);
   const charts = main.value?.querySelectorAll<HTMLElement>('.local-chart, .evidence-card');
   if (!charts) return;
@@ -82,9 +84,16 @@ function loadMotion() {
   void startMotion().catch(() => { /* The complete static experience still works. */ });
 }
 
+watch(reduced, value => {
+  if (value) {
+    observer?.disconnect();
+    motion?.dispose();
+    motion = undefined;
+  } else loadMotion();
+}, { flush: 'sync' });
+
 onMounted(() => {
   mounted = true;
-  preference.addEventListener('change', loadMotion);
   loadMotion();
   // Vue renders the anchor targets after the browser first parses the document.
   const fragment = location.hash.slice(1);
@@ -92,7 +101,6 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   mounted = false;
-  preference.removeEventListener('change', loadMotion);
   observer?.disconnect();
   motion?.dispose();
 });
@@ -108,6 +116,7 @@ onBeforeUnmount(() => {
     <nav class="flex flex-wrap items-center gap-2 sm:gap-5" :aria-label="t('research.nav.label')">
       <a class="quiet-link" href="#frontier">{{ t('research.nav.research') }}</a>
       <a class="nav-link" :href="localizedHref('./index.html')"><span>{{ t('research.nav.demo') }}</span> <span aria-hidden="true">↗</span></a>
+      <MotionButton />
       <LanguagePicker class="language-picker" />
     </nav>
   </header>

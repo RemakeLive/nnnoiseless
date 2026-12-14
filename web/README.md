@@ -14,7 +14,7 @@ Choose **Compare models** in the studio to inspect the selected engine in
 the WebAssembly chart. Select a supported model and choose **Listen** to
 open it in the studio. The studio also shows the recorded BC-250 benchmark
 for Hush and FastEnhancer alongside the current clip's measured speed.
-It does not load model files or use the microphone.
+The dashboard runs without downloading model files or accessing the microphone.
 
 The studio and dashboard use Vue I18n for all nine sample languages. Switching
 languages preserves your recording, playback position and chart selections.
@@ -70,8 +70,6 @@ neither the service nor these weights. After building, run
 
 ## Sample library
 
-See the [proposed noise redesign](../docs/noise-scenes.md) for the next listening tests.
-
 Choose from 13 clips in nine languages. The first voice matches a browser
 language where available. Use **Next voice**, pick a language directly or
 open a specific sample with `/index.html?voice=es-mx`. The page shows the
@@ -80,16 +78,23 @@ transcript in its original language. It only downloads the selected WAV.
 - [Kokoro 82M](../scripts/README-voices.md) provides nine voices, including American and British English.
 - [Phonon 40M](../scripts/README-demo.md) provides Mexican and European Spanish, German and an additional English voice.
 
-Change the simulated background to fan, typing, rain or passing traffic.
-Light, medium and heavy noise target +15, +6 and 0 dB SNR, measured over
-the full clip including its pauses. A shared gain keeps the mix below full
-scale. **Clean** skips added noise so you can hear any effect on the voice.
-These synthetic examples are for listening, separate from the research benchmarks.
+Choose fan, keyboard, rain or traffic. The browser fetches the required
+[recordings](public/noise/credits.json) on demand. **Noise only** solos the
+background. **New take** varies the events. **Clean** bypasses the mixer.
+Presets target +15, +6 and 0 dB SNR during active speech. Fine-tune by
+0.5 dB and compare the target to the measured value. **Use synthetic**
+restores the original whole-clip calibration. **Copy mix link** shares a
+reproducible example. See [Studio noise scenes](../docs/noise-scenes.md)
+for the calibration, listening test and preparation script.
 
-Use **Original** and **Denoised** to switch tracks at the same timestamp.
+Use **Original** (Alt+A) and **Denoised** (Alt+B) to switch at the same timestamp.
 Click the waveform or scrub the timeline to seek. **Open audio** loads your
 own recording without applying the sample sound effects. **Save WAV** exports
 48 kHz mono PCM16. **Use samples** returns to your last selected demo.
+
+Both pages respect changes to the operating system's reduced motion setting.
+The header control also lets you reduce motion just for this site. The
+preference persists locally. Playback and seeking remain available.
 
 ## Live audio
 
@@ -144,6 +149,9 @@ From `web/`, with Git credentials for the repository and Playwright Chromium ins
 npm run build
 npm run test:comparison
 npm run test:audio
+npm run test:languages
+npm run test:mixer
+npm run test:scenes
 npm run test:languages
 npm run publish:pages
 ```

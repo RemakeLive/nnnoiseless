@@ -2,22 +2,24 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watchEffect } from 'vue';
 import { datasets, studioEngine, speed } from './comparison/platforms';
 import LanguagePicker from './LanguagePicker.vue';
+import TransportMeter from './app/TransportMeter.vue';
 import Waveform from './app/Waveform.vue';
-import { catalog, useClip } from './app/clip';
+import { useClip } from './app/clip';
 import { saveWav } from './app/download';
 import { hasIsolator } from './app/isolator';
 import { localizedDiagnostic } from './app/localized-errors';
 import { useMicrophone } from './app/microphone';
 import { presets } from './app/models';
 import { clock } from './app/playback';
-import { scenes } from './app/scenes';
+import SceneMixer from './app/SceneMixer.vue';
+import MotionButton from './MotionButton.vue';
 import { useSettings } from './app/settings';
 import { formatNumber, localizedHref, t } from './i18n';
 import init, { activeIsa, version } from './pkg/nnnoiseless.js';
 
 const { settings, resetSettings } = useSettings();
 const {
-  voiceId, voice, scene, level, localFile, clip, denoised, clipStatus, processStatus,
+  voiceId, voice, scene, level, seed, renderer, noise, achieved, fallback, localFile, clip, denoised, clipStatus, processStatus,
   loadClip, nextVoice, position, duration, activeTrack, stopPlayback, play, seek,
 } = useClip(settings);
 const { micStatus, micError, meter, bypass, startMic, stopMic } = useMicrophone(settings);
@@ -93,14 +95,23 @@ const processText = computed(() => {
       return t(`studio.processing.${status.type}`);
   }
 });
+const playingSamples = computed(() => {
+  if (activeTrack.value === 'before') return clip.value?.samples;
+  if (activeTrack.value === 'after') return denoised.value ?? undefined;
+  if (activeTrack.value === 'noise') return noise.value ?? undefined;
+});
+
+function shortcut(event: KeyboardEvent) {
+  if (!event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+  const track = tracks.find(item => item.label === event.key.toUpperCase());
+  if (!track || !clip.value || (track.id === 'after' && !denoised.value)) return;
+  event.preventDefault();
+  void play(track.id);
+}
+
 const tracks = [
   { id: 'before', label: 'A' },
   { id: 'after', label: 'B' },
-] as const;
-const levels = [
-  { value: 15, label: 'light' },
-  { value: 6, label: 'medium' },
-  { value: 0, label: 'heavy' },
 ] as const;
 const sliders = [
   { id: 'attenuation', field: 'attenuationDb', max: 30, step: 1 },
@@ -146,8 +157,12 @@ function toggleMic() {
 
 watchEffect(() => { document.title = t('studio.title'); });
 let mounted = true;
-onBeforeUnmount(() => { mounted = false; });
+onBeforeUnmount(() => {
+  mounted = false;
+  window.removeEventListener('keydown', shortcut);
+});
 onMounted(async () => {
+  window.addEventListener('keydown', shortcut);
   try {
     await init();
     if (!mounted) return;
@@ -170,6 +185,7 @@ onMounted(async () => {
       nnnoiseless <small>/ LAB</small>
     </a>
     <a class="compare" :href="comparison"><span>{{ t('studio.compare') }}</span> <span aria-hidden="true">↗</span></a>
+    <MotionButton />
     <LanguagePicker />
   </header>
   <main>
@@ -179,9 +195,8 @@ onMounted(async () => {
         <p>{{ t('studio.intro') }}</p>
       </div>
       <div class="actions">
-        <button id="btn-demo" type="button" :disabled="!ready" @click="nextVoice">
-          <span id="next-label">{{ t(isSample ? 'studio.nextVoice' : 'studio.useSamples') }}</span>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+        <button v-if="!isSample" id="btn-demo" type="button" :disabled="!ready" @click="nextVoice">
+          {{ t('studio.useSamples') }}
         </button>
         <label class="filebutton primary">
           <input id="file-input" type="file" accept="audio/*" :aria-label="t('studio.chooseFile')" :disabled="!ready" @change="chooseFile">
@@ -189,30 +204,12 @@ onMounted(async () => {
         </label>
       </div>
     </div>
-    <section id="library" class="library" :aria-label="t('studio.library.label')" :hidden="!isSample">
-      <div>
-        <label for="voice">{{ t('studio.library.voice') }}</label>
-        <select id="voice" v-model="voiceId" :disabled="!ready">
-          <option v-for="item in catalog" :key="item.id" :value="item.id">{{ item.language }} · {{ item.voice }}</option>
-        </select>
-      </div>
-      <fieldset>
-        <legend>{{ t('studio.library.background') }}</legend>
-        <div id="scenes">
-          <button v-for="item in scenes" :key="item" type="button" :data-scene="item" :aria-pressed="item === scene" :disabled="!ready" @click="scene = item">
-            {{ t(`studio.library.scenes.${item}`) }}
-          </button>
-        </div>
-      </fieldset>
-      <div>
-        <label for="level">{{ t('studio.library.level') }}</label>
-        <select id="level" v-model="level" :disabled="!ready || scene === 'clean'">
-          <option v-for="item in levels" :key="item.value" :value="item.value">{{ t(`studio.library.levels.${item.label}`) }}</option>
-        </select>
-      </div>
-    </section>
+    <SceneMixer v-if="isSample" v-model:voice="voiceId" v-model:scene="scene" v-model:level="level"
+      v-model:seed="seed" v-model:renderer="renderer" :ready="ready" :engine="settings.backend"
+      :has-noise="!!noise" :solo="activeTrack === 'noise'" :fallback="fallback" :achieved="achieved"
+      @preview="play('noise')" @next="nextVoice" @retry="loadClip"/>
     <div class="studio">
-      <section class="deck" :aria-label="t('studio.clip.label')">
+      <section class="deck" :data-playing="activeTrack" :aria-label="t('studio.clip.label')">
         <div class="clip">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m4-8v12m4-16v20m4-16v12m4-10v8m4-6v4"/></svg>
           <strong id="clip-info" role="status">{{ clipLabel }}</strong>
@@ -220,17 +217,19 @@ onMounted(async () => {
         </div>
         <blockquote id="transcript" :lang="voice.id === 'demo' ? 'en' : voice.id" :hidden="!isSample || !clip">{{ voice.text }}</blockquote>
         <div id="waveforms" :style="{ '--progress': progress }">
-          <figure v-for="track in tracks" :key="track.id">
+          <figure v-for="track in tracks" :key="track.id" :class="{ playing: activeTrack === track.id }">
             <figcaption>
               <button
                 :id="`play-${track.id}`"
                 type="button"
                 :aria-label="t(`studio.clip.${track.id}.${activeTrack === track.id ? 'pause' : 'play'}`)"
+                :aria-keyshortcuts="'Alt+' + track.label"
+                :title="'Alt + ' + track.label"
                 :data-active="activeTrack === track.id"
                 :disabled="track.id === 'before' ? !clip : !denoised"
                 @click="play(track.id)"
               ></button>
-              <h2>{{ t(`studio.clip.${track.id}.title`) }}</h2><span class="track">{{ track.label }}</span>
+              <h2>{{ t(`studio.clip.${track.id}.title`) }}</h2><span class="track" :title="'Alt + ' + track.label"><small>Alt + </small>{{ track.label }}</span>
             </figcaption>
             <Waveform
               :id="`wave-${track.id}`"
@@ -241,6 +240,7 @@ onMounted(async () => {
             />
           </figure>
           <div class="transport">
+            <TransportMeter :samples="playingSamples" :position="position" :rate="clip?.sampleRate ?? 48000" />
             <button id="rewind" type="button" :aria-label="t('studio.clip.rewind')" @click="seek(0)">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14m14-14L9 12l10 7Z"/></svg>
             </button>
@@ -340,7 +340,10 @@ onMounted(async () => {
         </strong>
         · <span id="badge-version">{{ engineVersion }}</span> · <span id="badge-isa">{{ engineIsa }}</span>
       </span>
-      <span id="credits" :hidden="!isSample"><span>{{ t('studio.footer.generatedSpeech') }}</span> · <a id="voice-model" :href="voiceModelUrl">{{ voice.model }} ↗</a> · <span>{{ t('studio.footer.simulatedBackground') }}</span></span>
+      <span id="credits" :hidden="!isSample"><span>{{ t('studio.footer.generatedSpeech') }}</span> · <a id="voice-model" :href="voiceModelUrl">{{ voice.model }} ↗</a><template v-if="noise"> ·
+          <span>{{ t(fallback || renderer === 'legacy' ? 'studio.mixer.synthetic' : 'studio.mixer.field') }}</span> ·
+          <a href="./noise/credits.json">{{ t('studio.mixer.credits') }}</a>
+        </template></span>
     </footer>
   </main>
 </template>
