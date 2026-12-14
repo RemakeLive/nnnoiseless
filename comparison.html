@@ -6,9 +6,9 @@
   <meta name="description" content="Explore measured processing cost and published speech quality for nnnoiseless and FastEnhancer.">
   <meta name="theme-color" content="#f5f2e9">
   <title>Denoising Lab · nnnoiseless</title>
-  <script type="module" crossorigin src="./assets/comparison-DdfaM24m.js"></script>
+  <script type="module" crossorigin src="./assets/comparison-B1Llm-_s.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-B5Qt9EMX.js">
-  <link rel="stylesheet" crossorigin href="./assets/comparison-BoFJZrSF.css">
+  <link rel="stylesheet" crossorigin href="./assets/comparison-DohNTAOH.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to results</a>
@@ -62,7 +62,7 @@
     <section id="frontier" aria-labelledby="frontier-title" class="section-shell">
       <div class="section-intro">
         <div>
-          <p class="kicker"><span class="section-number">01</span> Published benchmarks</p>
+          <p class="kicker"><span class="section-number">01</span> Model benchmarks</p>
           <h2 id="frontier-title">CPU cost vs. speech quality</h2>
         </div>
         <p class="section-deck">Look for points near the upper left. They score higher and need less processing time.</p>
@@ -74,10 +74,16 @@
               <p class="kicker">nnnoiseless / LAB</p>
               <h3 id="score-title">Noisy speech fidelity vs. CPU cost</h3>
             </div>
-            <select id="score" aria-label="Published quality metric">
+            <select id="score" aria-label="Quality metric and test set">
               <option value="quality">Speech · SI-SDR</option>
-              <option value="sig">Room · DNSMOS SIG</option>
-              <option value="ovrl">Room · DNSMOS OVRL</option>
+              <optgroup label="Local · 12 simulated rooms">
+                <option value="sig">Local · DNSMOS SIG</option>
+                <option value="ovrl">Local · DNSMOS OVRL</option>
+              </optgroup>
+              <optgroup label="Published · 48 rooms">
+                <option value="published-sig">Published · DNSMOS SIG</option>
+                <option value="published-ovrl">Published · DNSMOS OVRL</option>
+              </optgroup>
             </select>
           </div>
           <div class="research-key">
@@ -85,14 +91,14 @@
           </div>
           <div id="model-key"></div>
           <div id="scatter"></div>
-          <div class="research-foot"><span id="score-source"></span><span>Xeon Platinum 8259CL · 1 thread · FP32</span></div>
+          <div class="research-foot"><span id="score-source"></span><span>CPU reference · Xeon 8259CL · RNNoise speed estimated</span></div>
         </div>
         <div id="frontier-chart"></div>
       </div>
       <div class="frontier-findings">
         <p><strong>Speech fidelity.</strong> tono9 leads on p257. At the reported precision, mix90 and v9 share a point just 0.04 dB behind it.</p>
         <p><strong>How to read it.</strong> The line joins models where improving one metric costs you the other. Larger points indicate larger models. The green area starts at the midpoint of the displayed score range and ends at one second of CPU time.</p>
-        <p><strong>Missing scores.</strong> RNNoise, tiny, base and small have no published scores here. Inspect their speed and size below the chart. RNNoise speed is approximate.</p>
+        <p><strong>Local measurements.</strong> We tested RNNoise, tiny, base and small on the same 431 files. The room menu keeps our 12 simulations separate from the published 48-room test.</p>
       </div>
       <h3 class="research-heading">When to choose tono9</h3>
       <div class="decisions">
@@ -103,13 +109,13 @@
             <tr><th scope="row">Echo and pauses</th><td>tono9 leaves 68% less residual echo and 59% less noise during pauses, measured by RMS.</td></tr>
             <tr><th scope="row">Clean speech</th><td>tono9 preserves more of the original voice (39.5 vs. 26.7 dB). The test recorded zero clipped samples vs. 263.</td></tr>
             <tr><th scope="row">Live streaming</th><td>tono9 processes about 21× as much audio per second (2.5× vs. 0.12× real time), with one third the algorithmic latency and a model about 116× smaller (2 vs. 233 MB).</td></tr>
-            <tr><th scope="row">Low-power devices</th><td>Try tiny for 21.5× real time at 0.14 MB, or keep RNNoise for a 10 ms algorithmic delay. Neither has a p257 score in this comparison.</td></tr>
+            <tr><th scope="row">Low-power devices</th><td>Try tiny for 21.5× real time at 0.14 MB, or keep RNNoise for a 10 ms algorithmic delay. On p257, small scored 17.93 dB, base 17.71 dB, tiny 17.37 dB and RNNoise 13.63 dB.</td></tr>
             <tr><th scope="row">Natural room sound</th><td>Voice Isolator leads. Room DNSMOS scores for tono9 are 9% lower for speech and 13% lower overall. DNSMOS estimates perceived quality without a listening panel.</td></tr>
           </tbody>
         </table>
       </div>
       <h3 class="research-heading">Compare each measurement</h3>
-      <p class="evidence-note">Bold rows in green highlight the best reported values, including ties. Size and late echo use log scales. Other bars start at zero. Missing results are omitted. Room scores use 48 cases, and the echo benchmark uses 140.</p>
+      <p class="evidence-note">Green rows mark the best scores, including ties. Size and late echo use log scales. The room, pause, clean speech and clipping charts below use 12 local simulations. See the reported values above for the original room tests.</p>
       <div id="dimensions"></div>
       <div id="research-links"></div>
     </section>
