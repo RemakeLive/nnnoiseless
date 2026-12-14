@@ -66,8 +66,8 @@ const readout = computed(() => {
   if (model.wins && model.name !== 'RNNoise' && speech.value) {
     fields.push(t('frontier.wins', { value: model.wins[metric.value === 'quality' ? 0 : 1] }));
   }
-  if (model.ms != null) fields.push(t('frontier.elapsed', { value: format(model.ms, 1) }), number(model.mib!) + ' MiB RSS');
-  fields.push(number(model.mb) + ' MB', t('frontier.delay', { value: number(model.latency) }),
+  if (model.ms != null) fields.push(t('frontier.elapsed', { value: format(model.ms, 1) }), format(model.mib!, 1) + ' MiB RSS');
+  fields.push((model.comparisonOnly ? format(model.mb, 2) : number(model.mb)) + ' MB', t('frontier.delay', { value: number(model.latency) }),
     t('frontier.params', { value: model.params }));
   if (model.comparisonOnly) fields.push('ONNX Runtime · CPU · FP16');
   else fields.push(t(efficient ? 'frontier.onFrontier' : 'frontier.offFrontier'));

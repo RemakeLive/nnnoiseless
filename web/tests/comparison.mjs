@@ -133,6 +133,8 @@ try {
   const overlay = await desktop.locator('.frontier-readout').innerText();
   assert.match(overlay, /18.12 SI-SDR .*Published score.*ONNX Runtime/);
   assert.ok(overlay.includes(viTiming.medianMs.toFixed(1)));
+  assert.ok(overlay.includes((viTiming.peakKiB / 1024).toFixed(1) + ' MiB RSS'));
+  assert.ok(overlay.includes((viTiming.bytes / 1e6).toFixed(2) + ' MB'));
   assert.equal(await listen.count(), 0);
   await toggle('Voice Isolator').click();
   assert.equal(await dot('Voice Isolator').count(), 0);
