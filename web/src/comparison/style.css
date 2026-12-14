@@ -317,3 +317,46 @@ tbody td { font-variant-numeric: tabular-nums; }
 .loupe-anchor { stroke: var(--muted); stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .loupe-frame { fill: var(--white); stroke: var(--ink); vector-effect: non-scaling-stroke; }
 .tradeoff-svg .loupe-label { font-size: 9.5px; font-weight: 800; letter-spacing: .08em; }
+
+/* Published throughput and quality use different axes from the local RTF plot. */
+.frontier-body { display: grid; grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr); gap: 2rem; }
+.frontier-findings { display: grid; gap: .8rem; align-content: start; padding: 1.25rem; background: var(--paper); font-size: .93rem; }
+.frontier-findings h3, .research-heading { font-weight: 800; font-size: clamp(1.35rem, 2.5vw, 2rem); letter-spacing: -.045em; line-height: 1.15; }
+.research-heading { margin: 2rem 0 .8rem; }
+.research-key, #research-links, .frontier-choices { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; align-items: center; }
+.research-key { font: .77rem var(--mono); }
+#frontier .student { --family: #b54021; }
+#frontier .reference { --family: #664783; }
+#frontier .baseline { --family: #176259; }
+.research-key span::before, .frontier-choices button::before {
+  content: ""; display: inline-block; width: .6rem; height: .6rem;
+  background: var(--family); border-radius: 50%; margin-right: .4rem;
+}
+.research-key .boundary::before { width: 1.4rem; height: .22rem; border-radius: 0; background: #297053; vertical-align: middle; }
+.frontier-plot svg { display: block; width: 100%; font: 11px var(--mono); fill: var(--muted); }
+.frontier-plot .pareto { fill: none; stroke: #297053; stroke-width: 1.5; stroke-dasharray: 5 3; }
+.frontier-plot .frontier-ring { stroke: #297053; stroke-width: 2; fill: none; pointer-events: none; }
+.frontier-plot circle { fill: var(--family); cursor: pointer; }
+.frontier-plot .selected { stroke: var(--ink); stroke-width: 2; }
+.frontier-plot .point-name { font: 800 12px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--white); stroke-width: 4; cursor: pointer; }
+.frontier-choices { gap: .4rem; margin-top: .7rem; }
+.frontier-choices button { font: 700 .79rem var(--font-sans); color: inherit; background: transparent; border: 1px solid var(--line); padding: .44rem .6rem; cursor: pointer; }
+.frontier-choices button:is(:hover, [aria-pressed="true"]) { background: var(--acid); border-color: var(--ink); }
+.frontier-readout { font: .8rem/1.6 var(--mono); padding: .9rem 0; min-height: 4.5rem; }
+.decisions { border: 1px solid var(--line); background: var(--white); }
+.decisions table { min-width: 0; font-size: .9rem; }
+.decisions th { width: 24%; }
+.decisions :is(th, td) { padding: .8rem; vertical-align: top; }
+#dimensions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1rem; margin: 1rem 0; }
+.dimension { padding: 1rem; border: 1px solid var(--line); background: var(--white); }
+.dimension h4 { margin: 0; font-size: 1.05rem; }
+.dimension p { font: .72rem var(--mono); color: var(--muted); margin: .25rem 0 .8rem; }
+.dimension-row { display: grid; align-items: center; grid-template-columns: 6rem 1fr 3.8rem; gap: .35rem; font-size: .77rem; padding: .22rem; }
+.dimension-row span:last-child { text-align: right; font-family: var(--mono); }
+.dimension-bar { height: .52rem; background: var(--violet); }
+.dimension-row.best { font-weight: 800; background: #edf4ce; }
+.best .dimension-bar { background: #297053; }
+@media (max-width: 850px) {
+  .frontier-body { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .decisions :is(th, td) { padding: .55rem; font-size: .8rem; }
+}

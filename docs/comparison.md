@@ -5,12 +5,29 @@
 The Vite demo includes a **Comparison** page. It keeps the published
 FastEnhancer acoustic benchmarks separate from measurements on the
 AMD BC-250.
+
+The first chart pairs published single-thread throughput (higher is faster)
+with mean p257 speech fidelity (higher is better). The logarithmic speed
+axis shows multiples of real time. A point is on the Pareto frontier when
+no other scored model matches or beats it on both metrics with at least
+one strict improvement. At the reported precision, mix90 and v9 share a
+point. Missing values are null in [the source data](../web/src/comparison/students.json)
+and excluded from rankings. The dry preset is absent from the
+[comparison dataset](https://github.com/nglmercer/nnnoiseless/issues/14).
+
+The table uses the per-preset speeds (2.5× and 0.12×, about 21× apart).
+The [paired p257 result](https://github.com/hernan-lc/fastenhancer-students/blob/39c341edfb2421464078110bf912e22dcb89bd4b/docs/strict-p257-tono9.json)
+uses unrounded scores. DNSMOS percentages compare model scores, not
+percentages of listeners. Select any model by keyboard or pointer and open
+**All reported values** for the underlying data.
+
 In the Test Bench, choose a condition and compare real-time factor,
 output SI-SDR, or the change in SI-SDR relative to unprocessed input.
 The speed-versus-quality plot shows both measurements for each model on
 the same axes. Select a model to highlight its marker and zoom in when
 nearby points overlap. Open **Exact measurements** or **Frame timing and alignment**
-for the underlying values. Hop percentiles pool all conditions and timed\npasses. The two published charts use different test
+for the underlying values. Hop percentiles pool all conditions and timed
+passes. The two legacy published charts use different test
 sets and are shown separately.
 
 The illustrated waveform in the header is not a recording or a benchmark
@@ -48,9 +65,8 @@ browser-guide commands.
   microphone capture, device buffering, I/O, or playback scheduling.
 
 The [model catalog](models.md) lists the formats and downloads.
-FastEnhancer ONNX files are not native `.rnn` files and are not loaded
-by the existing browser or Rust backend. Use the release's Python runner
-for a separate A/B listen on audio you have permission to process.
+The browser displays precomputed scores. To run the ONNX models locally,
+use the [optional native Rust backend](fastenhancer.md).
 
 ## Decision gate for a TikTools integration
 
