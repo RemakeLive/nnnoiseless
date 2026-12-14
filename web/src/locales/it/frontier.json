@@ -1,4 +1,9 @@
 {
+  "visibility": "Modelli visibili",
+  "showAll": "Mostra tutti",
+  "hideAll": "Nascondi tutti",
+  "empty": "Seleziona un modello nella legenda per iniziare il confronto.",
+  "overlay": "Tempo su BC-250 con ONNX Runtime CPU · SI-SDR pubblicato · Escluso dal calcolo della frontiera di Pareto",
   "localTag": "locale",
   "label": "Test di prestazioni dei modelli",
   "title": "Costo CPU e qualità del parlato",

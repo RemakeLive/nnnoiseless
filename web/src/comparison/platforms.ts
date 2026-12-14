@@ -2,10 +2,12 @@ import { hasIsolator } from '../app/isolator';
 import { formatNumber } from '../i18n';
 import published from './students.json';
 import studio from './studio.json';
+import timing from './isolator.json';
 
 export type Platform = 'rust' | 'wasm' | 'reference';
 type Row = typeof published[number];
 export type Model = { [K in keyof Row]: Row[K] } & {
+  comparisonOnly?: boolean;
   narrow?: number;
   wins?: number[];
   ms?: number;
@@ -41,9 +43,20 @@ export const datasets: Record<Platform, Model[]> = {
   reference: published.map(m => ({ ...m, quality: m.quality ?? quality.get(m.name)! })),
 };
 
+// Separate overlay. Only throughput and memory were measured here. Its
+// published quality does not enter the Rust or WebAssembly Pareto ranking.
+const teacher = published.find(m => m.name === 'Voice Isolator')!;
+export const localIsolator: Model = {
+  name: teacher.name, params: teacher.params, latency: teacher.latency, quality: teacher.quality,
+  mb: timing.bytes / 1e6, ms: timing.medianMs, mib: timing.peakKiB / 1024,
+  speed: timing.frames * 1000 / timing.rate / timing.medianMs,
+  tail: null, pause: null, sig: null, ovrl: null, clean: null, clip: null,
+  comparisonOnly: true,
+};
+
 export function speed(m: Model) {
   const prefix = m.name === 'RNNoise' && m.ms === undefined ? '~' : '';
-  return prefix + formatNumber(m.speed, { maximumFractionDigits: 2 }) + '×';
+  return prefix + formatNumber(m.speed, { maximumFractionDigits: m.speed < .1 ? 3 : 2 }) + '×';
 }
 
 export const publishedRooms = datasets.reference.filter(m => m.sig !== null);

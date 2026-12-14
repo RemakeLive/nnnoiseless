@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { t } from '../i18n';
 import { datasets, number, publishedRooms, speed, type Platform } from './platforms';
 
-const props = defineProps<{ platform: Platform; platformName: string }>();
+const props = defineProps<{ platform: Platform; platformName: string; hiddenModels: Set<string> }>();
 const metrics = [
   ['quality', 'dB', true], ['speed', 'realtime', true], ['narrow', 'dB', true],
   ['ms', 'ms', false], ['mib', 'MiB', false], ['latency', 'ms', false],
@@ -16,7 +16,7 @@ const cards = computed(() => metrics.flatMap(([key, unit, higher]) => {
   const models = props.platform === 'reference' && fromRooms ? publishedRooms : datasets[props.platform];
   const entries = models.flatMap(m => {
     const value = m[key];
-    return value == null ? [] : [{ m, value }];
+    return value == null || props.hiddenModels.has(m.name) ? [] : [{ m, value }];
   }).sort((a, b) => higher ? b.value - a.value : a.value - b.value);
   if (!entries.length) return [];
 
@@ -37,8 +37,8 @@ const cards = computed(() => metrics.flatMap(([key, unit, higher]) => {
 </script>
 
 <template>
-  <h3 class="research-heading">{{ t('frontier.measurements') }}</h3>
-  <p id="dimension-source" class="evidence-note">
+  <h3 v-if="cards.length" class="research-heading">{{ t('frontier.measurements') }}</h3>
+  <p v-if="cards.length" id="dimension-source" class="evidence-note">
     {{ platform === 'reference' ? t('frontier.referenceNote') : t('frontier.runtimeNote', { platform: platformName }) }}
   </p>
   <div id="dimensions">

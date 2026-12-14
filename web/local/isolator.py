@@ -8,6 +8,8 @@ import sys
 import tempfile
 import venv
 
+BLOCK_FRAMES = 48
+HOP = 480
 CACHE = Path(__file__).resolve().parents[2] / ".cache" / "voice-isolator"
 REPO = "https://huggingface.co/moonbox-dev/voice-isolator-realtime-ONNX/resolve/"
 REVISION = "8035e2f264016717b8d10538780fd1e966749d90"
@@ -46,14 +48,8 @@ def install():
     print(f"Voice Isolator ready in {CACHE}")
 
 
-def isolate(size):
-    import numpy as np
+def load_model(length, threads):
     import onnxruntime as ort
-
-    raw = sys.stdin.buffer.read(size)
-    samples = np.frombuffer(raw, dtype="<f4")
-    if len(raw) != size or not np.isfinite(samples).all():
-        raise ValueError("Invalid audio input")
 
     for name in ("fp16/model.onnx", "fp16/pipeline.py"):
         verify(CACHE / Path(name).name, HASHES[name])
@@ -61,15 +57,26 @@ def isolate(size):
     pipeline = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(pipeline)
     # The centered STFT produces one frame per hop plus a final flush frame.
-    pipeline.CAPACITY = min(pipeline.CAPACITY, len(samples) // pipeline.HOP + 1)
+    pipeline.CAPACITY = min(pipeline.CAPACITY, length // pipeline.HOP + 1)
     opts = ort.SessionOptions()
-    opts.intra_op_num_threads = min(5, os.cpu_count() or 1)
+    opts.intra_op_num_threads = threads
     opts.enable_cpu_mem_arena = False
     opts.enable_mem_pattern = False
-    model = pipeline.VoiceIsolator(CACHE, session_options=opts)
-    block = 48
+    return pipeline.VoiceIsolator(CACHE, session_options=opts)
+
+
+def isolate(size):
+    import numpy as np
+
+    raw = sys.stdin.buffer.read(size)
+    samples = np.frombuffer(raw, dtype="<f4")
+    if len(raw) != size or not np.isfinite(samples).all():
+        raise ValueError("Invalid audio input")
+
+    model = load_model(len(samples), min(5, os.cpu_count() or 1))
+    block = BLOCK_FRAMES
     stream = model.stream(block)
-    step = block * pipeline.HOP
+    step = block * HOP
 
     def emit(chunk):
         if not np.isfinite(chunk).all():

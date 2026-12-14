@@ -23,7 +23,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(base + 'comparison.html?lang=es&engine=voice-isolator#frontier');
   await page.waitForSelector('.listen-link');
-  assert.equal(await page.inputValue('#platform'), 'reference');
+  assert.equal(await page.inputValue('#platform'), 'rust');
   assert.match(await page.getAttribute('.listen-link', 'href'), /engine=voice-isolator/);
   const started = page.waitForRequest(r => r.method() === 'POST' && r.url() === endpoint);
   await page.click('.listen-link');

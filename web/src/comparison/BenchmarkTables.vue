@@ -16,7 +16,7 @@ const performance = computed(() => datasets.rust.map((r, i) => {
   return [r.name, speed(r), speed(w), format(r.ms!, 1), format(w.ms!, 1), format(r.mib!, 1), format(w.mib!, 1)];
 }));
 const reference = computed(() => datasets.reference.map(m => [
-  m.name, format(m.quality, 2), localReference.has(m.name) ? 'Local' : label('published'),
+  m.name, format(m.quality, 2), localReference.has(m.name) ? t('frontier.localTag') : label('published'),
   speed(m), number(m.latency) + ' ms', m.params, number(m.mb) + ' MB',
 ]));
 const roomRows = (models: Model[]) => models.map(m => [

@@ -12,7 +12,7 @@ const width = ref(800);
 const unit = computed(() => axes[props.metric].unit);
 const plot = computed(() => layout(props.points, width.value, props.metric === 'quality' || props.metric === 'narrow'));
 const captions = computed(() => plot.value.dots.map(dot => {
-  const title = dot.names.join(' / ');
+  const title = dot.names.join(' / ') + (dot.model.comparisonOnly ? '*' : '');
   return {
     label: plot.value.small ? title : title + '  ' + format(dot.score, 2),
     tip: title + ' · ' + format(dot.cost, 3) + 's · ' + number(dot.score) + ' ' + unit.value,
@@ -58,7 +58,7 @@ onUnmounted(() => observer.disconnect());
           :stroke="color(dot.model)" stroke-opacity=".55" pointer-events="none"/>
         <circle v-if="dot.efficient" :cx="dot.x" :cy="dot.y" :r="dot.radius + 3" class="frontier-ring"/>
         <circle :cx="dot.x" :cy="dot.y" :r="dot.overlaps ? dot.radius * .65 : dot.radius"
-          :fill="color(dot.model)" :data-model="dot.names.join('|')" :class="{ selected: dot.names.includes(selected) }"/>
+          :fill="color(dot.model)" :data-model="dot.names.join('|')" :class="{ selected: dot.names.includes(selected), overlay: dot.model.comparisonOnly }"/>
         <path v-if="dot.second" :d="`M${dot.x} ${dot.y-dot.radius}a${dot.radius} ${dot.radius} 0 0 1 0 ${2*dot.radius}`"
           :fill="color(dot.second)" pointer-events="none"/>
         <text class="point-name" :x="positions[i]?.tx" :y="positions[i]?.ty">{{ captions[i].label }}</text>

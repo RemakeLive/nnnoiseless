@@ -1,4 +1,9 @@
 {
+  "visibility": "表示するモデル",
+  "showAll": "すべて表示",
+  "hideAll": "すべて非表示",
+  "empty": "凡例からモデルを選んで比較を始めてください。",
+  "overlay": "BC-250 での ONNX Runtime CPU の処理時間 · 公開済みの SI-SDR · パレートフロンティアの計算対象外",
   "localTag": "ローカル",
   "label": "モデルのベンチマーク",
   "title": "CPU 処理コストと音声品質",

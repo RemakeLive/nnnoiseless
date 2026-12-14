@@ -14,6 +14,12 @@ const sourceModels = JSON.parse(await readFile(new URL('../src/comparison/studen
 const studio = JSON.parse(await readFile(new URL('../src/comparison/studio.json', import.meta.url), 'utf8'));
 const students = sourceModels.map(m => ({ ...m, quality: m.quality ?? studio.quality[m.name] }));
 const timing = JSON.parse(await readFile(new URL('../../docs/benchmarks/platforms.json', import.meta.url), 'utf8'));
+const viTiming = JSON.parse(await readFile(new URL('../src/comparison/isolator.json', import.meta.url), 'utf8'));
+for (const key of ['cpu', 'clip', 'inputSha256', 'frames', 'rate']) assert.equal(viTiming[key], timing[key]);
+assert.equal(viTiming.threads, 1);
+assert.equal(viTiming.ms.length, 3);
+assert.equal(viTiming.medianMs, [...viTiming.ms].sort((a, b) => a - b)[1]);
+const isolator = students.find(m => m.name === 'Voice Isolator');
 const engines = [...students.filter(m => m.name !== 'Voice Isolator'),
   { name: 'Hush', latency: 20 }, { name: 'dry', latency: 21 }];
 const measured = runtime => engines.map(m => ({
@@ -114,6 +120,45 @@ try {
   assert.match(await desktop.locator('.frontier-readout').innerText(), /^Hush .*MiB RSS/);
   const listen = desktop.locator('.listen-link');
   assert.equal(new URL(await listen.getAttribute('href')).searchParams.get('engine'), 'hush');
+  const legend = desktop.locator('#model-key');
+  const toggle = name => legend.getByRole('button', { name, exact: true });
+  const dot = name => desktop.locator(`.frontier-plot [data-model="${name}"]`);
+  const line = () => desktop.locator('.pareto').getAttribute('points');
+  const initialLine = await line();
+  assert.equal(await toggle('RNNoise').getAttribute('aria-pressed'), 'false');
+  assert.equal(await dot('RNNoise').count(), 0);
+  assert.equal(await dot('Voice Isolator').count(), 1);
+  assert.equal(await desktop.locator('[data-metric="quality"] .dimension-row').count(), 10);
+  await desktop.locator('.frontier-choices').getByText('Voice Isolator').click();
+  const overlay = await desktop.locator('.frontier-readout').innerText();
+  assert.match(overlay, /18.12 SI-SDR .*Published score.*ONNX Runtime/);
+  assert.ok(overlay.includes(viTiming.medianMs.toFixed(1)));
+  assert.equal(await listen.count(), 0);
+  await toggle('Voice Isolator').click();
+  assert.equal(await dot('Voice Isolator').count(), 0);
+  assert.equal(await desktop.locator('.frontier-choices [aria-pressed=true]').count(), 1);
+  await toggle('Voice Isolator').click();
+  await toggle('RNNoise').focus();
+  await desktop.keyboard.press('Space');
+  assert.equal(await dot('RNNoise').count(), 1);
+  assert.notEqual(await line(), initialLine);
+  await toggle('RNNoise').click();
+  assert.equal(await line(), initialLine);
+  await desktop.locator('.visibility-actions').getByText('Hide all').click();
+  assert.equal(await desktop.locator('.frontier-plot, .listen-link, .frontier-choices button').count(), 0);
+  await toggle('base').click();
+  assert.equal(await desktop.locator('.frontier-plot [data-model]').count(), 1);
+  assert.equal(await desktop.locator('.frontier-ring').count(), 1);
+  await desktop.locator('#score').selectOption('narrow');
+  assert.equal(await dot('base').count(), 1);
+  await platform.selectOption('wasm');
+  assert.equal(await dot('base').count(), 1);
+  await desktop.locator('.visibility-actions').getByText('Show all').click();
+  await desktop.locator('.reference-shortcut').click();
+  assert.equal(await platform.inputValue(), 'reference');
+  assert.equal(await desktop.locator('#score').inputValue(), 'quality');
+  assert.match(await desktop.locator('.frontier-readout').innerText(), /^Voice Isolator /);
+  await platform.selectOption('rust');
   await desktop.locator('#score').selectOption('narrow');
   await platform.selectOption('reference');
   assert.equal(await desktop.locator('#score').inputValue(), 'quality');
@@ -155,13 +200,15 @@ try {
     await platform.selectOption(runtime);
     await desktop.locator('#score').selectOption(score);
     const rows = runtime === 'reference' ? score === 'quality' ? students : original : measured(runtime);
+    const hasOverlay = runtime !== 'reference' && score === 'quality';
+    const plotted = hasOverlay ? [...rows, isolator] : rows;
     const active = desktop.locator('.frontier-choices button:visible');
-    assert.deepEqual(await active.allTextContents(), rows.map(m => m.name));
-    assert.equal(await desktop.locator('#model-key > span').count(), rows.length);
+    assert.deepEqual(await active.allTextContents(), plotted.map(m => m.name));
+    assert.equal(await legend.locator('button[aria-pressed]').count(), plotted.length);
     const expected = rows.filter(a => a[score] !== null && !rows.some(b =>
       b[score] !== null && b[score] >= a[score] && b.speed >= a.speed &&
         (b.speed > a.speed || b[score] > a[score])));
-    for (const [i, m] of rows.entries()) {
+    for (const [i, m] of plotted.entries()) {
       await active.nth(i).click();
       assert.ok((await desktop.locator('.frontier-readout').innerText()).includes(m[score].toFixed(2)));
       assert.equal((await desktop.locator('.frontier-readout').innerText()).includes('Pareto frontier'),
@@ -302,7 +349,9 @@ try {
   await spanish.locator('#score').selectOption('sig');
   await spanish.locator('.frontier-choices').getByRole('button', { name: 'mix90', exact: true }).click();
   const timeOrigin = await spanish.evaluate(() => performance.timeOrigin);
+  await spanish.locator('#model-key').getByRole('button', { name: 'rts', exact: true }).click();
   await spanish.getByLabel('Interface language').selectOption('es');
+  assert.equal(await spanish.locator('#model-key').getByRole('button', { name: 'rts', exact: true }).getAttribute('aria-pressed'), 'false');
   await spanish.getByRole('heading', { level: 1, name: 'Menos ruido. Más señal.' }).waitFor();
   const localizedUrl = new URL(spanish.url());
   assert.equal(localizedUrl.hash, '#frontier');

@@ -2,16 +2,17 @@
 import { computed, ref, watch } from 'vue';
 import { localizedHref, t } from '../i18n';
 import { axes, scoreModels, type Metric } from './frontier';
-import { color, datasets, localReference, number, publishedRooms, speed, studioEngine, type Platform } from './platforms';
+import { color, datasets, localIsolator, localReference, number, publishedRooms, speed, studioEngine, type Platform } from './platforms';
 import { format } from './ui';
 import FrontierPlot from './FrontierPlot.vue';
 import BenchmarkTables from './BenchmarkTables.vue';
 import ModelDimensions from './ModelDimensions.vue';
 
 const requested = new URLSearchParams(location.search).get('engine');
-const target = requested === 'voice-isolator' ? 'reference' : 'wasm';
-const linkedModel = datasets[target].find(model => studioEngine(model) === requested);
-const platform = ref<Platform>(linkedModel ? target : 'rust');
+const linkedModel = requested === 'voice-isolator' ? localIsolator :
+  datasets.wasm.find(model => studioEngine(model) === requested);
+const platform = ref<Platform>(linkedModel && !linkedModel.comparisonOnly ? 'wasm' : 'rust');
+const hidden = ref(new Set<string>(linkedModel?.name === 'RNNoise' ? [] : ['RNNoise']));
 const metric = ref<Metric>('quality');
 const selected = ref(linkedModel?.name ?? 'Hush');
 const reference = computed(() => platform.value === 'reference');
@@ -21,17 +22,43 @@ const platformName = computed(() => reference.value ? t('frontier.reference') :
 watch(platform, () => {
   if (reference.value && metric.value === 'narrow') metric.value = 'quality';
 }, { flush: 'sync' });
-const points = computed(() => scoreModels(reference.value && !speech.value ? publishedRooms : datasets[platform.value], metric.value));
+const available = computed(() => {
+  if (reference.value) return speech.value ? datasets.reference : publishedRooms;
+  const rows = datasets[platform.value];
+  return metric.value === 'quality' ? [...rows, localIsolator] : rows;
+});
+const points = computed(() => scoreModels(available.value.filter(m => !hidden.value.has(m.name)), metric.value));
 const current = computed(() => points.value.find(p => p.model.name === selected.value) ?? points.value[0]);
-watch(points, () => { selected.value = current.value.model.name; });
-const engine = computed(() => studioEngine(current.value.model));
+watch(points, () => { selected.value = current.value?.model.name ?? ''; });
+const engine = computed(() => current.value && studioEngine(current.value.model));
+const showOverlay = computed(() => points.value.some(p => p.model.comparisonOnly));
+
+function toggle(name: string) {
+  if (hidden.value.delete(name)) selected.value = name;
+  else hidden.value.add(name);
+}
+
+function setVisible(visible: boolean) {
+  for (const { name } of available.value) {
+    if (visible) hidden.value.delete(name);
+    else hidden.value.add(name);
+  }
+}
+
+function openReference() {
+  platform.value = 'reference';
+  hidden.value.delete('Voice Isolator');
+  selected.value = 'Voice Isolator';
+}
+
 const source = computed(() => {
   if (speech.value) return t(reference.value ? 'frontier.referenceFiles' : 'frontier.files');
   return t(reference.value ? 'frontier.publishedRooms' : 'frontier.localRooms');
 });
 const readout = computed(() => {
+  if (!current.value) return '';
   const { model, score, efficient } = current.value;
-  const local = !reference.value || (speech.value && localReference.has(model.name));
+  const local = reference.value ? speech.value && localReference.has(model.name) : !model.comparisonOnly;
   const fields = [
     model.name, t('frontier.speed', { value: speed(model) }),
     format(score, 2, ' ' + axes[metric.value].unit), t(local ? 'frontier.local' : 'frontier.published'),
@@ -41,7 +68,9 @@ const readout = computed(() => {
   }
   if (model.ms != null) fields.push(t('frontier.elapsed', { value: format(model.ms, 1) }), number(model.mib!) + ' MiB RSS');
   fields.push(number(model.mb) + ' MB', t('frontier.delay', { value: number(model.latency) }),
-    t('frontier.params', { value: model.params }), t(efficient ? 'frontier.onFrontier' : 'frontier.offFrontier'));
+    t('frontier.params', { value: model.params }));
+  if (model.comparisonOnly) fields.push('ONNX Runtime · CPU · FP16');
+  else fields.push(t(efficient ? 'frontier.onFrontier' : 'frontier.offFrontier'));
   return fields.join(' · ');
 });
 
@@ -88,24 +117,43 @@ const links = {
         <div class="research-key">
           <span class="quadrant">{{ t('frontier.quadrant') }}</span>
           <span class="boundary">{{ t('frontier.pareto') }}</span>
+          <div class="visibility-actions">
+            <output aria-live="polite">{{ points.length }} / {{ available.length }}</output>
+            <button type="button" :disabled="points.length === available.length" @click="setVisible(true)">{{ t('frontier.showAll') }}</button>
+            <button type="button" :disabled="!points.length" @click="setVisible(false)">{{ t('frontier.hideAll') }}</button>
+          </div>
         </div>
-        <div id="model-key">
-          <span v-for="{ model } in points" :key="model.name" :style="{ '--family': color(model) }">
-            {{ model.name }}<small v-if="reference && speech && localReference.has(model.name)">{{ t('frontier.localTag') }}</small>
-          </span>
+        <div id="model-key" role="group" :aria-label="t('frontier.visibility')">
+          <button v-for="model in available" :key="model.name" type="button" :style="{ '--family': color(model) }"
+            :aria-label="model.name" :aria-pressed="!hidden.has(model.name)" aria-controls="scatter"
+            @click="toggle(model.name)">
+            {{ model.name }}
+            <small v-if="model.comparisonOnly">ONNX</small>
+            <small v-else-if="reference && speech && localReference.has(model.name)">{{ t('frontier.localTag') }}</small>
+          </button>
+          <button v-if="!reference && metric !== 'quality'" type="button" class="reference-shortcut" @click="openReference">
+            Voice Isolator · Xeon ↗
+          </button>
         </div>
-        <div id="scatter"><FrontierPlot :points="points" :metric="metric" :selected="selected" @select="selected = $event"/></div>
+        <div id="scatter">
+          <FrontierPlot v-if="points.length" :points="points" :metric="metric" :selected="selected" @select="selected = $event"/>
+          <div v-else class="empty-plot" role="status">
+            {{ t('frontier.empty') }}
+            <button type="button" @click="setVisible(true)">{{ t('frontier.showAll') }}</button>
+          </div>
+        </div>
         <div class="research-foot">
           <span id="score-source">{{ source }}</span>
           <span id="platform-source">{{ reference ? t('frontier.xeon') : t('frontier.median', { platform: platformName }) }}</span>
+          <span v-if="showOverlay" class="overlay-note"><b>Voice Isolator</b> · {{ t('frontier.overlay') }}</span>
         </div>
       </div>
       <div id="frontier-chart">
-        <div class="frontier-choices">
+        <div v-if="points.length" class="frontier-choices">
           <button v-for="{ model } in points" :key="model.name" type="button" :style="{ '--family': color(model) }"
             :aria-pressed="selected === model.name" @click="selected = model.name" @focus="selected = model.name">{{ model.name }}</button>
         </div>
-        <div class="frontier-selection">
+        <div v-if="points.length" class="frontier-selection">
           <p class="frontier-readout" aria-live="polite">{{ readout }}</p>
           <a v-if="engine" class="listen-link" :href="localizedHref('./index.html?engine=' + engine)">
             {{ t('frontier.listen', { model: selected }) }} <span aria-hidden="true">↗</span>
@@ -131,7 +179,7 @@ const links = {
         </tbody>
       </table>
     </div>
-    <ModelDimensions :platform="platform" :platform-name="platformName"/>
+    <ModelDimensions :hidden-models="hidden" :platform="platform" :platform-name="platformName"/>
     <div id="research-links">
       <a v-for="(href, key) in links" :key="key" class="text-link" :href="href">{{ t('frontier.sources.' + key) }}</a>
     </div>

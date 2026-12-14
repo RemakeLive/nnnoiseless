@@ -16,7 +16,8 @@ export function scoreModels(rows: Model[], metric: Metric): Point[] {
   });
   return points.map(point => ({
     ...point,
-    efficient: !points.some(other => other.cost <= point.cost && other.score >= point.score &&
+    efficient: !point.model.comparisonOnly && !points.some(other =>
+      !other.model.comparisonOnly && other.cost <= point.cost && other.score >= point.score &&
       (other.cost < point.cost || other.score > point.score)),
   }));
 }
@@ -37,7 +38,7 @@ export function layout(points: Point[], width: number, speech: boolean) {
   const y = (value: number) => bottom - (value - low) / (high - low) * (bottom - top);
   const scores = Array.from({ length: 1 + Math.round((high - low) / step) }, (_, i) => low + i * step);
   const ticks: number[] = [];
-  for (const value of [.001, .002, .003, .005, .01, .02, .03, .05, .1, .2, .3, .5, 1, 1.5, 2, 3, 5, 10, 20]) {
+  for (const value of [.001, .002, .003, .005, .01, .02, .03, .05, .1, .2, .3, .5, 1, 1.5, 2, 3, 5, 10, 20, 30, 50, 100]) {
     if (value < minCost || value > maxCost) continue;
     const last = ticks.at(-1);
     if (value !== 1 && ((last && x(value) - x(last) < 44) || Math.abs(x(value) - x(1)) < 38)) continue;
@@ -59,7 +60,10 @@ export function layout(points: Point[], width: number, speech: boolean) {
 // Read all text sizes together, then place labels without triggering per-candidate reflows.
 export function positionLabels(plot: ReturnType<typeof layout>, widths: number[]) {
   const { left, right, top, bottom, dots } = plot;
-  const occupied = dots.map(d => ({ x: d.x - 8, y: d.y - 8, width: 16, height: 16 }));
+  const occupied = dots.map(d => {
+    const r = Math.max(8, d.radius + 2);
+    return { x: d.x - r, y: d.y - r, width: 2 * r, height: 2 * r };
+  });
   return dots.map(({ x, y, radius }, i) => {
     const width = widths[i];
     const gap = radius + 7;

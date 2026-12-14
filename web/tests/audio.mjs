@@ -24,6 +24,7 @@ try {
   const base = server.resolvedUrls.local[0];
   await page.goto(new URL('?lang=en', base).href);
   await page.waitForSelector('#download:enabled');
+  assert.equal(new URL(await page.getAttribute('.compare', 'href')).searchParams.has('engine'), false);
   assert.equal(await page.inputValue('#voice'), 'es-mx');
   assert.equal(await page.innerText('#clip-info'), 'Español (México) · Fan');
   assert.equal(requests.filter(url => url.endsWith('.wav')).length, 1);
@@ -127,6 +128,7 @@ try {
   assert.equal(results.size, presets.length);
   await page.selectOption('#ctl-backend', 'tono9');
   await choose('rnnoise');
+  assert.equal(new URL(await page.getAttribute('.compare', 'href')).searchParams.get('engine'), 'rnnoise');
   await mic();
   assert.equal(requests.filter(url => url.endsWith('.onnx')).length, presets.length);
   await page.click('#btn-demo');

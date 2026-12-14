@@ -67,6 +67,44 @@ of models with similar speeds.
   a 10 ms synthesis offset. Timing one clip cannot predict microphone latency
   or guarantee uninterrupted real-time operation. Repeat on the target device.
 
+## Voice Isolator overlay
+
+The [separate timing report](../../web/src/comparison/isolator.json) uses
+the same SHA-256 checked p257_001 input. The FP16 export runs on one
+CPU thread in ONNX Runtime 1.32.0 through the pinned Python streaming
+helper with 48-frame blocks. Each run has fresh state and includes the
+final flush. We warm up once and exclude model loading and file I/O.
+On the AMD BC-250 the three runs took 45.292, 42.729 and 43.693 seconds.
+The median corresponds to 0.051× real time. The peak RSS includes Python
+and ONNX Runtime. The interactive studio allows more threads.
+
+The 18.12 dB score comes from the [published comparison](../../web/src/comparison/students.json)
+for the teacher across 431 files. The local timing run does not verify
+that mean for the FP16 export. This point is shown for context on the
+48 kHz chart. Neither its throughput nor its fidelity is used to rank
+the Rust or WebAssembly engines. The original Xeon chart keeps its own
+throughput and room scores.
+
+To repeat the timing after downloading the archive in the reproduction
+steps below, run these commands from the repository root.
+
+```sh
+(cd web && npm run setup:isolator)
+PYTHONPATH=benchmarks python - "$work" <<'PYTHON'
+from pathlib import Path
+import sys
+from zipfile import ZipFile
+from studio import pairs
+
+folder = Path(sys.argv[1])
+with ZipFile(folder / 'test.zip') as archive:
+    _, _, noisy = next(pairs(archive, folder / 'students'))
+    noisy.tofile(folder / 'input.f32')
+PYTHON
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .cache/voice-isolator/venv/bin/python -B \
+  web/local/benchmark.py "$work/input.f32" > "$work/isolator.json"
+```
+
 ## Local room test
 
 The original room test inputs were unavailable. We ran an independent

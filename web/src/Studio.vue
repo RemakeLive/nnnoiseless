@@ -27,7 +27,11 @@ const engineVersion = ref('');
 const engineIsa = ref('');
 const ready = computed(() => engineStatus.value === 'ready');
 const benchmark = computed(() => datasets.wasm.find(model => studioEngine(model) === settings.backend));
-const comparison = computed(() => localizedHref('./comparison.html?engine=' + settings.backend + '#frontier'));
+// Preserve an explicit choice while letting a fresh studio open the default comparison.
+const engineChosen = ref(new URLSearchParams(location.search).get('engine') === settings.backend);
+const comparison = computed(() => localizedHref(engineChosen.value
+  ? './comparison.html?engine=' + settings.backend + '#frontier'
+  : './comparison.html#frontier'));
 const usesRnnoise = computed(() => settings.backend === 'rnnoise');
 const usesHush = computed(() => settings.backend === 'hush');
 const usesIsolator = computed(() => settings.backend === 'voice-isolator');
@@ -267,7 +271,7 @@ onMounted(async () => {
       <section class="settings" aria-labelledby="settings-title">
         <div class="row"><h2 id="settings-title">{{ t('studio.settings.title') }}</h2><button id="reset" type="button" :hidden="!usesRnnoise && !usesHush" @click="resetSettings">{{ t('studio.settings.reset') }}</button></div>
         <label for="ctl-backend">{{ t('studio.settings.engine') }}</label>
-        <select id="ctl-backend" v-model="settings.backend" :disabled="micStatus === 'starting'">
+        <select id="ctl-backend" v-model="settings.backend" @change="engineChosen = true" :disabled="micStatus === 'starting'">
           <option value="rnnoise">RNNoise — 48 kHz</option>
           <option value="hush">Hush — 16 kHz</option>
           <option v-if="hasIsolator" value="voice-isolator">Voice Isolator · CPU — 48 kHz</option>

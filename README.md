@@ -22,7 +22,7 @@ For Rust integration, PCM input, and denoising controls, start with the
 
 ## Model comparison
 
-[![Speech fidelity on 431 VoiceBank–DEMAND recordings versus native Rust processing time on an AMD BC-250 for RNNoise, Hush and nine FastEnhancer models.](docs/assets/model-comparison.png)](https://nglmercer.github.io/nnnoiseless/comparison.html#frontier)
+[![Speech fidelity versus AMD BC-250 processing time for Hush and nine FastEnhancer models, with Voice Isolator shown as an ONNX reference and RNNoise hidden by default.](docs/assets/model-comparison.png)](https://nglmercer.github.io/nnnoiseless/comparison.html#frontier)
 
 Compare [all 11 engines](docs/benchmarks/README.md) at 48 kHz or in a
 shared 16 kHz band. Switch between native Rust and Chromium WebAssembly

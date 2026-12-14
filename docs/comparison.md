@@ -8,6 +8,19 @@ compares the studio's 11 engines on an AMD BC-250. Choose **Rust** or
 reference including Voice Isolator. The [local report](benchmarks/README.md)
 includes per-file scores, memory measurements and reproduction commands.
 
+Use the colored legend to toggle models and the buttons below the graph
+to inspect one visible model. RNNoise starts hidden unless explicitly
+requested with `?engine=rnnoise`. Changing metric, platform or language
+preserves the filters until reload. The Pareto frontier and measurement
+bars follow the visible models. **All reported values** retains the full
+data, including the RNNoise baseline used to count wins.
+
+At 48 kHz both BC-250 views also show a hollow Voice Isolator marker. Its
+horizontal position uses a separate [local ONNX CPU run](benchmarks/README.md#voice-isolator-overlay)
+and its vertical position uses published speech fidelity. It is excluded
+from both local Pareto rankings and the Rust and WebAssembly measurement
+bars. The Xeon selector shows the original published comparison.
+
 The first chart plots processing seconds per second of audio on a
 logarithmic scale. Divide one by throughput to get this cost. Choose mean
 p257 speech fidelity at 48 or 16 kHz, room DNSMOS SIG or room DNSMOS OVRL.

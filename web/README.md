@@ -70,6 +70,8 @@ neither the service nor these weights. After building, run
 
 ## Sample library
 
+See the [proposed noise redesign](../docs/noise-scenes.md) for the next listening tests.
+
 Choose from 13 clips in nine languages. The first voice matches a browser
 language where available. Use **Next voice**, pick a language directly or
 open a specific sample with `/index.html?voice=es-mx`. The page shows the

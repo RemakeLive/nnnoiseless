@@ -1,4 +1,9 @@
 {
+  "visibility": "可见模型",
+  "showAll": "全部显示",
+  "hideAll": "全部隐藏",
+  "empty": "在图例中选择模型开始比较。",
+  "overlay": "在 BC-250 上使用 ONNX Runtime CPU 测得的耗时 · 已发布的 SI-SDR · 不参与帕累托前沿计算",
   "localTag": "本地",
   "label": "模型基准测试",
   "title": "CPU 开销与语音质量",

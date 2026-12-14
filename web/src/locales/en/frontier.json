@@ -1,4 +1,9 @@
 {
+  "visibility": "Visible models",
+  "showAll": "Show all",
+  "hideAll": "Hide all",
+  "empty": "Select a model in the legend to start comparing.",
+  "overlay": "BC-250 time with ONNX Runtime CPU · Published SI-SDR · Excluded from the Pareto frontier",
   "localTag": "local",
   "label": "Model benchmarks",
   "title": "CPU cost vs. speech quality",
