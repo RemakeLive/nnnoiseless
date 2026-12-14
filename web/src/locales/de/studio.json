@@ -1,0 +1,137 @@
+{
+  "title": "Audiostudio · nnnoiseless",
+  "compare": "Modelle vergleichen",
+  "heading": "Hör den Unterschied",
+  "intro": "Wechsle beim Zuhören zwischen den Spuren oder probiere eine eigene Aufnahme aus. Die Audiodaten bleiben auf deinem Gerät.",
+  "nextVoice": "Nächste Stimme",
+  "useSamples": "Beispiele verwenden",
+  "chooseFile": "Audiodatei auswählen",
+  "openAudio": "Audio öffnen",
+  "library": {
+    "label": "Audiobeispiele",
+    "voice": "Sprache und Stimme",
+    "background": "Hintergrund",
+    "level": "Geräuschpegel",
+    "levels": {
+      "light": "Leicht · +15 dB SNR",
+      "medium": "Mittel · +6 dB SNR",
+      "heavy": "Stark · 0 dB SNR"
+    },
+    "scenes": {
+      "fan": "Ventilator",
+      "typing": "Tastatur",
+      "rain": "Regen",
+      "traffic": "Verkehr",
+      "clean": "Ohne Störgeräusche"
+    }
+  },
+  "clip": {
+    "label": "Anhören und vergleichen",
+    "format": "MONO · 48 kHz",
+    "sampleName": "{language} · {scene}",
+    "status": {
+      "loading": "Beispiel wird geladen…",
+      "decoding": "Audio wird dekodiert…",
+      "unavailable": "Kein Audio verfügbar"
+    },
+    "before": {
+      "title": "Original",
+      "play": "Original abspielen",
+      "pause": "Original pausieren",
+      "waveform": "Wellenform des Originals"
+    },
+    "after": {
+      "title": "Rauschreduziert",
+      "play": "Rauschreduzierte Spur abspielen",
+      "pause": "Rauschreduzierte Spur pausieren",
+      "waveform": "Wellenform der rauschreduzierten Spur"
+    },
+    "rewind": "Zurück zum Anfang",
+    "position": "Wiedergabeposition",
+    "positionReadout": "{position} von {duration}",
+    "save": "WAV speichern"
+  },
+  "processing": {
+    "starting": "Engine wird gestartet…",
+    "decodeFailed": "Die Audiodatei konnte nicht dekodiert werden. Probiere eine WAV-Datei.",
+    "sampleUnavailable": "Dieses Beispiel ist nicht verfügbar. Wähle eine andere Stimme.",
+    "loadingHush": "Hush wird geladen…",
+    "loadingEnhancer": "{engine} und ONNX Runtime werden geladen…",
+    "progress": "Verarbeitung · {progress}",
+    "complete": "In {elapsed} ms verarbeitet · {speed}× Echtzeit",
+    "failed": "Verarbeitung fehlgeschlagen. {error}",
+    "loadingIsolator": "Voice Isolator startet auf der lokalen CPU…"
+  },
+  "settings": {
+    "title": "Rauschunterdrückung",
+    "reset": "Zurücksetzen",
+    "engine": "Engine",
+    "hushDescription": "Hush wird automatisch geladen und verarbeitet Sprache mit 16 kHz. Zur Wiedergabe werden die Dateien wieder auf 48 kHz umgerechnet.",
+    "measured": "BC-250 · WebAssembly",
+    "realtime": "Echtzeit",
+    "runtime": "Laufzeitumgebung",
+    "sampleRate": "Abtastrate",
+    "processing": "Verarbeitung",
+    "onDevice": "Auf dem Gerät",
+    "attenuation": {
+      "label": "Maximale Dämpfung",
+      "description": "Begrenzt, wie stark Störgeräusche gedämpft werden.",
+      "value": "{value} dB"
+    },
+    "vad": {
+      "label": "Sprach-Gate",
+      "description": "Dämpft Geräusche unterhalb der Sprachschwelle."
+    },
+    "lookahead": {
+      "label": "Vorschau",
+      "description": "Erhält Wortanfänge bei der Dateiverarbeitung.",
+      "value": "{count} Frame | {count} Frames"
+    },
+    "off": "aus",
+    "models": {
+      "tono9": "Ein guter Einstieg bei verrauschter Sprache, Raumhall und Störgeräuschen in Sprechpausen.",
+      "sala75": "Achte auf den Nachhall am Ende von Wörtern.",
+      "mix90": "Unterdrückt Raumhall stärker, kann aber auch die Stimme weicher klingen lassen.",
+      "medium-speech-v9": "Für Mikrofone in Mundnähe. Lässt mehr vom natürlichen Raumklang übrig.",
+      "tiny": "Das kleinste Modell. Probiere es zuerst auf langsameren Geräten.",
+      "base": "Eine ressourcenschonende Option für den dauerhaften Mikrofoneinsatz.",
+      "small": "Eine größere Alternative zu Base mit geringer CPU-Last.",
+      "rts": "Ein experimenteller Kompromiss zwischen Sprachdetails und Hallunterdrückung.",
+      "dry": "Starke Hallunterdrückung. Laute Spitzen können beim Export übersteuern."
+    },
+    "isolatorDescription": "Läuft auf der CPU dieses Computers. Die Verarbeitung kann ein Vielfaches der Aufnahmedauer beanspruchen."
+  },
+  "mic": {
+    "title": "Live-Mikrofon",
+    "headphones": "Setze Kopfhörer auf, um Rückkopplungen zu vermeiden.",
+    "speechEstimate": "Geschätzte Sprachwahrscheinlichkeit",
+    "signalQuality": "Signalqualität",
+    "outputPeak": "Ausgangsspitzenpegel",
+    "bypass": "Rauschunterdrückung umgehen",
+    "status": {
+      "idle": "Mikrofon starten",
+      "starting": "Wird gestartet…",
+      "running": "Mikrofon stoppen"
+    },
+    "unavailable": "Mikrofon nicht verfügbar: {error}",
+    "backendChanged": "Das Mikrofon wurde gestoppt. Starte es neu, um das Backend zu wechseln.",
+    "filesOnly": "Voice Isolator verarbeitet nur Hörbeispiele und Dateien. Wähle für das Mikrofon ein anderes Modell."
+  },
+  "footer": {
+    "modelCredits": "Quellen der Modelle",
+    "loading": "wird geladen…",
+    "ready": "bereit",
+    "failed": "fehlgeschlagen: {error}",
+    "generatedSpeech": "Synthetische Sprache",
+    "simulatedBackground": "Simulierte Hintergrundgeräusche"
+  },
+  "diagnostics": {
+    "downloadModel": "{file} konnte nicht heruntergeladen werden",
+    "onnxStartup": "ONNX Runtime konnte nicht gestartet werden",
+    "inferenceBehind": "Die Inferenz konnte nicht Schritt halten. Probiere FastEnhancer tiny oder RNNoise.",
+    "unexpectedEnhancerInput": "Unerwartete Eingabe für FastEnhancer",
+    "invalidModelOutput": "Ungültige Modellausgabe",
+    "isolatorBusy": "Voice Isolator wird in einem anderen Tab verwendet. Versuche es gleich noch einmal.",
+    "isolatorDuration": "Wähle eine Aufnahme von höchstens 10 Minuten."
+  }
+}

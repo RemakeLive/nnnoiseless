@@ -59,7 +59,8 @@
     "loadingEnhancer": "Loading {engine} and ONNX Runtime…",
     "progress": "Processing · {progress}",
     "complete": "Processed in {elapsed} ms · {speed}× real time",
-    "failed": "Processing failed. {error}"
+    "failed": "Processing failed. {error}",
+    "loadingIsolator": "Starting Voice Isolator on the local CPU…"
   },
   "settings": {
     "title": "Denoising",
@@ -97,7 +98,8 @@
       "small": "A larger alternative to Base for low CPU use.",
       "rts": "An experimental balance between speech detail and echo reduction.",
       "dry": "Strong echo reduction. Loud peaks can clip on export."
-    }
+    },
+    "isolatorDescription": "Runs on this computer’s CPU. Processing can take several times the length of the recording."
   },
   "mic": {
     "title": "Live microphone",
@@ -112,7 +114,8 @@
       "running": "Stop microphone"
     },
     "unavailable": "Microphone unavailable: {error}",
-    "backendChanged": "Microphone stopped; restart it to change backend."
+    "backendChanged": "Microphone stopped; restart it to change backend.",
+    "filesOnly": "Voice Isolator processes samples and files only. Choose another engine for live audio."
   },
   "footer": {
     "modelCredits": "Model credits",
@@ -127,6 +130,8 @@
     "onnxStartup": "Cannot start ONNX Runtime",
     "inferenceBehind": "Inference fell behind. Try FastEnhancer tiny or RNNoise.",
     "unexpectedEnhancerInput": "Unexpected FastEnhancer input",
-    "invalidModelOutput": "Invalid model output"
+    "invalidModelOutput": "Invalid model output",
+    "isolatorBusy": "Voice Isolator is busy in another tab. Try again shortly.",
+    "isolatorDuration": "Choose a recording of up to 10 minutes."
   }
 }

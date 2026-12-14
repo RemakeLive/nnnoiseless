@@ -17,7 +17,10 @@
     "screenshot:readme": "node tests/readme.mjs",
     "test:audio": "node tests/audio.mjs",
     "test:comparison": "node tests/comparison.mjs",
-    "publish:pages": "node publish-pages.mjs"
+    "publish:pages": "node publish-pages.mjs",
+    "setup:isolator": "python3 local/isolator.py --install",
+    "test:isolator": "node tests/isolator.mjs",
+    "test:languages": "node tests/languages.mjs"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",

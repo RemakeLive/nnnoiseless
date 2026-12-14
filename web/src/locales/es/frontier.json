@@ -1,4 +1,5 @@
 {
+  "localTag": "local",
   "label": "Pruebas de modelos",
   "title": "Coste de CPU frente a calidad de voz",
   "intro": "Busca los puntos cerca de la esquina superior izquierda. Sus puntuaciones son mayores y requieren menos tiempo de procesamiento.",

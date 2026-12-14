@@ -5,7 +5,7 @@ export type Clip = {
   sampleRate: number;
 };
 
-export type Backend = 'rnnoise' | 'hush' | Preset;
+export type Backend = 'rnnoise' | 'hush' | 'voice-isolator' | Preset;
 
 export type Settings = {
   backend: Backend;

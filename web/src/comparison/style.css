@@ -379,3 +379,9 @@ tbody td { font-variant-numeric: tabular-nums; }
 .listen-link { background: var(--ink); color: var(--white); padding: .65rem .95rem; margin-block: .5rem; font-size: .85rem; font-weight: 750; }
 .listen-link span { color: var(--acid); margin-left: .35rem; }
 .listen-link:hover { background: var(--accent-dark); }
+
+/* Keep vowel marks and full-width glyphs clear in the large display type. */
+html:is(:lang(hi), :lang(ja), :lang(zh)) :is(h1, h2, h3) {
+  letter-spacing: normal;
+  line-height: 1.25;
+}

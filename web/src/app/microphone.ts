@@ -115,12 +115,12 @@ export function useMicrophone(settings: Settings) {
   }
 
   async function startMic() {
-    if (session) return;
+    const { backend } = settings;
+    if (session || backend === 'voice-isolator') return;
     const active: MicSession = {};
     session = active;
     micError.value = undefined;
     micStatus.value = 'starting';
-    const { backend } = settings;
     function fail(error: unknown) {
       if (session !== active) return;
       stopMic();

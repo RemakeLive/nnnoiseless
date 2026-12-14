@@ -1,0 +1,159 @@
+{
+  "meta": {
+    "title": "Laboratório de redução de ruído · nnnoiseless",
+    "description": "Explore o custo de processamento medido e os resultados publicados sobre a qualidade da fala com nnnoiseless e FastEnhancer."
+  },
+  "nav": {
+    "skip": "Ir para os resultados",
+    "brand": "nnnoiseless / LAB: demonstração de áudio",
+    "label": "Navegação principal",
+    "research": "Pesquisa",
+    "demo": "Demonstração de áudio"
+  },
+  "hero": {
+    "kicker": "Laboratório de redução de ruído",
+    "first": "Menos ruído.",
+    "second": "Mais sinal.",
+    "description": "Compare o que RNNoise, Hush e FastEnhancer preservam e removem, e quanta CPU cada um usa.",
+    "explore": "Explorar os testes",
+    "how": "Como testamos"
+  },
+  "preview": {
+    "title": "DEMONSTRAÇÃO DE ÁUDIO",
+    "original": "Original",
+    "before": "Fala em inglês com ruído de ventilador nas pausas",
+    "denoised": "Com redução de ruído",
+    "after": "Saída do RNNoise com pausas mais silenciosas entre as palavras",
+    "caption": "Inglês · Ventilador · +6 dB de SNR",
+    "openDemo": "Abra a demonstração de áudio para ouvir",
+    "listen": "Ouvir"
+  },
+  "summary": {
+    "label": "Resumo da comparação",
+    "engines": "Mecanismos da demonstração",
+    "runtimes": "Ambientes de execução",
+    "recordings": "Gravações pareadas"
+  },
+  "bench": {
+    "kicker": "Medição local",
+    "title": "Bancada de testes",
+    "description": "{cpu} · mono a {rate} kHz · {passes} execuções cronometradas por trecho. O ruído e a reverberação adicionados são simulados.",
+    "condition": "Condição do teste",
+    "metric": "Métrica do gráfico",
+    "processingCost": "Custo de processamento (RTF)",
+    "speechFidelity": "Fidelidade da fala (SI-SDR)",
+    "change": "Variação em relação à entrada (Δ SI-SDR)",
+    "speedQuality": "Velocidade × qualidade",
+    "rnnoise": "RNNoise (padrão)",
+    "scenarios": {
+      "clean": "Fala limpa",
+      "fan": "Zumbido de ventilador",
+      "keyboard": "Cliques de teclado",
+      "reverb": "Ambiente simulado"
+    },
+    "metrics": {
+      "rtf": {
+        "name": "Fator de tempo real",
+        "test": "Menor é mais rápido · 1,0 = duração do áudio"
+      },
+      "quality": {
+        "name": "Fidelidade da fala na saída",
+        "test": "Quanto maior, melhor · SI-SDR absoluto"
+      },
+      "gain": {
+        "name": "Variação da qualidade da fala",
+        "test": "Em relação à entrada sem processamento · quanto maior, melhor"
+      },
+      "tradeoff": {
+        "name": "Velocidade × fidelidade da fala",
+        "test": "O canto superior esquerdo reúne maior velocidade e melhor pontuação · eixo de velocidade logarítmico"
+      }
+    },
+    "tradeoffFinding": "Compare o custo de processamento e o SI-SDR da saída em {condition}.",
+    "emptyChart": "Não há diferença finita disponível, pois a entrada limpa original é a própria referência. Escolha uma condição com ruído adicionado para medir a variação.",
+    "finding": "NESTE TESTE",
+    "tie": "{model} empatou com o melhor resultado ({value}).",
+    "leader": "{model} teve o melhor resultado nesta condição ({value}).",
+    "noFinding": "A variação não está disponível para {condition}.",
+    "measurements": "Medições exatas",
+    "runTime": "Tempo de execução",
+    "changeInput": "Variação em relação à entrada",
+    "detailedMeasurements": "Medições locais detalhadas",
+    "hopNote": "Os percentis p50 e p99 do tempo de processamento por avanço entre quadros incluem todas as condições de teste e execuções cronometradas.",
+    "hop": "Avanço entre quadros",
+    "hopP50": "Avanço p50",
+    "hopP99": "Avanço p99",
+    "alignmentDelay": "Atraso de alinhamento",
+    "timingsTable": "Tempos por avanço entre quadros e alinhamento do modelo",
+    "frameTiming": "Tempos dos quadros e alinhamento"
+  },
+  "plot": {
+    "empty": "Não há medições pareadas de velocidade e qualidade para esta condição.",
+    "speedAxis": "← Mais rápido · RTF (escala logarítmica)",
+    "qualityAxis": "↑ Melhor · SI-SDR (dB)",
+    "legend": "Medições no gráfico",
+    "prompt": "Selecione um modelo para destacar seu marcador.",
+    "zoom": "ZOOM ×{zoom}"
+  },
+  "published": {
+    "kicker": "Testes externos",
+    "title": "Resultados publicados",
+    "description": "Duas avaliações independentes do FastEnhancer. Nenhuma inclui o RNNoise, portanto evite comparar esses valores com os da bancada de testes local.",
+    "input": "Entrada com ruído",
+    "voiceIsolator": "Voice Isolator (em fluxo contínuo)",
+    "speechTitle": "Fidelidade da fala com ruído",
+    "speechMeta": "{count} arquivos · SI-SDR médio · quanto maior, melhor",
+    "speechChart": "Fidelidade média da fala nos resultados publicados",
+    "speechNote": "A diferença média do Medium Speech v9 em relação ao Voice Isolator em fluxo contínuo foi de {mean} (intervalo de 95% de {low} a {high} dB).",
+    "speechScores": "Tabela de pontuações da fala",
+    "mean": "Média",
+    "median": "Mediana",
+    "speechTable": "Resumo publicado da qualidade da fala",
+    "speechSource": "Resultados por arquivo ↗",
+    "echoKicker": "B / Conjunto interno divulgado",
+    "echoTitle": "Eco residual do ambiente",
+    "echoMeta": "{count} casos · RMS da cauda tardia · quanto menor, melhor",
+    "echoChart": "RMS da cauda tardia divulgado",
+    "echoNote": "O RTS deixou uma cauda maior que o Dry, mas não teve amostras em escala plena neste conjunto. Isso não garante a ausência de saturação.",
+    "echoScores": "Tabela de pontuações de reverberação",
+    "tailRms": "RMS da cauda",
+    "directGain": "Ganho da fala direta",
+    "cleanScore": "SI-SDR da fala limpa",
+    "echoTable": "Resumo divulgado da reverberação",
+    "echoSource": "Relatório original do modelo ↗"
+  },
+  "table": {
+    "scrollable": "{label} (com rolagem)",
+    "model": "Modelo",
+    "fullScaleSamples": "Amostras em escala plena"
+  },
+  "method": {
+    "kicker": "Detalhes do teste",
+    "title": "Método e limites",
+    "description": "Use as comparações para escolher o que testar a seguir. A qualidade do som e o desempenho ao vivo podem variar.",
+    "comparability": {
+      "title": "Comparações dentro desta página",
+      "description": "A bancada de testes usa quatro trechos do LibriSpeech. O gráfico principal usa VoiceBank–DEMAND p257 para avaliar a fidelidade da fala. Os dois conjuntos de dados de ambiente têm entradas diferentes e devem ser comparados separadamente."
+    },
+    "latency": {
+      "title": "Latência da captura à reprodução",
+      "overBudget": "{models} ultrapassaram o tempo disponível por avanço entre quadros no p99 desta execução, embora as medianas de RTF sejam inferiores a 1,0.",
+      "noGuarantee": "A taxa de processamento não garante uma latência específica entre microfone e alto-falante."
+    },
+    "scope": {
+      "title": "Reproduzível, com escopo limitado",
+      "description": "A execução em {cpu} usou {affinity}. Não houve captura por microfone, reprodução em dispositivo nem painel de ouvintes. “—” indica um valor indisponível ou não aplicável.",
+      "affinity": "uma CPU lógica | {count} CPUs lógicas permitidas"
+    },
+    "sources": {
+      "title": "Materiais de referência",
+      "sample": "Amostra de fala com versão fixa ↗",
+      "license": "Créditos do LibriSpeech ↗"
+    }
+  },
+  "footer": {
+    "brand": "Laboratório de redução de ruído",
+    "tryTono9": "Testar tono9",
+    "models": "Baixar modelos"
+  }
+}

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { locale, setLanguage, t } from './i18n';
+import { languages, locale, setLanguage, t } from './i18n';
 
 function change(event: Event) {
   setLanguage((event.target as HTMLSelectElement).value);
@@ -8,7 +8,6 @@ function change(event: Event) {
 
 <template>
   <select id="ui-language" :aria-label="t('language')" :value="locale" @change="change">
-    <option value="en" lang="en">English</option>
-    <option value="es" lang="es">Español</option>
+    <option v-for="(item, code) in languages" :key="code" :value="code" :lang="code">{{ item.name }}</option>
   </select>
 </template>

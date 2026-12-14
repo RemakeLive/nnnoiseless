@@ -1,4 +1,5 @@
 {
+  "localTag": "local",
   "label": "Model benchmarks",
   "title": "CPU cost vs. speech quality",
   "intro": "Look for points near the upper left. They score higher and need less processing time.",

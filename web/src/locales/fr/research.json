@@ -1,0 +1,159 @@
+{
+  "meta": {
+    "title": "Laboratoire de débruitage · nnnoiseless",
+    "description": "Explorez le coût de traitement mesuré et les résultats publiés sur la qualité de la parole avec nnnoiseless et FastEnhancer."
+  },
+  "nav": {
+    "skip": "Aller aux résultats",
+    "brand": "nnnoiseless / LAB : démo audio",
+    "label": "Navigation principale",
+    "research": "Recherche",
+    "demo": "Démo audio"
+  },
+  "hero": {
+    "kicker": "Le laboratoire de débruitage",
+    "first": "Moins de bruit.",
+    "second": "Plus de signal.",
+    "description": "Comparez ce que RNNoise, Hush et FastEnhancer conservent et suppriment, ainsi que le temps CPU nécessaire à chacun.",
+    "explore": "Explorer le test de performance",
+    "how": "Comment nous avons testé"
+  },
+  "preview": {
+    "title": "DÉMO AUDIO",
+    "original": "Original",
+    "before": "Parole en anglais avec bruit de ventilateur pendant les pauses",
+    "denoised": "Débruité",
+    "after": "Sortie de RNNoise avec moins de bruit entre les mots",
+    "caption": "Anglais · Ventilateur · +6 dB de RSB",
+    "openDemo": "Ouvrir la démo audio pour écouter",
+    "listen": "Écouter"
+  },
+  "summary": {
+    "label": "La comparaison en bref",
+    "engines": "Moteurs de la démo",
+    "runtimes": "Environnements d’exécution",
+    "recordings": "Enregistrements appariés"
+  },
+  "bench": {
+    "kicker": "Mesure locale",
+    "title": "Banc d’essai",
+    "description": "{cpu} · mono à {rate} kHz · {passes} passages chronométrés par extrait. Le bruit et la réverbération ajoutés sont simulés.",
+    "condition": "Condition de test",
+    "metric": "Indicateur du graphique",
+    "processingCost": "Coût de traitement (RTF)",
+    "speechFidelity": "Fidélité de la parole (SI-SDR)",
+    "change": "Variation par rapport à l’entrée (Δ SI-SDR)",
+    "speedQuality": "Vitesse et qualité",
+    "rnnoise": "RNNoise (par défaut)",
+    "scenarios": {
+      "clean": "Parole sans bruit",
+      "fan": "Ronronnement de ventilateur",
+      "keyboard": "Cliquetis de clavier",
+      "reverb": "Pièce simulée"
+    },
+    "metrics": {
+      "rtf": {
+        "name": "Facteur de temps réel",
+        "test": "Plus bas, plus rapide · 1,0 = durée de l’audio"
+      },
+      "quality": {
+        "name": "Fidélité de la parole en sortie",
+        "test": "Plus c’est élevé, mieux c’est · SI-SDR absolu"
+      },
+      "gain": {
+        "name": "Variation de la qualité de la parole",
+        "test": "Par rapport à l’entrée non traitée · plus c’est élevé, mieux c’est"
+      },
+      "tradeoff": {
+        "name": "Vitesse et fidélité de la parole",
+        "test": "En haut à gauche, vitesse et score les plus élevés · axe de vitesse logarithmique"
+      }
+    },
+    "tradeoffFinding": "Comparez le coût de traitement et le SI-SDR en sortie pour {condition}.",
+    "emptyChart": "Aucune différence finie ne peut être calculée, car l’entrée d’origine sans bruit est aussi la référence. Choisissez une condition avec ajout de bruit pour mesurer la variation.",
+    "finding": "DANS CE TEST",
+    "tie": "{model} partage le meilleur résultat ({value}).",
+    "leader": "{model} est arrivé en tête dans cette condition ({value}).",
+    "noFinding": "La variation n’est pas disponible pour {condition}.",
+    "measurements": "Mesures exactes",
+    "runTime": "Temps d’exécution",
+    "changeInput": "Variation par rapport à l’entrée",
+    "detailedMeasurements": "Mesures locales détaillées",
+    "hopNote": "Les percentiles p50 et p99 du temps de traitement par pas entre trames regroupent toutes les conditions de test et tous les passages chronométrés.",
+    "hop": "Pas entre trames",
+    "hopP50": "Pas entre trames p50",
+    "hopP99": "Pas entre trames p99",
+    "alignmentDelay": "Délai d’alignement",
+    "timingsTable": "Temps par pas entre trames et alignement du modèle",
+    "frameTiming": "Temps de traitement des trames et alignement"
+  },
+  "plot": {
+    "empty": "Aucune paire de mesures de vitesse et de qualité n’est disponible pour cette condition.",
+    "speedAxis": "← Plus rapide · RTF (échelle logarithmique)",
+    "qualityAxis": "↑ Meilleur · SI-SDR (dB)",
+    "legend": "Mesures représentées",
+    "prompt": "Sélectionnez un modèle pour mettre en évidence son point.",
+    "zoom": "ZOOM ×{zoom}"
+  },
+  "published": {
+    "kicker": "Tests externes",
+    "title": "Résultats publiés",
+    "description": "Deux évaluations distinctes de FastEnhancer. Aucune n’inclut RNNoise, évitez donc de comparer ces valeurs à celles du banc d’essai local.",
+    "input": "Entrée bruitée",
+    "voiceIsolator": "Voice Isolator (en flux continu)",
+    "speechTitle": "Fidélité de la parole bruitée",
+    "speechMeta": "{count} fichiers · SI-SDR moyen · plus c’est élevé, mieux c’est",
+    "speechChart": "Fidélité moyenne de la parole publiée",
+    "speechNote": "L’écart moyen de Medium Speech v9 par rapport à Voice Isolator en flux continu est de {mean} (intervalle à 95 % de {low} à {high} dB).",
+    "speechScores": "Tableau des scores de parole",
+    "mean": "Moyenne",
+    "median": "Médiane",
+    "speechTable": "Synthèse publiée de la qualité de la parole",
+    "speechSource": "Résultats par fichier ↗",
+    "echoKicker": "B / Jeu interne communiqué",
+    "echoTitle": "Écho résiduel de la pièce",
+    "echoMeta": "{count} cas · RMS de la fin de réverbération · plus c’est bas, mieux c’est",
+    "echoChart": "RMS communiqué de la fin de réverbération",
+    "echoNote": "RTS a laissé davantage de réverbération résiduelle que Dry, mais aucun échantillon à pleine échelle dans ce jeu. Cela ne garantit pas l’absence d’écrêtage.",
+    "echoScores": "Tableau des scores de réverbération",
+    "tailRms": "RMS de la fin de réverbération",
+    "directGain": "Gain de la parole directe",
+    "cleanScore": "SI-SDR de la parole sans bruit",
+    "echoTable": "Synthèse communiquée de la réverbération",
+    "echoSource": "Rapport original du modèle ↗"
+  },
+  "table": {
+    "scrollable": "{label} (défilable)",
+    "model": "Modèle",
+    "fullScaleSamples": "Échantillons à pleine échelle"
+  },
+  "method": {
+    "kicker": "Détails des essais",
+    "title": "Méthode et limites",
+    "description": "Servez-vous des comparaisons pour choisir quoi tester ensuite. Le rendu sonore et les performances en direct peuvent varier.",
+    "comparability": {
+      "title": "Comparaisons au sein de cette page",
+      "description": "Le banc d’essai utilise quatre extraits de LibriSpeech. Le graphique principal utilise VoiceBank–DEMAND p257 pour mesurer la fidélité de la parole. Ses deux jeux de données en pièce ont des entrées différentes et doivent être comparés séparément."
+    },
+    "latency": {
+      "title": "Latence de la capture à la lecture",
+      "overBudget": "{models} ont dépassé le temps imparti par pas entre trames au p99 lors de cette exécution, bien que les RTF médians relevés soient inférieurs à 1,0.",
+      "noGuarantee": "Le débit de traitement ne garantit pas une latence donnée entre le micro et le haut-parleur."
+    },
+    "scope": {
+      "title": "Reproductible, dans un cadre limité",
+      "description": "L’exécution sur {cpu} a utilisé {affinity}. Aucun enregistrement par microphone, aucune lecture sur appareil et aucun panel d’écoute n’ont été utilisés. « — » indique une valeur indisponible ou sans objet.",
+      "affinity": "un processeur logique | {count} processeurs logiques autorisés"
+    },
+    "sources": {
+      "title": "Sources",
+      "sample": "Extrait de parole à version fixe ↗",
+      "license": "Attribution de LibriSpeech ↗"
+    }
+  },
+  "footer": {
+    "brand": "Laboratoire de débruitage",
+    "tryTono9": "Essayer tono9",
+    "models": "Télécharger les modèles"
+  }
+}

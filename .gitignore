@@ -23,3 +23,6 @@ web/src/pkg-worklet/
 /.cache/phonon/
 /.cache/kokoro/
 !web/public/audio/*.wav
+
+# Local Voice Isolator weights, inference helper and private Python environment.
+/.cache/voice-isolator/

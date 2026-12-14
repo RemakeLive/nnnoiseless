@@ -32,6 +32,8 @@ Read the [benchmark methodology](docs/comparison.md) or listen to the
 The studio includes 13 voices in nine languages, simulated backgrounds,
 local file processing and live microphone monitoring. Select Hush or one
 of the nine FastEnhancer presets to load the model automatically.
+Both pages support [all nine interface languages](docs/i18n.md).
+For file processing on a local CPU, [set up Voice Isolator](web/README.md#local-voice-isolator).
 
 Download [tono9, sala75 and mix90 on Hugging Face](https://huggingface.co/melser/fastenhancer-students-onnx)
 for the [optional native ONNX backend](docs/fastenhancer.md). These 48 kHz

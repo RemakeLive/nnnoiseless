@@ -1,3 +1,4 @@
+import { hasIsolator } from '../app/isolator';
 import { formatNumber } from '../i18n';
 import published from './students.json';
 import studio from './studio.json';
@@ -52,6 +53,6 @@ export function number(value: number) {
 }
 
 export function studioEngine(model: Model) {
-  if (model.name === 'Voice Isolator') return null;
+  if (model.name === 'Voice Isolator') return hasIsolator ? 'voice-isolator' : null;
   return model.name === 'v9' ? 'medium-speech-v9' : model.name.toLowerCase();
 }

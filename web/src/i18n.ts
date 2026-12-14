@@ -1,33 +1,35 @@
 import { watch } from 'vue';
-import { createI18n } from 'vue-i18n';
-import studioEn from './locales/en/studio.json';
-import studioEs from './locales/es/studio.json';
-import researchEn from './locales/en/research.json';
-import researchEs from './locales/es/research.json';
-import frontierEn from './locales/en/frontier.json';
-import frontierEs from './locales/es/frontier.json';
+import { createI18n, type LocaleMessages } from 'vue-i18n';
+import languages from './locales/languages.json';
 
+export { languages };
 const preferenceKey = 'nnnoiseless.ui-language';
-const messages = {
-  en: { language: 'Interface language', studio: studioEn, research: researchEn, frontier: frontierEn },
-  es: { language: 'Idioma de la interfaz', studio: studioEs, research: researchEs, frontier: frontierEs },
-};
-type Locale = keyof typeof messages;
+type Locale = keyof typeof languages;
+const locales = Object.keys(languages) as Locale[];
+const catalogs = import.meta.glob<LocaleMessages<string>[string]>('./locales/*/*.json', { eager: true, import: 'default' });
+const messages = Object.fromEntries(locales.map(code => [code, {
+  language: languages[code].language,
+  studio: catalogs[`./locales/${code}/studio.json`],
+  frontier: catalogs[`./locales/${code}/frontier.json`],
+  research: catalogs[`./locales/${code}/research.json`],
+}]));
 
-function supported(value: string | null): value is Locale {
-  return value !== null && Object.hasOwn(messages, value);
+function matchLocale(value: string | null) {
+  const base = value?.toLowerCase().split('-')[0];
+  return locales.find(code => code.toLowerCase() === value?.toLowerCase()) ??
+    locales.find(code => code.split('-')[0] === base);
 }
 
 function resolveLocale(): Locale {
-  const requested = new URLSearchParams(location.search).get('lang');
-  if (supported(requested)) return requested;
+  const requested = matchLocale(new URLSearchParams(location.search).get('lang'));
+  if (requested) return requested;
   try {
-    const stored = localStorage.getItem(preferenceKey);
-    if (supported(stored)) return stored;
+    const stored = matchLocale(localStorage.getItem(preferenceKey));
+    if (stored) return stored;
   } catch {
     // Storage can be disabled in embedded or private contexts.
   }
-  return navigator.languages.map(lang => lang.toLowerCase().split('-')[0]).find(supported) ?? 'en';
+  return navigator.languages.map(matchLocale).find(code => code !== undefined) ?? 'en';
 }
 
 export const i18n = createI18n({
@@ -41,7 +43,7 @@ export const { locale, t } = i18n.global;
 watch(locale, value => { document.documentElement.lang = value; }, { immediate: true });
 
 export function setLanguage(value: string) {
-  if (!supported(value)) return;
+  if (!Object.hasOwn(languages, value)) return;
   locale.value = value;
   try {
     localStorage.setItem(preferenceKey, value);

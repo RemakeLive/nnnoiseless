@@ -59,7 +59,8 @@
     "loadingEnhancer": "Cargando {engine} y ONNX Runtime…",
     "progress": "Procesando · {progress}",
     "complete": "Procesado en {elapsed} ms · {speed}× la velocidad real",
-    "failed": "No se pudo procesar el audio. {error}"
+    "failed": "No se pudo procesar el audio. {error}",
+    "loadingIsolator": "Iniciando Voice Isolator en la CPU local…"
   },
   "settings": {
     "title": "Reducción de ruido",
@@ -97,7 +98,8 @@
       "small": "Una alternativa a Base de mayor tamaño y bajo consumo de CPU.",
       "rts": "Un equilibrio experimental entre el detalle de la voz y la reducción del eco.",
       "dry": "Reducción intensa del eco. Los picos fuertes pueden saturar al exportar."
-    }
+    },
+    "isolatorDescription": "Se ejecuta en la CPU de este equipo. El procesamiento puede tardar varias veces lo que dura la grabación."
   },
   "mic": {
     "title": "Micrófono en directo",
@@ -112,7 +114,8 @@
       "running": "Detener micrófono"
     },
     "unavailable": "Micrófono no disponible: {error}",
-    "backendChanged": "Se detuvo el micrófono. Vuelve a activarlo para cambiar de motor."
+    "backendChanged": "Se detuvo el micrófono. Vuelve a activarlo para cambiar de motor.",
+    "filesOnly": "Voice Isolator solo procesa muestras y archivos. Elige otro motor para usar el micrófono."
   },
   "footer": {
     "modelCredits": "Créditos de los modelos",
@@ -127,6 +130,8 @@
     "onnxStartup": "No se pudo iniciar ONNX Runtime",
     "inferenceBehind": "El procesamiento no pudo seguir el ritmo. Prueba FastEnhancer tiny o RNNoise.",
     "unexpectedEnhancerInput": "Entrada inesperada de FastEnhancer",
-    "invalidModelOutput": "Salida del modelo no válida"
+    "invalidModelOutput": "Salida del modelo no válida",
+    "isolatorBusy": "Voice Isolator está ocupado en otra pestaña. Vuelve a intentarlo en un momento.",
+    "isolatorDuration": "Elige una grabación de hasta 10 minutos."
   }
 }

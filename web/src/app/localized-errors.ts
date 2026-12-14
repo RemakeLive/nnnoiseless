@@ -3,6 +3,8 @@ import { errorMessage, ModelDownloadError } from './errors';
 
 // Workers and AudioWorklets report diagnostics without the page's language preferences.
 const diagnostics: Record<string, string> = {
+  'Isolator busy': 'isolatorBusy',
+  'Isolator duration': 'isolatorDuration',
   'Cannot start ONNX Runtime': 'onnxStartup',
   'Inference fell behind. Try FastEnhancer tiny or RNNoise.': 'inferenceBehind',
   'Unexpected FastEnhancer input': 'unexpectedEnhancerInput',

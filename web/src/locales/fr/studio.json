@@ -1,0 +1,137 @@
+{
+  "title": "Studio audio · nnnoiseless",
+  "compare": "Comparer les modèles",
+  "heading": "Entendez la différence",
+  "intro": "Passez d’une piste à l’autre pendant l’écoute ou essayez votre propre enregistrement. L’audio reste sur votre appareil.",
+  "nextVoice": "Voix suivante",
+  "useSamples": "Utiliser les extraits",
+  "chooseFile": "Choisir un fichier audio",
+  "openAudio": "Ouvrir un fichier audio",
+  "library": {
+    "label": "Bibliothèque d’extraits",
+    "voice": "Langue et voix",
+    "background": "Bruit de fond",
+    "level": "Niveau de bruit",
+    "levels": {
+      "light": "Léger · +15 dB de RSB",
+      "medium": "Modéré · +6 dB de RSB",
+      "heavy": "Fort · 0 dB de RSB"
+    },
+    "scenes": {
+      "fan": "Ventilateur",
+      "typing": "Clavier",
+      "rain": "Pluie",
+      "traffic": "Circulation",
+      "clean": "Sans bruit"
+    }
+  },
+  "clip": {
+    "label": "Écouter et comparer",
+    "format": "MONO · 48 kHz",
+    "sampleName": "{language} · {scene}",
+    "status": {
+      "loading": "Chargement de l’extrait…",
+      "decoding": "Décodage de l’audio…",
+      "unavailable": "Aucun audio"
+    },
+    "before": {
+      "title": "Original",
+      "play": "Lire l’original",
+      "pause": "Mettre l’original en pause",
+      "waveform": "Forme d’onde de l’original"
+    },
+    "after": {
+      "title": "Débruité",
+      "play": "Lire l’audio débruité",
+      "pause": "Mettre l’audio débruité en pause",
+      "waveform": "Forme d’onde de l’audio débruité"
+    },
+    "rewind": "Revenir au début",
+    "position": "Position de lecture",
+    "positionReadout": "{position} sur {duration}",
+    "save": "Enregistrer en WAV"
+  },
+  "processing": {
+    "starting": "Démarrage du moteur…",
+    "decodeFailed": "Impossible de décoder l’audio. Essayez un fichier WAV.",
+    "sampleUnavailable": "Extrait indisponible. Essayez une autre voix.",
+    "loadingHush": "Chargement de Hush…",
+    "loadingEnhancer": "Chargement de {engine} et d’ONNX Runtime…",
+    "progress": "Traitement · {progress}",
+    "complete": "Traité en {elapsed} ms · {speed}× la vitesse du temps réel",
+    "failed": "Échec du traitement. {error}",
+    "loadingIsolator": "Démarrage de Voice Isolator sur le processeur local…"
+  },
+  "settings": {
+    "title": "Débruitage",
+    "reset": "Réinitialiser",
+    "engine": "Moteur",
+    "hushDescription": "Hush se charge automatiquement et traite la parole à 16 kHz. Les fichiers sont reconvertis à 48 kHz pour la lecture.",
+    "measured": "BC-250 · WebAssembly",
+    "realtime": "temps réel",
+    "runtime": "Environnement d’exécution",
+    "sampleRate": "Fréquence d’échantillonnage",
+    "processing": "Traitement",
+    "onDevice": "Sur l’appareil",
+    "attenuation": {
+      "label": "Limite d’atténuation",
+      "description": "Limite la quantité de bruit supprimée.",
+      "value": "{value} dB"
+    },
+    "vad": {
+      "label": "Seuil de détection de la voix",
+      "description": "Atténue les sons sous le seuil de détection de la voix."
+    },
+    "lookahead": {
+      "label": "Anticipation",
+      "description": "Préserve le début des mots dans les fichiers.",
+      "value": "{count} trame | {count} trames"
+    },
+    "off": "désactivé",
+    "models": {
+      "tono9": "Commencez par ce modèle pour traiter la parole bruitée, l’écho de la pièce et les pauses entre les mots.",
+      "sala75": "Écoutez les réflexions de la pièce à la fin des mots.",
+      "mix90": "Une réduction plus marquée de la réverbération peut aussi adoucir la voix.",
+      "medium-speech-v9": "Pour un micro proche de la voix. Préserve davantage l’ambiance de la pièce.",
+      "tiny": "Le plus petit modèle. Essayez-le en premier sur les appareils moins rapides.",
+      "base": "Une option légère pour utiliser le micro en continu.",
+      "small": "Une variante de Base, plus volumineuse mais peu gourmande en CPU.",
+      "rts": "Un compromis expérimental entre la précision de la parole et la réduction de l’écho.",
+      "dry": "Forte réduction de l’écho. Les crêtes fortes peuvent être écrêtées à l’export."
+    },
+    "isolatorDescription": "Utilise le processeur de cet ordinateur. Le traitement peut prendre plusieurs fois la durée de l’enregistrement."
+  },
+  "mic": {
+    "title": "Micro en direct",
+    "headphones": "Portez un casque pour éviter l’effet Larsen.",
+    "speechEstimate": "Probabilité de parole",
+    "signalQuality": "Qualité du signal",
+    "outputPeak": "Crête de sortie",
+    "bypass": "Contourner le débruitage",
+    "status": {
+      "idle": "Activer le micro",
+      "starting": "Démarrage…",
+      "running": "Arrêter le micro"
+    },
+    "unavailable": "Micro indisponible : {error}",
+    "backendChanged": "Le micro s’est arrêté. Redémarrez-le pour changer de moteur.",
+    "filesOnly": "Voice Isolator traite uniquement les extraits et les fichiers. Choisissez un autre moteur pour le micro."
+  },
+  "footer": {
+    "modelCredits": "Crédits des modèles",
+    "loading": "chargement…",
+    "ready": "prêt",
+    "failed": "échec : {error}",
+    "generatedSpeech": "Parole générée",
+    "simulatedBackground": "Bruit de fond simulé"
+  },
+  "diagnostics": {
+    "downloadModel": "Impossible de télécharger {file}",
+    "onnxStartup": "Impossible de démarrer ONNX Runtime",
+    "inferenceBehind": "L’inférence a pris du retard. Essayez FastEnhancer tiny ou RNNoise.",
+    "unexpectedEnhancerInput": "Entrée inattendue pour FastEnhancer",
+    "invalidModelOutput": "Sortie de modèle non valide",
+    "isolatorBusy": "Voice Isolator est utilisé dans un autre onglet. Réessayez dans un instant.",
+    "isolatorDuration": "Choisissez un enregistrement de 10 minutes maximum."
+  }
+}

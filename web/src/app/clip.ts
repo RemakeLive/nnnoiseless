@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { denoiseBuffer, denoiseHushBuffer } from '../pkg/nnnoiseless.js';
 import { errorMessage } from './errors';
+import { isolate } from './isolator';
 import { enhance, modelBytes } from './models';
 import { usePlayback } from './playback';
 import { mixScene, type Scene } from './scenes';
@@ -122,9 +123,12 @@ export function useClip(settings: Settings) {
           : denoiseBuffer(samples, sampleRate, attenuationDb, vadThreshold, lookahead);
         elapsed = performance.now() - started;
       } else {
-        const result = await enhance(backend, samples, signal, percent => {
+        const progress = (percent: number) => {
           if (!signal.aborted) processStatus.value = { type: 'processing', percent };
-        });
+        };
+        const result = backend === 'voice-isolator'
+          ? await isolate(samples, signal, progress)
+          : await enhance(backend, samples, signal, progress);
         if (signal.aborted) return;
         denoised.value = result.output;
         elapsed = result.elapsed;

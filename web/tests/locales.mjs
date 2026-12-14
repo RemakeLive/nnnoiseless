@@ -1,4 +1,4 @@
-// Keep both language catalogs complete, including messages behind error paths.
+// Keep all language catalogs complete, including messages behind error paths.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createI18n } from 'vue-i18n';
@@ -20,7 +20,17 @@ function entries(messages, prefix = '') {
   });
 }
 
-const messages = { en: await load('en'), es: await load('es') };
+const languages = JSON.parse(await readFile(new URL('../src/locales/languages.json', import.meta.url)));
+const voices = JSON.parse(await readFile(new URL('../src/app/voices.json', import.meta.url)));
+const extra = JSON.parse(await readFile(new URL('../src/app/phonon.json', import.meta.url)));
+const base = code => code.split('-')[0];
+assert.deepEqual(new Set(Object.keys(languages).map(base)),
+  new Set([...voices, ...extra].map(v => v.id === 'demo' ? 'en' : base(v.id))));
+const messages = {};
+for (const [locale, { language, name }] of Object.entries(languages)) {
+  assert.ok(name && language);
+  messages[locale] = { language, ...await load(locale) };
+}
 const { global: composer } = createI18n({ legacy: false, locale: 'en', fallbackLocale: false, messages });
 const english = new Map(entries(messages.en));
 const placeholders = text => [...new Set([...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]))].sort();
@@ -36,4 +46,4 @@ for (const [locale, catalog] of Object.entries(messages)) {
     assert.ok(result.trim() && result !== key, locale + ' ' + key);
   }
 }
-console.log('Checked ' + english.size + ' Vue I18n messages in English and Spanish.');
+console.log('Checked ' + english.size + ' Vue I18n messages in ' + Object.keys(messages).length + ' languages.');

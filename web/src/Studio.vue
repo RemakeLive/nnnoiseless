@@ -5,6 +5,7 @@ import LanguagePicker from './LanguagePicker.vue';
 import Waveform from './app/Waveform.vue';
 import { catalog, useClip } from './app/clip';
 import { saveWav } from './app/download';
+import { hasIsolator } from './app/isolator';
 import { localizedDiagnostic } from './app/localized-errors';
 import { useMicrophone } from './app/microphone';
 import { presets } from './app/models';
@@ -29,10 +30,17 @@ const benchmark = computed(() => datasets.wasm.find(model => studioEngine(model)
 const comparison = computed(() => localizedHref('./comparison.html?engine=' + settings.backend + '#frontier'));
 const usesRnnoise = computed(() => settings.backend === 'rnnoise');
 const usesHush = computed(() => settings.backend === 'hush');
-const modelName = computed(() => usesHush.value ? 'Hush · 16 kHz' : 'FastEnhancer · ' + settings.backend);
-const modelDescription = computed(() => usesHush.value
-  ? t('studio.settings.hushDescription')
-  : t(`studio.settings.models.${settings.backend}`));
+const usesIsolator = computed(() => settings.backend === 'voice-isolator');
+const modelName = computed(() => {
+  if (usesIsolator.value) return 'Voice Isolator · FP16';
+  if (usesHush.value) return 'Hush · 16 kHz';
+  return 'FastEnhancer · ' + settings.backend;
+});
+const modelDescription = computed(() => {
+  if (usesIsolator.value) return t('studio.settings.isolatorDescription');
+  if (usesHush.value) return t('studio.settings.hushDescription');
+  return t(`studio.settings.models.${settings.backend}`);
+});
 const meterLabel = computed(() => t(usesRnnoise.value
   ? 'studio.mic.speechEstimate'
   : usesHush.value ? 'studio.mic.signalQuality' : 'studio.mic.outputPeak'));
@@ -62,6 +70,7 @@ const processText = computed(() => {
     case 'idle':
       return '';
     case 'loadingModel':
+      if (status.engine === 'voice-isolator') return t('studio.processing.loadingIsolator');
       return status.engine === 'hush'
         ? t('studio.processing.loadingHush')
         : t('studio.processing.loadingEnhancer', { engine: status.engine });
@@ -72,7 +81,7 @@ const processText = computed(() => {
     case 'processed':
       return t('studio.processing.complete', {
         elapsed: formatNumber(status.elapsed, { maximumFractionDigits: 0 }),
-        speed: formatNumber(status.speed, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+        speed: formatNumber(status.speed, { minimumFractionDigits: 1, maximumFractionDigits: status.speed < 1 ? 2 : 1 }),
       });
     case 'processingFailed':
       return t('studio.processing.failed', { error: localizedDiagnostic(status.error) });
@@ -261,6 +270,7 @@ onMounted(async () => {
         <select id="ctl-backend" v-model="settings.backend" :disabled="micStatus === 'starting'">
           <option value="rnnoise">RNNoise — 48 kHz</option>
           <option value="hush">Hush — 16 kHz</option>
+          <option v-if="hasIsolator" value="voice-isolator">Voice Isolator · CPU — 48 kHz</option>
           <optgroup id="enhancers" label="FastEnhancer · ONNX · 48 kHz">
             <option v-for="preset in presets" :key="preset" :value="preset">FastEnhancer · {{ preset }}{{ preset === 'tono9' ? ' ★' : '' }}</option>
           </optgroup>
@@ -270,7 +280,7 @@ onMounted(async () => {
             <strong id="model-name">{{ modelName }}</strong>
             <p id="model-description">{{ modelDescription }}</p>
             <dl id="model-specs" v-if="!usesHush">
-              <div><dt>{{ t('studio.settings.runtime') }}</dt><dd>ONNX Runtime Web</dd></div>
+              <div><dt>{{ t('studio.settings.runtime') }}</dt><dd>{{ usesIsolator ? 'ONNX Runtime · CPU' : 'ONNX Runtime Web' }}</dd></div>
               <div><dt>{{ t('studio.settings.sampleRate') }}</dt><dd>48 kHz</dd></div>
               <div><dt>{{ t('studio.settings.processing') }}</dt><dd>{{ t('studio.settings.onDevice') }}</dd></div>
             </dl>
@@ -302,19 +312,19 @@ onMounted(async () => {
         </div>
       </section>
     </div>
-    <section class="mic" aria-labelledby="mic-title">
+    <section class="mic" :class="{ 'files-only': usesIsolator }" aria-labelledby="mic-title">
       <div class="mic-title">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg>
-        <div><h2 id="mic-title">{{ t('studio.mic.title') }}</h2><p>{{ t('studio.mic.headphones') }}</p></div>
+        <div><h2 id="mic-title">{{ t('studio.mic.title') }}</h2><p>{{ t(usesIsolator ? 'studio.mic.filesOnly' : 'studio.mic.headphones') }}</p></div>
       </div>
-      <div class="meter-block">
+      <div class="meter-block" :hidden="usesIsolator">
         <div class="row"><span id="meter-label">{{ meterLabel }}</span><output id="vad-value">{{ fixedDecimal(meter) }}</output></div>
         <div class="meter" role="meter" aria-labelledby="meter-label" aria-valuemin="0" aria-valuemax="1" :aria-valuenow="Number(meter.toFixed(2))">
           <div id="vad-meter" :style="{ width: percentOf(meter, 1) }"></div>
         </div>
       </div>
-      <label class="checkbox"><input id="ctl-bypass" v-model="bypass" type="checkbox"><span>{{ t('studio.mic.bypass') }}</span></label>
-      <button id="btn-mic" type="button" :disabled="!ready || micStatus === 'starting'" :class="{ danger: micStatus === 'running' }" @click="toggleMic">
+      <label class="checkbox" :hidden="usesIsolator"><input id="ctl-bypass" :disabled="usesIsolator" v-model="bypass" type="checkbox"><span>{{ t('studio.mic.bypass') }}</span></label>
+      <button id="btn-mic" type="button" :disabled="!ready || usesIsolator || micStatus === 'starting'" :class="{ danger: micStatus === 'running' }" @click="toggleMic">
         {{ t(`studio.mic.status.${micStatus}`) }}
       </button>
       <p id="mic-error" role="alert" :hidden="!micError">{{ micErrorText }}</p>

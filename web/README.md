@@ -16,7 +16,7 @@ open it in the studio. The studio also shows the recorded BC-250 benchmark
 for Hush and FastEnhancer alongside the current clip's measured speed.
 It does not load model files or use the microphone.
 
-The studio and dashboard use Vue I18n for English and Spanish. Switching
+The studio and dashboard use Vue I18n for all nine sample languages. Switching
 languages preserves your recording, playback position and chart selections.
 Links with `?lang=en` or `?lang=es` open in the specified language. Choose
 the sample voice independently. See the [localization guide](../docs/i18n.md).
@@ -41,6 +41,32 @@ npm run dev
 ```
 
 Open the localhost URL printed by Vite.
+
+## Local Voice Isolator
+
+On Linux with Python 3.14, venv and curl, run the following in `web/` after the
+usual setup. The installer creates a separate Python environment, checks the
+pinned SHA-256 digests and keeps [Moonbox’s FP16 ONNX export of Inworld Voice Isolator](https://huggingface.co/moonbox-dev/voice-isolator-realtime-ONNX),
+its streaming helper, license and notice in `../.cache/voice-isolator/`.
+
+```sh
+npm run setup:isolator
+npm run dev
+```
+
+Open [Voice Isolator in the studio](http://127.0.0.1:5173/?engine=voice-isolator)
+or refresh the existing studio and choose **Voice Isolator**. Both Vite dev
+and preview support it on loopback. The browser sends mono 48 kHz samples
+to a Python process on the same machine. Audio stays in memory. Switching
+engines or recordings cancels the current job. The service accepts one job
+at a time and clips up to ten minutes. Start with a short sample. On a BC-250
+a 7.48 s sample took about 85 s of CPU inference and several GiB of memory.
+Live monitoring requires a different engine.
+
+The dashboard links to the published Xeon reference for this engine. The
+studio timer includes local model startup. The static Pages build contains
+neither the service nor these weights. After building, run
+`npm run test:isolator` to exercise the local model and WAV export in Chromium.
 
 ## Sample library
 
@@ -103,7 +129,7 @@ npm run preview
 ```
 
 The build regenerates both WebAssembly targets, checks Vue templates and
-TypeScript with `vue-tsc`, builds the site, validates both translation
+TypeScript with `vue-tsc`, builds the site, validates all translation
 catalogs and runs a Node smoke test. After compiling WebAssembly,
 run `npm test` to repeat the checks. They verify model SHA-256 digests,
 exercise RNNoise and Hush, and use the bundled Hush model by default.
@@ -116,6 +142,7 @@ From `web/`, with Git credentials for the repository and Playwright Chromium ins
 npm run build
 npm run test:comparison
 npm run test:audio
+npm run test:languages
 npm run publish:pages
 ```
 

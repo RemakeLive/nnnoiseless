@@ -254,6 +254,8 @@ try {
   assert.ok(observed.every(url => url.startsWith(base) && !/\.(wav|wasm|onnx)$/.test(url)), 'comparison downloads only its own static assets');
   await desktop.getByRole('link', { name: 'Open the audio demo to listen' }).click();
   await desktop.waitForSelector('#download:enabled');
+  assert.equal(await desktop.locator('#ctl-backend option[value="voice-isolator"]').count(), 0);
+  assert.ok(observed.every(url => !url.includes('__nnnoiseless')), 'static build stays independent of local inference');
   assert.equal(await desktop.inputValue('#voice'), 'demo');
   assert.equal(await desktop.inputValue('#level'), '6');
   assert.equal(await desktop.innerText('#scenes [aria-pressed=true]'), 'Fan');
@@ -345,7 +347,7 @@ try {
   assert.equal(await spanish.locator('html').getAttribute('lang'), 'es');
   await spanish.close();
 
-  const unsupported = await browser.newPage({ locale: 'fr-FR', reducedMotion: 'reduce' });
+  const unsupported = await browser.newPage({ locale: 'pl-PL', reducedMotion: 'reduce' });
   monitor(unsupported);
   await unsupported.goto(base + 'comparison.html?lang=unsupported');
   await unsupported.getByRole('heading', { level: 1, name: 'Less noise. More signal.' }).waitFor();

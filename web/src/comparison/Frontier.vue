@@ -9,8 +9,9 @@ import BenchmarkTables from './BenchmarkTables.vue';
 import ModelDimensions from './ModelDimensions.vue';
 
 const requested = new URLSearchParams(location.search).get('engine');
-const linkedModel = datasets.wasm.find(model => studioEngine(model) === requested);
-const platform = ref<Platform>(linkedModel ? 'wasm' : 'rust');
+const target = requested === 'voice-isolator' ? 'reference' : 'wasm';
+const linkedModel = datasets[target].find(model => studioEngine(model) === requested);
+const platform = ref<Platform>(linkedModel ? target : 'rust');
 const metric = ref<Metric>('quality');
 const selected = ref(linkedModel?.name ?? 'Hush');
 const reference = computed(() => platform.value === 'reference');
@@ -90,7 +91,7 @@ const links = {
         </div>
         <div id="model-key">
           <span v-for="{ model } in points" :key="model.name" :style="{ '--family': color(model) }">
-            {{ model.name }}<small v-if="reference && speech && localReference.has(model.name)">local</small>
+            {{ model.name }}<small v-if="reference && speech && localReference.has(model.name)">{{ t('frontier.localTag') }}</small>
           </span>
         </div>
         <div id="scatter"><FrontierPlot :points="points" :metric="metric" :selected="selected" @select="selected = $event"/></div>
