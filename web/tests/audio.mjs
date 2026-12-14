@@ -21,7 +21,8 @@ try {
   const requests = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('request', r => requests.push(r.url()));
-  await page.goto(server.resolvedUrls.local[0]);
+  const base = server.resolvedUrls.local[0];
+  await page.goto(new URL('?lang=en', base).href);
   await page.waitForSelector('#download:enabled');
   assert.equal(await page.inputValue('#voice'), 'es-mx');
   assert.equal(await page.innerText('#clip-info'), 'Español (México) · Fan');
@@ -139,8 +140,61 @@ try {
     })).violations);
     assert.deepEqual(issues.map(i => [i.id, i.nodes.map(n => n.target)]), []);
   }
+  await page.goto(new URL('?lang=unsupported&voice=es-es#ui-language', base).href);
+  await page.waitForSelector('#download:enabled');
+  assert.equal(await page.locator('html').getAttribute('lang'), 'es');
+  assert.equal(await page.locator('#transcript').getAttribute('lang'), 'es-es');
+  assert.match(await page.innerText('#process-time'), /^Procesado en .* [0-9]+,[0-9]×/);
+  assert.equal(await page.getByRole('button', { name: 'Reproducir original' }).count(), 1);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+  await page.setInputFiles('#file-input', { name: 'short.wav', mimeType: 'audio/wav', buffer: short });
+  await page.getByText('short.wav').waitFor();
+  await page.selectOption('#ctl-backend', 'hush');
+  await page.waitForSelector('#download:enabled');
+  await page.click('#wave-before');
+  const seek = await page.inputValue('#seek');
+  assert.ok(Number(seek) > 0);
+  const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+
+  await page.getByLabel('Idioma de la interfaz').selectOption('en');
+  await page.getByRole('button', { name: 'Play original' }).waitFor();
+  await page.waitForURL(url => url.searchParams.get('lang') === 'en');
+  assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin);
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+  assert.equal(await page.getByText('short.wav').count(), 1);
+  assert.equal(await page.inputValue('#ctl-backend'), 'hush');
+  assert.equal(await page.inputValue('#seek'), seek);
+  assert.ok(await page.isEnabled('#download'));
+  assert.match(await page.innerText('#process-time'), /^Processed in .* [0-9]+\.[0-9]×/);
+  assert.equal(new URL(page.url()).searchParams.get('voice'), 'es-es');
+  assert.equal(new URL(page.url()).hash, '#ui-language');
+  assert.equal(await page.evaluate(() => localStorage.getItem('nnnoiseless.ui-language')), 'en');
+
+  await page.goto(new URL('?lang=es', base).href);
+  await page.getByRole('button', { name: 'Reproducir original' }).waitFor();
+  assert.equal(await page.locator('html').getAttribute('lang'), 'es');
+  for (const query of ['', '?lang=unsupported']) {
+    await page.goto(new URL(query, base).href);
+    await page.getByRole('button', { name: 'Play original' }).waitFor();
+    assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+  }
+  // A language change should neither interrupt a playing clip nor tear down a live stream.
+  await page.click('#play-before');
+  await page.waitForFunction(() => Number(document.querySelector('#seek').value) > 0.2);
+  await page.selectOption('#ui-language', 'es');
+  await page.getByRole('button', { name: 'Pausar original' }).waitFor();
+  assert.ok(Number(await page.inputValue('#seek')) >= 0.2);
+  await page.click('#btn-mic');
+  await page.getByText('Detener micrófono').waitFor({ timeout: 30000 });
+  await page.check('#ctl-bypass');
+  await page.selectOption('#ui-language', 'en');
+  await page.getByText('Stop microphone').waitFor();
+  assert.ok(await page.isChecked('#ctl-bypass'));
+  await page.click('#btn-mic');
+  await page.getByText('Start microphone').waitFor();
   assert.deepEqual(errors, []);
-  console.log('Audio studio passed: playback, seek, WAV, local files, settings, mock mic and accessibility.');
+  console.log('Audio studio passed: playback, seek, WAV, local files, settings, mock mic, accessibility and live localization.');
 } finally {
   await browser?.close();
   server.httpServer.close();

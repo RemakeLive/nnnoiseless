@@ -1,9 +1,8 @@
 import { waapi } from 'animejs/waapi';
 
-const preference = matchMedia('(prefers-reduced-motion: reduce)');
 type Effect = ReturnType<typeof waapi.animate>;
 
-export function createMotion() {
+export function createMotion(preference: MediaQueryList) {
   const effects = new Map<Effect, Element>();
   const allowed = () => !preference.matches && !document.hidden && typeof Element.prototype.animate === 'function';
   function reset(): void {
@@ -19,12 +18,14 @@ export function createMotion() {
     });
     effects.set(effect, root);
   }
+  function onVisibilityChange(): void {
+    if (document.hidden) reset();
+  }
   preference.addEventListener('change', reset);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
+  document.addEventListener('visibilitychange', onVisibilityChange);
   return {
-    intro(): void {
-      const scope = document.querySelector('.scope');
-      if (scope) run(scope, '.scope-sweep', {
+    intro(scope: Element): void {
+      run(scope, '.scope-sweep', {
         left: { from: '0%', to: '100%', duration: 700, ease: 'linear' },
         opacity: { from: 0.9, to: 0, delay: 700, duration: 150, ease: 'outSine' },
       });
@@ -36,6 +37,11 @@ export function createMotion() {
       run(root, '.tradeoff-dot', {
         opacity: [0.1, 1], duration: 250, delay: (_, i) => i * 55, ease: 'outCubic',
       });
+    },
+    dispose(): void {
+      reset();
+      preference.removeEventListener('change', reset);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     },
     cancel(root: Element): void {
       for (const [effect, owner] of effects) {

@@ -94,7 +94,7 @@ async function checkA11y(page) {
 let browser;
 try {
   browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
-  const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const desktop = await browser.newPage({ locale: 'en-US', viewport: { width: 1440, height: 900 } });
   monitor(desktop);
   await desktop.addInitScript(() => {
     const original = Element.prototype.animate;
@@ -105,13 +105,15 @@ try {
       return effect;
     };
   });
-  await desktop.goto(base + 'comparison.html');
+  await desktop.goto(base + 'comparison.html?lang=en');
   await desktop.waitForFunction(() => window.testAnimations.some(a => a.target === 'scope-sweep'));
   await desktop.getByRole('link', { name: 'Explore the benchmark' }).click();
   await desktop.locator('#frontier').waitFor();
   const platform = desktop.locator('#platform');
   assert.equal(await platform.inputValue(), 'rust');
   assert.match(await desktop.locator('.frontier-readout').innerText(), /^Hush .*MiB RSS/);
+  const listen = desktop.locator('.listen-link');
+  assert.equal(new URL(await listen.getAttribute('href')).searchParams.get('engine'), 'hush');
   await desktop.locator('#score').selectOption('narrow');
   await platform.selectOption('reference');
   assert.equal(await desktop.locator('#score').inputValue(), 'quality');
@@ -124,6 +126,12 @@ try {
     assert.equal(await choices.nth(i).getAttribute('aria-pressed'), 'true');
     const result = await desktop.locator('.frontier-readout').innerText();
     assert.ok(result.startsWith(model.name + ' · '));
+    if (model.name === 'Voice Isolator') assert.equal(await listen.count(), 0);
+    else {
+      const url = new URL(await listen.getAttribute('href'));
+      assert.equal(url.pathname, prefix + 'index.html');
+      assert.equal(url.searchParams.get('engine'), model.name === 'v9' ? 'medium-speech-v9' : model.name.toLowerCase());
+    }
     if (result.includes('Pareto frontier')) onFrontier.push(model.name);
     const selected = desktop.locator('.frontier-plot .selected');
     assert.equal(await selected.count(), 1);
@@ -253,13 +261,16 @@ try {
   await desktop.getByRole('heading', { level: 1, name: 'Less noise. More signal.' }).waitFor();
 
   for (const width of [320, 390, 768]) {
-    const page = await browser.newPage({ viewport: { width, height: 844 }, reducedMotion: 'reduce' });
+    const page = await browser.newPage({ locale: 'en-US', viewport: { width, height: 844 }, reducedMotion: 'reduce' });
     monitor(page);
     const mobileAssets = [];
     page.on('request', request => mobileAssets.push(request.url()));
-    await page.goto(base + 'comparison.html', { waitUntil: 'networkidle' });
+    await page.goto(base + 'comparison.html?lang=en', { waitUntil: 'networkidle' });
     await page.getByLabel('Chart metric').selectOption('tradeoff');
     await page.getByText('Exact measurements').click();
+    for (const summary of await page.locator('.evidence-card summary, #frontier-chart summary').all()) {
+      await summary.click();
+    }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'horizontal overflow at ' + width);
     assert.ok(!mobileAssets.some(url => /\/motion-/.test(url)), 'reduced motion must not load Anime.js');
     for (const [runtime, score] of views) {
@@ -276,8 +287,73 @@ try {
     await page.close();
   }
 
+  const spanish = await browser.newPage({
+    viewport: { width: 320, height: 844 }, locale: 'es-PE', reducedMotion: 'reduce',
+  });
+  monitor(spanish);
+  await spanish.goto(base + 'comparison.html?lang=en&view=lab#frontier');
+  await spanish.getByRole('heading', { level: 1, name: 'Less noise. More signal.' }).waitFor();
+  await spanish.getByLabel('Test condition').selectOption('keyboard');
+  await spanish.getByLabel('Chart metric').selectOption('tradeoff');
+  await spanish.getByRole('button', { name: /^Dry / }).click();
+  await spanish.locator('#platform').selectOption('reference');
+  await spanish.locator('#score').selectOption('sig');
+  await spanish.locator('.frontier-choices').getByRole('button', { name: 'mix90', exact: true }).click();
+  const timeOrigin = await spanish.evaluate(() => performance.timeOrigin);
+  await spanish.getByLabel('Interface language').selectOption('es');
+  await spanish.getByRole('heading', { level: 1, name: 'Menos ruido. Más señal.' }).waitFor();
+  const localizedUrl = new URL(spanish.url());
+  assert.equal(localizedUrl.hash, '#frontier');
+  assert.equal(localizedUrl.searchParams.get('lang'), 'es');
+  assert.equal(localizedUrl.searchParams.get('view'), 'lab');
+  assert.equal(await spanish.evaluate(() => performance.timeOrigin), timeOrigin);
+  assert.equal(await spanish.locator('html').getAttribute('lang'), 'es');
+  assert.match(await spanish.title(), /^Laboratorio de reducción de ruido/);
+  await spanish.getByRole('img', { name: 'Voz en inglés con ruido de ventilador durante las pausas' }).waitFor();
+  assert.equal(await spanish.locator('#platform').inputValue(), 'reference');
+  assert.equal(await spanish.getByLabel('Métrica de calidad').inputValue(), 'sig');
+  assert.equal(await spanish.locator('.frontier-choices button[aria-pressed=true]').innerText(), 'mix90');
+  assert.equal(await spanish.locator('#score-source').textContent(), 'Publicado · 48 salas');
+  assert.match(await spanish.locator('.frontier-readout').textContent(), /\d,\d{2} DNSMOS SIG/);
+  assert.equal(await spanish.getByLabel('Condición de prueba').inputValue(), 'keyboard');
+  assert.equal(await spanish.getByLabel('Métrica del gráfico').inputValue(), 'tradeoff');
+  assert.equal(await spanish.getByRole('button', { name: /^Dry / }).getAttribute('aria-pressed'), 'true');
+  await spanish.getByRole('heading', { name: 'Velocidad frente a fidelidad de la voz' }).waitFor();
+  await spanish.getByText('Mediciones exactas').click();
+  assert.match(await spanish.getByRole('table', { name: 'Mediciones locales detalladas' }).innerText(), /\d,\d{4}/);
+  assert.ok(await spanish.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'horizontal overflow in Spanish');
+  await checkA11y(spanish);
+  const selectedDemo = await spanish.getByRole('link', { name: 'Escuchar mix90' }).getAttribute('href');
+  assert.equal(new URL(selectedDemo).searchParams.get('lang'), 'es');
+  assert.equal(new URL(selectedDemo).searchParams.get('engine'), 'mix90');
+  const demoLink = spanish.getByRole('link', { name: 'Abrir la demostración de audio para escuchar' });
+  const demoParams = new URL(await demoLink.getAttribute('href')).searchParams;
+  assert.equal(demoParams.get('voice'), 'demo');
+  assert.equal(demoParams.get('lang'), 'es');
+  await demoLink.click();
+  await spanish.getByRole('button', { name: 'Reproducir original' }).waitFor();
+  assert.equal(await spanish.inputValue('#voice'), 'demo');
+  await spanish.selectOption('#ctl-backend', 'tiny');
+  await spanish.getByRole('link', { name: 'Comparar modelos' }).click();
+  await spanish.getByRole('heading', { level: 1, name: 'Menos ruido. Más señal.' }).waitFor();
+  assert.equal(new URL(spanish.url()).searchParams.get('lang'), 'es');
+  assert.equal(await spanish.inputValue('#platform'), 'wasm');
+  assert.match(await spanish.locator('.frontier-readout').innerText(), /^tiny ·/);
+  await spanish.locator('.listen-link').click();
+  await spanish.waitForSelector('#ctl-backend');
+  assert.equal(await spanish.inputValue('#ctl-backend'), 'tiny');
+  assert.equal(await spanish.locator('html').getAttribute('lang'), 'es');
+  await spanish.close();
+
+  const unsupported = await browser.newPage({ locale: 'fr-FR', reducedMotion: 'reduce' });
+  monitor(unsupported);
+  await unsupported.goto(base + 'comparison.html?lang=unsupported');
+  await unsupported.getByRole('heading', { level: 1, name: 'Less noise. More signal.' }).waitFor();
+  assert.equal(await unsupported.locator('html').getAttribute('lang'), 'en');
+  await unsupported.close();
+
   assert.deepEqual(errors, []);
-  console.log('Comparison browser checks passed: Pareto frontier, 11 engines, 13 metrics, 16 local views, chart scale and inset, keyboard, nested path, responsive widths, reduced motion and axe.');
+  console.log('Comparison browser checks passed: Pareto frontier, 11 engines, 13 metrics, 16 local views, chart scale and inset, keyboard, nested path, responsive widths, reduced motion, axe and live localization.');
 } finally {
   await browser?.close();
   await new Promise(accept => server.close(accept));

@@ -2,15 +2,24 @@
 
 [Documentation index](../docs/README.md)
 
-This Vite demo compares an original recording with its denoised output
+This Vue 3 and Vite demo compares an original recording with its denoised output
 and supports a live microphone through an AudioWorklet. RNNoise runs at
 48 kHz. [Hush](../docs/hush.md) runs at 16 kHz. The nine
 [FastEnhancer students](../docs/models.md) run at 48 kHz through ONNX Runtime Web.
 All audio processing happens on the device.
 
-The [comparison dashboard](../docs/comparison.md) is separate: visit
-`/comparison.html` to see the published evaluations and local CPU results.
+Visit the [comparison dashboard](../docs/comparison.md) at
+`/comparison.html` for published evaluations and local CPU results.
+Choose **Compare models** in the studio to inspect the selected engine in
+the WebAssembly chart. Select a supported model and choose **Listen** to
+open it in the studio. The studio also shows the recorded BC-250 benchmark
+for Hush and FastEnhancer alongside the current clip's measured speed.
 It does not load model files or use the microphone.
+
+The studio and dashboard use Vue I18n for English and Spanish. Switching
+languages preserves your recording, playback position and chart selections.
+Links with `?lang=en` or `?lang=es` open in the specified language. Choose
+the sample voice independently. See the [localization guide](../docs/i18n.md).
 
 ## Requirements
 
@@ -93,8 +102,9 @@ npm run build
 npm run preview
 ```
 
-The build regenerates both WebAssembly targets, type-checks TypeScript,
-builds the site, and runs a Node smoke test. After compiling WebAssembly,
+The build regenerates both WebAssembly targets, checks Vue templates and
+TypeScript with `vue-tsc`, builds the site, validates both translation
+catalogs and runs a Node smoke test. After compiling WebAssembly,
 run `npm test` to repeat the checks. They verify model SHA-256 digests,
 exercise RNNoise and Hush, and use the bundled Hush model by default.
 
@@ -130,7 +140,9 @@ Hush's Tract runtime is compiled into WebAssembly. The model is fetched separate
 
 ## Source layout
 
-- [src/app/](src/app/) connects the model, audio pipeline, and UI.
+- [src/Studio.vue](src/Studio.vue) connects the controls to [audio composables](src/app/).
+- [src/comparison/Comparison.vue](src/comparison/Comparison.vue) renders the dashboard and benchmark components.
+- [src/i18n.ts](src/i18n.ts) registers the [message catalogs](src/locales/) and resolves the active language.
 - [src/denoise-worklet.ts](src/denoise-worklet.ts) runs the realtime path.
 - [smoke-test.mjs](smoke-test.mjs) validates the compiled bindings in Node.
 
@@ -149,8 +161,8 @@ npm run screenshot:readme
 
 The suite starts an isolated HTTP server, serves the built pages under a
 subpath and checks the charts against the reports. It also checks keyboard
-navigation, the zoom inset, reduced motion, and accessibility on desktop and
-mobile layouts. It does not use a microphone or download model weights.
+navigation, live language switching, the zoom inset, reduced motion and
+accessibility on desktop and mobile layouts. The dashboard loads no model weights.
 
 The audio test checks every preset, on-demand model loading, switching,
 WAV export and a simulated Chromium microphone.

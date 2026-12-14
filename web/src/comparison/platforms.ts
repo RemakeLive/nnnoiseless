@@ -1,6 +1,6 @@
+import { formatNumber } from '../i18n';
 import published from './students.json';
 import studio from './studio.json';
-import { element, format, table } from './ui';
 
 export type Platform = 'rust' | 'wasm' | 'reference';
 type Row = typeof published[number];
@@ -42,29 +42,16 @@ export const datasets: Record<Platform, Model[]> = {
 
 export function speed(m: Model) {
   const prefix = m.name === 'RNNoise' && m.ms === undefined ? '~' : '';
-  return prefix + Number(m.speed.toFixed(2)) + '×';
+  return prefix + formatNumber(m.speed, { maximumFractionDigits: 2 }) + '×';
 }
 
-export function performanceTables() {
-  const rows = element('div');
-  const model = 'Model';
-  const title = 'Speech fidelity · 431 recordings';
-  rows.append(element('h4', title), table(
-    [model, '48 kHz (dB)', '16 kHz (dB)', 'Wins vs. RNNoise (48 / 16 kHz)', 'Algorithmic delay',
-      'Parameters', 'Model size'],
-    datasets.rust.map(m => [m.name, format(m.quality, 2), format(m.narrow!, 2),
-      m.name === 'RNNoise' ? 'Baseline' : m.wins!.join(' / '),
-      m.latency + ' ms', m.params, m.mb + ' MB']),
-    title,
-  ));
-  const timing = 'BC-250 · 2.22 s recording';
-  rows.append(element('h4', timing), table(
-    [model, 'Rust', 'WASM', 'Rust (ms)', 'WASM (ms)', 'Rust RSS (MiB)', 'WASM RSS (MiB)'],
-    datasets.rust.map((r, i) => {
-      const w = datasets.wasm[i];
-      return [r.name, speed(r), speed(w), format(r.ms!, 1), format(w.ms!, 1),
-        format(r.mib!, 1), format(w.mib!, 1)];
-    }), timing,
-  ), element('p', 'Median of three runs after warm-up. Peak resident memory covers the native process or the Chromium renderer, including the runtime. File processing time excludes downloads and playback.', 'evidence-note'));
-  return rows;
+export const publishedRooms = datasets.reference.filter(m => m.sig !== null);
+
+export function number(value: number) {
+  return formatNumber(value, { maximumFractionDigits: 9, useGrouping: false });
+}
+
+export function studioEngine(model: Model) {
+  if (model.name === 'Voice Isolator') return null;
+  return model.name === 'v9' ? 'medium-speech-v9' : model.name.toLowerCase();
 }

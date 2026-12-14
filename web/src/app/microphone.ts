@@ -1,11 +1,9 @@
+import { onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import workletSource from '../denoise-worklet.ts?raw';
 import workletGlue from '../pkg-worklet/nnnoiseless.js?raw';
 import workletWasmUrl from '../pkg-worklet/nnnoiseless_bg.wasm?url';
 import { enhancerWorker, modelBytes } from './models';
-import { settings } from './settings';
-import { state } from './state';
-import { ui } from './ui';
-import { errorMessage } from './errors';
+import type { Settings } from './types';
 
 const RNNOISE_SAMPLE_RATE = 48_000;
 const HUSH_SAMPLE_RATE = 16_000;
@@ -80,113 +78,140 @@ async function registerWorklet(ctx: AudioContext): Promise<void> {
   }
 }
 
-export async function startMic(): Promise<void> {
-  ui.micError.hidden = true;
-  ui.mic.disabled = true;
-  ui.mic.textContent = 'Starting…';
-  ui.backend.disabled = true;
-  let stream: MediaStream | undefined;
-  let worker: Worker | undefined;
-  let ctx: AudioContext | undefined;
+type MicSession = {
+  stream?: MediaStream;
+  ctx?: AudioContext;
+  node?: AudioWorkletNode;
+  worker?: Worker;
+  source?: MediaStreamAudioSourceNode;
+};
 
-  try {
-    const current = settings();
-    const bytes = current.backend === 'rnnoise' ? undefined : await modelBytes(current.backend);
+type MicError = { type: 'backendChanged' } | { type: 'unavailable'; error: unknown };
 
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: false,
-      },
-    });
+export function useMicrophone(settings: Settings) {
+  const micStatus = ref<'idle' | 'starting' | 'running'>('idle');
+  const meter = ref(0);
+  const bypass = ref(false);
+  const micError = shallowRef<MicError>();
+  let session: MicSession | undefined;
 
-    ctx = new AudioContext({
-      sampleRate: current.backend === 'hush' ? HUSH_SAMPLE_RATE : RNNOISE_SAMPLE_RATE,
-    });
-    await ctx.resume();
-    await registerWorklet(ctx);
-
-    const node = new AudioWorkletNode(ctx, 'nnnoiseless-denoiser', {
-      numberOfInputs: 1,
-      numberOfOutputs: 1,
-      outputChannelCount: [1],
-    });
-
-    node.port.onmessage = (event) => {
-      const msg = event.data;
-      if (msg.type === 'vad') {
-        const pct = Math.max(0, Math.min(1, msg.value));
-        ui.vadMeter.style.width = `${(pct * 100).toFixed(1)}%`;
-        ui.vadMeter.parentElement?.setAttribute('aria-valuenow', pct.toFixed(2));
-        ui.vadValue.textContent = pct.toFixed(2);
-      } else if (msg.type === 'ready') {
-        ui.backend.disabled = ui.mic.disabled = false;
-        ui.mic.textContent = 'Stop microphone';
-        ui.mic.classList.add('danger');
-      } else if (msg.type === 'error') {
-        stopMic();
-        showMicError(msg.message);
+  function stopMic() {
+    const active = session;
+    session = undefined;
+    if (active) {
+      const { ctx, stream, node, source, worker } = active;
+      worker?.terminate();
+      if (node) {
+        node.port.onmessage = null;
+        node.port.close();
+        node.disconnect();
       }
-    };
+      source?.disconnect();
+      stream?.getTracks().forEach(track => track.stop());
+      if (ctx && ctx.state !== 'closed') void ctx.close();
+    }
+    micStatus.value = 'idle';
+    meter.value = 0;
+  }
 
-    if (current.backend === 'rnnoise' || current.backend === 'hush') {
-      const wasmBytes = await (await fetch(workletWasmUrl)).arrayBuffer();
-      const module = await WebAssembly.compile(wasmBytes);
-      node.port.postMessage({
-        type: 'init', module, backend: current.backend, modelBytes: bytes,
-        attenuationDb: current.attenuationDb, vadThreshold: current.vadThreshold,
-      });
-    } else {
-      worker = enhancerWorker();
-      const fail = (message: string) => {
-        if (state.mic?.node !== node) return;
-        stopMic();
-        showMicError(message);
-      };
-      worker.onerror = event => fail(event.message || 'Cannot start ONNX Runtime');
-      worker.onmessage = ({ data }) => fail(data.error);
-      const { port1, port2 } = new MessageChannel();
-      node.port.postMessage({ type: 'enhancer', port: port1 }, [port1]);
-      worker.postMessage({ bytes, port: port2 }, [port2]);
+  async function startMic() {
+    if (session) return;
+    const active: MicSession = {};
+    session = active;
+    micError.value = undefined;
+    micStatus.value = 'starting';
+    const { backend } = settings;
+    function fail(error: unknown) {
+      if (session !== active) return;
+      stopMic();
+      micError.value = { type: 'unavailable', error };
     }
 
-    const source = ctx.createMediaStreamSource(stream);
-    source.connect(node);
-    node.connect(ctx.destination);
-    node.port.postMessage({ type: 'bypass', value: ui.bypass.checked });
-    state.mic = { ctx, stream, node, source, worker };
-  } catch (err: unknown) {
-    worker?.terminate();
-    stream?.getTracks().forEach(track => track.stop());
-    void ctx?.close();
-    ui.backend.disabled = false;
-    showMicError(errorMessage(err));
-    ui.mic.disabled = false;
-    ui.mic.textContent = 'Start microphone';
+    try {
+      const bytes = backend === 'rnnoise' ? undefined : await modelBytes(backend);
+      if (session !== active) return;
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+        },
+      });
+      if (session !== active) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      active.stream = stream;
+
+      const ctx = active.ctx = new AudioContext({
+        sampleRate: backend === 'hush' ? HUSH_SAMPLE_RATE : RNNOISE_SAMPLE_RATE,
+      });
+      await ctx.resume();
+      if (session !== active) return;
+      await registerWorklet(ctx);
+      if (session !== active) return;
+
+      const node = active.node = new AudioWorkletNode(ctx, 'nnnoiseless-denoiser', {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [1],
+      });
+
+      node.port.onmessage = ({ data: message }) => {
+        if (session !== active) return;
+        if (message.type === 'vad') {
+          meter.value = Math.max(0, Math.min(1, message.value));
+        } else if (message.type === 'ready') {
+          micStatus.value = 'running';
+        } else if (message.type === 'error') {
+          fail(message.message);
+        }
+      };
+
+      if (backend === 'rnnoise' || backend === 'hush') {
+        const wasmBytes = await (await fetch(workletWasmUrl)).arrayBuffer();
+        if (session !== active) return;
+        const module = await WebAssembly.compile(wasmBytes);
+        if (session !== active) return;
+        node.port.postMessage({
+          type: 'init', module, backend, modelBytes: bytes,
+          attenuationDb: settings.attenuationDb, vadThreshold: settings.vadThreshold,
+        });
+      } else {
+        const worker = active.worker = enhancerWorker();
+        worker.onerror = event => fail(event.message || 'Cannot start ONNX Runtime');
+        worker.onmessage = ({ data }) => fail(data.error);
+        const { port1, port2 } = new MessageChannel();
+        node.port.postMessage({ type: 'enhancer', port: port1 }, [port1]);
+        worker.postMessage({ bytes, port: port2 }, [port2]);
+      }
+
+      const source = active.source = ctx.createMediaStreamSource(stream);
+      source.connect(node);
+      node.connect(ctx.destination);
+      node.port.postMessage({ type: 'bypass', value: bypass.value });
+    } catch (error) {
+      fail(error);
+    }
   }
-}
 
-export function stopMic(): void {
-  if (!state.mic) return;
-  const { ctx, stream, node, source } = state.mic;
-  state.mic.worker?.terminate();
-  node.port.onmessage = null;
-  source.disconnect();
-  node.disconnect();
-  stream.getTracks().forEach((track) => track.stop());
-  ctx.close();
-  state.mic = null;
-  ui.backend.disabled = ui.mic.disabled = false;
+  watch(() => settings.backend, () => {
+    if (!session) return;
+    stopMic();
+    micError.value = { type: 'backendChanged' };
+  });
 
-  ui.mic.textContent = 'Start microphone';
-  ui.mic.classList.remove('danger');
-  ui.vadMeter.style.width = '0%';
-  ui.vadMeter.parentElement?.setAttribute('aria-valuenow', '0');
-  ui.vadValue.textContent = '0.00';
-}
+  watch([() => settings.attenuationDb, () => settings.vadThreshold], ([attenuation, vad]) => {
+    const port = session?.node?.port;
+    port?.postMessage({ type: 'attenuation', value: attenuation });
+    port?.postMessage({ type: 'vadThreshold', value: vad });
+  });
 
-function showMicError(message: string): void {
-  ui.micError.textContent = `Microphone unavailable: ${message}`;
-  ui.micError.hidden = false;
+  watch(bypass, value => {
+    session?.node?.port.postMessage({ type: 'bypass', value });
+  });
+
+  onBeforeUnmount(stopMic);
+
+  return { micStatus, micError, meter, bypass, startMic, stopMic };
 }

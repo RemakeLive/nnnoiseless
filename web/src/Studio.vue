@@ -1,0 +1,332 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watchEffect } from 'vue';
+import { datasets, studioEngine, speed } from './comparison/platforms';
+import LanguagePicker from './LanguagePicker.vue';
+import Waveform from './app/Waveform.vue';
+import { catalog, useClip } from './app/clip';
+import { saveWav } from './app/download';
+import { localizedDiagnostic } from './app/localized-errors';
+import { useMicrophone } from './app/microphone';
+import { presets } from './app/models';
+import { clock } from './app/playback';
+import { scenes } from './app/scenes';
+import { useSettings } from './app/settings';
+import { formatNumber, localizedHref, t } from './i18n';
+import init, { activeIsa, version } from './pkg/nnnoiseless.js';
+
+const { settings, resetSettings } = useSettings();
+const {
+  voiceId, voice, scene, level, localFile, clip, denoised, clipStatus, processStatus,
+  loadClip, nextVoice, position, duration, activeTrack, stopPlayback, play, seek,
+} = useClip(settings);
+const { micStatus, micError, meter, bypass, startMic, stopMic } = useMicrophone(settings);
+const engineStatus = ref<'loading' | 'ready' | 'failed'>('loading');
+const engineError = shallowRef<unknown>();
+const engineVersion = ref('');
+const engineIsa = ref('');
+const ready = computed(() => engineStatus.value === 'ready');
+const benchmark = computed(() => datasets.wasm.find(model => studioEngine(model) === settings.backend));
+const comparison = computed(() => localizedHref('./comparison.html?engine=' + settings.backend + '#frontier'));
+const usesRnnoise = computed(() => settings.backend === 'rnnoise');
+const usesHush = computed(() => settings.backend === 'hush');
+const modelName = computed(() => usesHush.value ? 'Hush · 16 kHz' : 'FastEnhancer · ' + settings.backend);
+const modelDescription = computed(() => usesHush.value
+  ? t('studio.settings.hushDescription')
+  : t(`studio.settings.models.${settings.backend}`));
+const meterLabel = computed(() => t(usesRnnoise.value
+  ? 'studio.mic.speechEstimate'
+  : usesHush.value ? 'studio.mic.signalQuality' : 'studio.mic.outputPeak'));
+const isSample = computed(() => !localFile.value);
+const clipName = computed(() => localFile.value?.name ?? t('studio.clip.sampleName', {
+  language: voice.value.language,
+  scene: t(`studio.library.scenes.${scene.value}`),
+}));
+const clipLabel = computed(() => clipStatus.value === 'ready'
+  ? clipName.value
+  : t(`studio.clip.status.${clipStatus.value}`));
+const voiceModelUrl = computed(() => voice.value.model.includes('Phonon')
+  ? 'https://huggingface.co/melser/phonon-40m-multilingual-onnx'
+  : 'https://huggingface.co/hexgrad/Kokoro-82M');
+const displayPosition = computed(() => clock(position.value));
+const displayDuration = computed(() => clock(clip.value ? duration.value : 0));
+const progress = computed(() => percentOf(position.value, duration.value));
+const micErrorText = computed(() => {
+  const error = micError.value;
+  if (error?.type === 'backendChanged') return t('studio.mic.backendChanged');
+  if (error) return t('studio.mic.unavailable', { error: localizedDiagnostic(error.error) });
+  return '';
+});
+const processText = computed(() => {
+  const status = processStatus.value;
+  switch (status.type) {
+    case 'idle':
+      return '';
+    case 'loadingModel':
+      return status.engine === 'hush'
+        ? t('studio.processing.loadingHush')
+        : t('studio.processing.loadingEnhancer', { engine: status.engine });
+    case 'processing':
+      return t('studio.processing.progress', {
+        progress: formatNumber(status.percent / 100, { style: 'percent' }),
+      });
+    case 'processed':
+      return t('studio.processing.complete', {
+        elapsed: formatNumber(status.elapsed, { maximumFractionDigits: 0 }),
+        speed: formatNumber(status.speed, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+      });
+    case 'processingFailed':
+      return t('studio.processing.failed', { error: localizedDiagnostic(status.error) });
+    default:
+      return t(`studio.processing.${status.type}`);
+  }
+});
+const tracks = [
+  { id: 'before', label: 'A' },
+  { id: 'after', label: 'B' },
+] as const;
+const levels = [
+  { value: 15, label: 'light' },
+  { value: 6, label: 'medium' },
+  { value: 0, label: 'heavy' },
+] as const;
+const sliders = [
+  { id: 'attenuation', field: 'attenuationDb', max: 30, step: 1 },
+  { id: 'vad', field: 'vadThreshold', max: 0.95, step: 0.05 },
+  { id: 'lookahead', field: 'lookahead', max: 6, step: 1 },
+] as const;
+
+function percentOf(value: number, max: number) {
+  return (max > 0 ? value / max * 100 : 0) + '%';
+}
+
+function fixedDecimal(value: number) {
+  return formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function sliderValue(field: typeof sliders[number]['field']) {
+  const value = settings[field];
+  if (field === 'lookahead') return t('studio.settings.lookahead.value', value);
+  if (!value) return t('studio.settings.off');
+  return field === 'attenuationDb'
+    ? t('studio.settings.attenuation.value', { value: formatNumber(value) })
+    : fixedDecimal(value);
+}
+
+function chooseFile(event: Event) {
+  const control = event.currentTarget as HTMLInputElement;
+  const file = control.files?.[0];
+  if (file) localFile.value = file;
+  control.value = '';
+}
+
+function download() {
+  if (clip.value && denoised.value) saveWav(clip.value, denoised.value, clipName.value);
+}
+
+function toggleMic() {
+  if (micStatus.value === 'running') stopMic();
+  else {
+    stopPlayback();
+    void startMic();
+  }
+}
+
+watchEffect(() => { document.title = t('studio.title'); });
+let mounted = true;
+onBeforeUnmount(() => { mounted = false; });
+onMounted(async () => {
+  try {
+    await init();
+    if (!mounted) return;
+    engineVersion.value = version();
+    engineIsa.value = activeIsa();
+    engineStatus.value = 'ready';
+    void loadClip();
+  } catch (error) {
+    if (!mounted) return;
+    engineStatus.value = 'failed';
+    engineError.value = error;
+  }
+});
+</script>
+
+<template>
+  <header class="topbar">
+    <a class="brand" :href="localizedHref('./index.html')">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 16h5l3-7 4 14 4-15 3 8h5"/></svg>
+      nnnoiseless <small>/ LAB</small>
+    </a>
+    <a class="compare" :href="comparison"><span>{{ t('studio.compare') }}</span> <span aria-hidden="true">↗</span></a>
+    <LanguagePicker />
+  </header>
+  <main>
+    <div class="intro">
+      <div>
+        <h1><span>{{ t('studio.heading') }}</span><span>.</span></h1>
+        <p>{{ t('studio.intro') }}</p>
+      </div>
+      <div class="actions">
+        <button id="btn-demo" type="button" :disabled="!ready" @click="nextVoice">
+          <span id="next-label">{{ t(isSample ? 'studio.nextVoice' : 'studio.useSamples') }}</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+        </button>
+        <label class="filebutton primary">
+          <input id="file-input" type="file" accept="audio/*" :aria-label="t('studio.chooseFile')" :disabled="!ready" @change="chooseFile">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M3 15v6h18v-6"/></svg><span>{{ t('studio.openAudio') }}</span>
+        </label>
+      </div>
+    </div>
+    <section id="library" class="library" :aria-label="t('studio.library.label')" :hidden="!isSample">
+      <div>
+        <label for="voice">{{ t('studio.library.voice') }}</label>
+        <select id="voice" v-model="voiceId" :disabled="!ready">
+          <option v-for="item in catalog" :key="item.id" :value="item.id">{{ item.language }} · {{ item.voice }}</option>
+        </select>
+      </div>
+      <fieldset>
+        <legend>{{ t('studio.library.background') }}</legend>
+        <div id="scenes">
+          <button v-for="item in scenes" :key="item" type="button" :data-scene="item" :aria-pressed="item === scene" :disabled="!ready" @click="scene = item">
+            {{ t(`studio.library.scenes.${item}`) }}
+          </button>
+        </div>
+      </fieldset>
+      <div>
+        <label for="level">{{ t('studio.library.level') }}</label>
+        <select id="level" v-model="level" :disabled="!ready || scene === 'clean'">
+          <option v-for="item in levels" :key="item.value" :value="item.value">{{ t(`studio.library.levels.${item.label}`) }}</option>
+        </select>
+      </div>
+    </section>
+    <div class="studio">
+      <section class="deck" :aria-label="t('studio.clip.label')">
+        <div class="clip">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m4-8v12m4-16v20m4-16v12m4-10v8m4-6v4"/></svg>
+          <strong id="clip-info" role="status">{{ clipLabel }}</strong>
+          <span id="format">{{ clip ? t('studio.clip.format') : '' }}</span>
+        </div>
+        <blockquote id="transcript" :lang="voice.id === 'demo' ? 'en' : voice.id" :hidden="!isSample || !clip">{{ voice.text }}</blockquote>
+        <div id="waveforms" :style="{ '--progress': progress }">
+          <figure v-for="track in tracks" :key="track.id">
+            <figcaption>
+              <button
+                :id="`play-${track.id}`"
+                type="button"
+                :aria-label="t(`studio.clip.${track.id}.${activeTrack === track.id ? 'pause' : 'play'}`)"
+                :data-active="activeTrack === track.id"
+                :disabled="track.id === 'before' ? !clip : !denoised"
+                @click="play(track.id)"
+              ></button>
+              <h2>{{ t(`studio.clip.${track.id}.title`) }}</h2><span class="track">{{ track.label }}</span>
+            </figcaption>
+            <Waveform
+              :id="`wave-${track.id}`"
+              :track="track.id"
+              :samples="track.id === 'before' ? clip?.samples ?? null : denoised"
+              :aria-label="t(`studio.clip.${track.id}.waveform`)"
+              @seek="clip && seek($event * duration)"
+            />
+          </figure>
+          <div class="transport">
+            <button id="rewind" type="button" :aria-label="t('studio.clip.rewind')" @click="seek(0)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14m14-14L9 12l10 7Z"/></svg>
+            </button>
+            <span id="position">{{ displayPosition }}</span>
+            <input
+              id="seek"
+              type="range"
+              min="0"
+              :max="duration"
+              step="0.01"
+              :value="position"
+              :disabled="!clip"
+              :aria-label="t('studio.clip.position')"
+              :aria-valuetext="t('studio.clip.positionReadout', { position: displayPosition, duration: displayDuration })"
+              :style="{ '--level': progress }"
+              @input="seek(($event.currentTarget as HTMLInputElement).valueAsNumber)"
+            >
+            <span id="duration">{{ displayDuration }}</span>
+          </div>
+        </div>
+        <div class="results">
+          <span id="process-time" role="status">{{ processText }}</span>
+          <button id="download" type="button" :disabled="!denoised" @click="download">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/></svg><span>{{ t('studio.clip.save') }}</span>
+          </button>
+        </div>
+      </section>
+      <section class="settings" aria-labelledby="settings-title">
+        <div class="row"><h2 id="settings-title">{{ t('studio.settings.title') }}</h2><button id="reset" type="button" :hidden="!usesRnnoise && !usesHush" @click="resetSettings">{{ t('studio.settings.reset') }}</button></div>
+        <label for="ctl-backend">{{ t('studio.settings.engine') }}</label>
+        <select id="ctl-backend" v-model="settings.backend" :disabled="micStatus === 'starting'">
+          <option value="rnnoise">RNNoise — 48 kHz</option>
+          <option value="hush">Hush — 16 kHz</option>
+          <optgroup id="enhancers" label="FastEnhancer · ONNX · 48 kHz">
+            <option v-for="preset in presets" :key="preset" :value="preset">FastEnhancer · {{ preset }}{{ preset === 'tono9' ? ' ★' : '' }}</option>
+          </optgroup>
+        </select>
+        <div id="model-card" :hidden="usesRnnoise">
+          <template v-if="!usesRnnoise">
+            <strong id="model-name">{{ modelName }}</strong>
+            <p id="model-description">{{ modelDescription }}</p>
+            <dl id="model-specs" v-if="!usesHush">
+              <div><dt>{{ t('studio.settings.runtime') }}</dt><dd>ONNX Runtime Web</dd></div>
+              <div><dt>{{ t('studio.settings.sampleRate') }}</dt><dd>48 kHz</dd></div>
+              <div><dt>{{ t('studio.settings.processing') }}</dt><dd>{{ t('studio.settings.onDevice') }}</dd></div>
+            </dl>
+            <a v-if="benchmark" class="engine-result" :href="comparison">
+              <span>{{ t('studio.settings.measured') }} <span aria-hidden="true">↗</span></span>
+              <span class="result-values">
+                <b>{{ formatNumber(benchmark.quality!, { minimumFractionDigits: 2 }) }} dB</b> SI-SDR
+                <b>{{ speed(benchmark) }}</b> {{ t('studio.settings.realtime') }}
+              </span>
+            </a>
+          </template>
+        </div>
+        <div v-for="slider in sliders" :key="slider.id" class="field" :hidden="!usesRnnoise && !(usesHush && slider.id === 'attenuation')">
+          <div class="row">
+            <label :for="`ctl-${slider.id}`">{{ t(`studio.settings.${slider.id}.label`) }}</label>
+            <output :id="`out-${slider.id}`" :for="`ctl-${slider.id}`">{{ sliderValue(slider.field) }}</output>
+          </div>
+          <input
+            :id="`ctl-${slider.id}`"
+            v-model.number="settings[slider.field]"
+            type="range"
+            min="0"
+            :max="slider.max"
+            :step="slider.step"
+            :disabled="!usesRnnoise && !(usesHush && slider.id === 'attenuation')"
+            :style="{ '--level': percentOf(settings[slider.field], slider.max) }"
+          >
+          <p>{{ t(`studio.settings.${slider.id}.description`) }}</p>
+        </div>
+      </section>
+    </div>
+    <section class="mic" aria-labelledby="mic-title">
+      <div class="mic-title">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg>
+        <div><h2 id="mic-title">{{ t('studio.mic.title') }}</h2><p>{{ t('studio.mic.headphones') }}</p></div>
+      </div>
+      <div class="meter-block">
+        <div class="row"><span id="meter-label">{{ meterLabel }}</span><output id="vad-value">{{ fixedDecimal(meter) }}</output></div>
+        <div class="meter" role="meter" aria-labelledby="meter-label" aria-valuemin="0" aria-valuemax="1" :aria-valuenow="Number(meter.toFixed(2))">
+          <div id="vad-meter" :style="{ width: percentOf(meter, 1) }"></div>
+        </div>
+      </div>
+      <label class="checkbox"><input id="ctl-bypass" v-model="bypass" type="checkbox"><span>{{ t('studio.mic.bypass') }}</span></label>
+      <button id="btn-mic" type="button" :disabled="!ready || micStatus === 'starting'" :class="{ danger: micStatus === 'running' }" @click="toggleMic">
+        {{ t(`studio.mic.status.${micStatus}`) }}
+      </button>
+      <p id="mic-error" role="alert" :hidden="!micError">{{ micErrorText }}</p>
+    </section>
+    <footer>
+      <span><a href="./licenses/models.txt">{{ t('studio.footer.modelCredits') }}</a> · WebAssembly
+        <strong id="badge-status" :class="{ ok: ready, bad: engineStatus === 'failed' }">
+          {{ t(`studio.footer.${engineStatus}`, { error: engineError ? localizedDiagnostic(engineError) : '' }) }}
+        </strong>
+        · <span id="badge-version">{{ engineVersion }}</span> · <span id="badge-isa">{{ engineIsa }}</span>
+      </span>
+      <span id="credits" :hidden="!isSample"><span>{{ t('studio.footer.generatedSpeech') }}</span> · <a id="voice-model" :href="voiceModelUrl">{{ voice.model }} ↗</a> · <span>{{ t('studio.footer.simulatedBackground') }}</span></span>
+    </footer>
+  </main>
+</template>

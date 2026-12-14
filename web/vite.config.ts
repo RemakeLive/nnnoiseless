@@ -1,3 +1,4 @@
+import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, transformWithEsbuild, type Plugin } from 'vite';
 
@@ -25,7 +26,7 @@ const audioWorkletRaw: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [tailwindcss(), audioWorkletRaw],
+  plugins: [vue(), tailwindcss(), audioWorkletRaw],
   // Relative base so the built site works from any subdirectory, including
   // `file://` previews and GitHub Pages.
   base: './',

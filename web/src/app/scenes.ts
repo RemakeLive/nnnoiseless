@@ -1,14 +1,8 @@
 // Reuse the same clean speech and noise sequence across A/B tests. The sample
 // decoder resamples all inputs to 48 kHz before this step.
-export const scenes = {
-  fan: 'Fan',
-  typing: 'Keyboard',
-  rain: 'Rain',
-  traffic: 'Traffic',
-  clean: 'Clean',
-};
+export const scenes = ['fan', 'typing', 'rain', 'traffic', 'clean'] as const;
+export type Scene = typeof scenes[number];
 
-export type Scene = keyof typeof scenes;
 const rate = 48000;
 const tau = 2 * Math.PI;
 

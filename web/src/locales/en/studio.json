@@ -1,0 +1,132 @@
+{
+  "title": "Audio studio · nnnoiseless",
+  "compare": "Compare models",
+  "heading": "Hear the difference",
+  "intro": "Switch tracks as you listen, or try your own recording. Audio stays on your device.",
+  "nextVoice": "Next voice",
+  "useSamples": "Use samples",
+  "chooseFile": "Choose an audio file",
+  "openAudio": "Open audio",
+  "library": {
+    "label": "Sample library",
+    "voice": "Language & voice",
+    "background": "Background",
+    "level": "Noise level",
+    "levels": {
+      "light": "Light · +15 dB SNR",
+      "medium": "Medium · +6 dB SNR",
+      "heavy": "Heavy · 0 dB SNR"
+    },
+    "scenes": {
+      "fan": "Fan",
+      "typing": "Keyboard",
+      "rain": "Rain",
+      "traffic": "Traffic",
+      "clean": "Clean"
+    }
+  },
+  "clip": {
+    "label": "Listen and compare",
+    "format": "MONO · 48 kHz",
+    "sampleName": "{language} · {scene}",
+    "status": {
+      "loading": "Loading sample…",
+      "decoding": "Decoding audio…",
+      "unavailable": "No audio"
+    },
+    "before": {
+      "title": "Original",
+      "play": "Play original",
+      "pause": "Pause original",
+      "waveform": "Original waveform"
+    },
+    "after": {
+      "title": "Denoised",
+      "play": "Play denoised",
+      "pause": "Pause denoised",
+      "waveform": "Denoised waveform"
+    },
+    "rewind": "Back to start",
+    "position": "Playback position",
+    "positionReadout": "{position} of {duration}",
+    "save": "Save WAV"
+  },
+  "processing": {
+    "starting": "Starting engine…",
+    "decodeFailed": "Could not decode audio. Try a WAV file.",
+    "sampleUnavailable": "Sample unavailable. Try another voice.",
+    "loadingHush": "Loading Hush…",
+    "loadingEnhancer": "Loading {engine} and ONNX Runtime…",
+    "progress": "Processing · {progress}",
+    "complete": "Processed in {elapsed} ms · {speed}× real time",
+    "failed": "Processing failed. {error}"
+  },
+  "settings": {
+    "title": "Denoising",
+    "reset": "Reset",
+    "engine": "Engine",
+    "hushDescription": "Hush loads automatically and processes speech at 16 kHz. Files are converted back to 48 kHz for playback.",
+    "measured": "BC-250 · WebAssembly",
+    "realtime": "real time",
+    "runtime": "Runtime",
+    "sampleRate": "Sample rate",
+    "processing": "Processing",
+    "onDevice": "On device",
+    "attenuation": {
+      "label": "Attenuation limit",
+      "description": "Cap how much noise is removed.",
+      "value": "{value} dB"
+    },
+    "vad": {
+      "label": "Speech gate",
+      "description": "Quiet sounds below the voice threshold."
+    },
+    "lookahead": {
+      "label": "Lookahead",
+      "description": "Keep the start of words intact in files.",
+      "value": "{count} frame | {count} frames"
+    },
+    "off": "off",
+    "models": {
+      "tono9": "Start here for noisy speech, room echo and the pauses between words.",
+      "sala75": "Listen for room reflections around the ends of words.",
+      "mix90": "Stronger room cleanup can also soften the voice.",
+      "medium-speech-v9": "For close microphones. Keeps more of the sound of the room.",
+      "tiny": "The smallest model. Try this first on slower devices.",
+      "base": "A lightweight option for continuous microphone use.",
+      "small": "A larger alternative to Base for low CPU use.",
+      "rts": "An experimental balance between speech detail and echo reduction.",
+      "dry": "Strong echo reduction. Loud peaks can clip on export."
+    }
+  },
+  "mic": {
+    "title": "Live microphone",
+    "headphones": "Wear headphones to avoid feedback.",
+    "speechEstimate": "Speech estimate",
+    "signalQuality": "Signal quality",
+    "outputPeak": "Output peak",
+    "bypass": "Bypass denoising",
+    "status": {
+      "idle": "Start microphone",
+      "starting": "Starting…",
+      "running": "Stop microphone"
+    },
+    "unavailable": "Microphone unavailable: {error}",
+    "backendChanged": "Microphone stopped; restart it to change backend."
+  },
+  "footer": {
+    "modelCredits": "Model credits",
+    "loading": "loading…",
+    "ready": "ready",
+    "failed": "failed: {error}",
+    "generatedSpeech": "Generated speech",
+    "simulatedBackground": "Simulated background"
+  },
+  "diagnostics": {
+    "downloadModel": "Could not download {file}",
+    "onnxStartup": "Cannot start ONNX Runtime",
+    "inferenceBehind": "Inference fell behind. Try FastEnhancer tiny or RNNoise.",
+    "unexpectedEnhancerInput": "Unexpected FastEnhancer input",
+    "invalidModelOutput": "Invalid model output"
+  }
+}

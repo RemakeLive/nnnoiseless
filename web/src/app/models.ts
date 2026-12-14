@@ -1,16 +1,10 @@
-export const presets = {
-  tono9: 'Start here for noisy speech, room echo and the pauses between words.',
-  sala75: 'Listen for room reflections around the ends of words.',
-  mix90: 'Stronger room cleanup can also soften the voice.',
-  'medium-speech-v9': 'For close microphones. Keeps more of the sound of the room.',
-  tiny: 'The smallest model. Try this first on slower devices.',
-  base: 'A lightweight option for continuous microphone use.',
-  small: 'A larger alternative to Base for low CPU use.',
-  rts: 'An experimental balance between speech detail and echo reduction.',
-  dry: 'Strong echo reduction. Loud peaks can clip on export.',
-};
+import { ModelDownloadError } from './errors';
 
-export type Preset = keyof typeof presets;
+export const presets = [
+  'tono9', 'sala75', 'mix90', 'medium-speech-v9', 'tiny', 'base', 'small', 'rts', 'dry',
+] as const;
+
+export type Preset = typeof presets[number];
 const downloads = new Map<string, Promise<Uint8Array>>();
 
 export function modelBytes(name: Preset | 'hush') {
@@ -19,7 +13,7 @@ export function modelBytes(name: Preset | 'hush') {
   if (cached) return cached;
   const pending = fetch(new URL('models/' + file, document.baseURI))
     .then(async response => {
-      if (!response.ok) throw new Error('Could not download ' + file);
+      if (!response.ok) throw new ModelDownloadError(file);
       return new Uint8Array(await response.arrayBuffer());
     }).catch(error => {
       downloads.delete(file);
@@ -40,9 +34,11 @@ export async function enhance(
   const bytes = await modelBytes(name);
   signal.throwIfAborted();
   const worker = enhancerWorker();
+  let abort: (() => void) | undefined;
   try {
     return await new Promise<{ output: Float32Array, elapsed: number }>((resolve, reject) => {
-      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      abort = () => reject(signal.reason);
+      signal.addEventListener('abort', abort, { once: true });
       worker.onerror = event => reject(new Error(event.message || 'Cannot start ONNX Runtime'));
       worker.onmessage = ({ data }) => {
         if (data.error) reject(new Error(data.error));
@@ -52,6 +48,7 @@ export async function enhance(
       worker.postMessage({ bytes, samples });
     });
   } finally {
+    if (abort) signal.removeEventListener('abort', abort);
     worker.terminate();
   }
 }

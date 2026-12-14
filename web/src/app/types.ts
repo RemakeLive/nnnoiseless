@@ -3,26 +3,9 @@ import type { Preset } from './models';
 export type Clip = {
   samples: Float32Array;
   sampleRate: number;
-  name: string;
 };
 
 export type Backend = 'rnnoise' | 'hush' | Preset;
-
-export type MicState = {
-  ctx: AudioContext;
-  stream: MediaStream;
-  node: AudioWorkletNode;
-  worker?: Worker;
-  source: MediaStreamAudioSourceNode;
-};
-
-export type AppState = {
-  clip: Clip | null;
-  denoised: Float32Array | null;
-  audioCtx: AudioContext | null;
-  playing: AudioBufferSourceNode | null;
-  mic: MicState | null;
-};
 
 export type Settings = {
   backend: Backend;

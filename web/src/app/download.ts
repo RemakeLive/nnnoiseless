@@ -1,8 +1,6 @@
-import { state } from './state';
+import type { Clip } from './types';
 
-export function saveWav() {
-  const { clip, denoised } = state;
-  if (!clip || !denoised) return;
+export function saveWav(clip: Clip, denoised: Float32Array, name: string) {
   const data = new DataView(new ArrayBuffer(44 + denoised.length * 2));
   function tag(at: number, value: string) {
     for (let i = 0; i < value.length; i++) data.setUint8(at + i, value.charCodeAt(i));
@@ -24,7 +22,7 @@ export function saveWav() {
   });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([data], { type: 'audio/wav' }));
-  link.download = clip.name.replace(/\.[^.]*$/, '') + '-denoised.wav';
+  link.download = name.replace(/\.[^.]*$/, '') + '-denoised.wav';
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
