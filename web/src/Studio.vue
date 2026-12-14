@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watchEffect } from 'vue';
 import { datasets, studioEngine, speed } from './comparison/platforms';
 import LanguagePicker from './LanguagePicker.vue';
+import LabBrand from './LabBrand.vue';
 import TransportMeter from './app/TransportMeter.vue';
 import Waveform from './app/Waveform.vue';
 import { useClip } from './app/clip';
@@ -9,7 +10,7 @@ import { saveWav } from './app/download';
 import { hasIsolator } from './app/isolator';
 import { localizedDiagnostic } from './app/localized-errors';
 import { useMicrophone } from './app/microphone';
-import { presets } from './app/models';
+import EnginePicker from './app/EnginePicker.vue';
 import { clock } from './app/playback';
 import SceneMixer from './app/SceneMixer.vue';
 import MotionButton from './MotionButton.vue';
@@ -20,7 +21,7 @@ import init, { activeIsa, version } from './pkg/nnnoiseless.js';
 const { settings, resetSettings } = useSettings();
 const {
   voiceId, voice, scene, level, seed, renderer, noise, achieved, fallback, localFile, clip, denoised, clipStatus, processStatus,
-  loadClip, nextVoice, position, duration, activeTrack, stopPlayback, play, seek,
+  loadClip, position, duration, activeTrack, stopPlayback, play, seek,
 } = useClip(settings);
 const { micStatus, micError, meter, bypass, startMic, stopMic } = useMicrophone(settings);
 const engineStatus = ref<'loading' | 'ready' | 'failed'>('loading');
@@ -180,10 +181,7 @@ onMounted(async () => {
 
 <template>
   <header class="topbar">
-    <a class="brand" :href="localizedHref('./index.html')">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 16h5l3-7 4 14 4-15 3 8h5"/></svg>
-      nnnoiseless <small>/ LAB</small>
-    </a>
+    <LabBrand />
     <a class="compare" :href="comparison"><span>{{ t('studio.compare') }}</span> <span aria-hidden="true">↗</span></a>
     <MotionButton />
     <LanguagePicker />
@@ -195,7 +193,7 @@ onMounted(async () => {
         <p>{{ t('studio.intro') }}</p>
       </div>
       <div class="actions">
-        <button v-if="!isSample" id="btn-demo" type="button" :disabled="!ready" @click="nextVoice">
+        <button v-if="!isSample" id="btn-demo" type="button" :disabled="!ready" @click="localFile = undefined">
           {{ t('studio.useSamples') }}
         </button>
         <label class="filebutton primary">
@@ -207,7 +205,7 @@ onMounted(async () => {
     <SceneMixer v-if="isSample" v-model:voice="voiceId" v-model:scene="scene" v-model:level="level"
       v-model:seed="seed" v-model:renderer="renderer" :ready="ready" :engine="settings.backend"
       :has-noise="!!noise" :solo="activeTrack === 'noise'" :fallback="fallback" :achieved="achieved"
-      @preview="play('noise')" @next="nextVoice" @retry="loadClip"/>
+      @preview="play('noise')" @retry="loadClip"/>
     <div class="studio">
       <section class="deck" :data-playing="activeTrack" :aria-label="t('studio.clip.label')">
         <div class="clip">
@@ -271,14 +269,7 @@ onMounted(async () => {
       <section class="settings" aria-labelledby="settings-title">
         <div class="row"><h2 id="settings-title">{{ t('studio.settings.title') }}</h2><button id="reset" type="button" :hidden="!usesRnnoise && !usesHush" @click="resetSettings">{{ t('studio.settings.reset') }}</button></div>
         <label for="ctl-backend">{{ t('studio.settings.engine') }}</label>
-        <select id="ctl-backend" v-model="settings.backend" @change="engineChosen = true" :disabled="micStatus === 'starting'">
-          <option value="rnnoise">RNNoise — 48 kHz</option>
-          <option value="hush">Hush — 16 kHz</option>
-          <option v-if="hasIsolator" value="voice-isolator">Voice Isolator · CPU — 48 kHz</option>
-          <optgroup id="enhancers" label="FastEnhancer · ONNX · 48 kHz">
-            <option v-for="preset in presets" :key="preset" :value="preset">FastEnhancer · {{ preset }}{{ preset === 'tono9' ? ' ★' : '' }}</option>
-          </optgroup>
-        </select>
+        <EnginePicker v-model="settings.backend" :disabled="micStatus === 'starting'" @update:model-value="engineChosen = true" />
         <div id="model-card" :hidden="usesRnnoise">
           <template v-if="!usesRnnoise">
             <strong id="model-name">{{ modelName }}</strong>

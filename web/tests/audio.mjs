@@ -1,3 +1,4 @@
+import { openPicker, pick } from './picker.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -25,10 +26,30 @@ try {
   await page.goto(new URL('?lang=en', base).href);
   await page.waitForSelector('#download:enabled');
   assert.equal(new URL(await page.getAttribute('.compare', 'href')).searchParams.has('engine'), false);
-  assert.equal(await page.inputValue('#voice'), 'es-mx');
+  assert.equal(await page.getAttribute('#voice', 'data-value'), 'es-mx');
   assert.equal(await page.innerText('#clip-info'), 'Español (México) · Fan');
   assert.equal(requests.filter(url => url.endsWith('.wav')).length, 1);
-  assert.equal(await page.locator('#voice option').count(), catalog.length);
+  assert.equal(await page.locator('#voice-list [role=option]').count(), catalog.length);
+  const voiceSearch = await openPicker(page, '#voice');
+  await voiceSearch.fill('espanol mexico');
+  assert.equal(await page.locator('#voice-list [role=option]').count(), 1);
+  assert.match(await page.innerText('#voice-list'), /Regina/);
+  await voiceSearch.fill('not-a-voice');
+  assert.equal(await page.innerText('#voice-panel [role=status]'), 'No matches');
+  await voiceSearch.press('Escape');
+  assert.ok(await page.locator('#voice:focus').count());
+  const engineSearch = await openPicker(page, '#ctl-backend');
+  assert.ok(await page.locator('#ctl-backend-list .group-label').count() >= 2);
+  await page.click('.size-order');
+  const sizes = await page.locator('#ctl-backend-list .meta').evaluateAll(nodes =>
+    nodes.map(n => parseFloat(n.innerText) * (n.innerText.endsWith('MB') ? 1000 : 1)));
+  assert.ok(sizes.length >= 11 && sizes.every((size, i) => size > 0 && (!i || size >= sizes[i-1])));
+  await engineSearch.fill('fastenhancer');
+  assert.equal(await page.locator('#ctl-backend-list [role=option]').count(), 9);
+  await engineSearch.fill('16 khz');
+  assert.match(await page.innerText('#ctl-backend-list'), /Hush/);
+  await page.click('h1');
+  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'rnnoise');
   const duration = Number(await page.locator('#seek').getAttribute('max'));
   assert.ok(duration > 1);
   await page.click('#play-before');
@@ -70,11 +91,13 @@ try {
   await page.getByText('test.wav').waitFor();
   await page.click('#btn-demo');
   await page.getByText('Español (México) · Fan').waitFor();
+  const nextVoice = await page.getAttribute('#voice-list [aria-selected=true] + [role=option]', 'data-value');
   await page.click('#btn-demo');
   await page.waitForSelector('#download:enabled');
-  assert.notEqual(await page.inputValue('#voice'), 'es-mx');
+  assert.equal(await page.getAttribute('#voice', 'data-value'), nextVoice);
+  assert.notEqual(await page.getAttribute('#voice', 'data-value'), 'es-mx');
   for (const { id, text } of catalog) {
-    await page.selectOption('#voice', id);
+    await pick(page, '#voice', id);
     await page.waitForSelector('#download:enabled');
     assert.equal(await page.textContent('#transcript'), text);
     assert.equal(await page.inputValue('#seek'), '0');
@@ -93,7 +116,7 @@ try {
   await page.setInputFiles('#file-input', { name: 'short.wav', mimeType: 'audio/wav', buffer: short });
   await page.getByText('short.wav').waitFor();
   const choose = async name => {
-    await page.selectOption('#ctl-backend', name);
+    await pick(page, '#ctl-backend', name);
     await page.waitForFunction(() => /Processed|failed/.test(document.querySelector('#process-time').innerText),
       undefined, { timeout: 30000 });
     assert.match(await page.innerText('#process-time'), /^Processed/);
@@ -112,7 +135,8 @@ try {
   await mic();
   assert.equal(requests.filter(url => url.endsWith('/models/hush.bin')).length, 1);
 
-  const presets = await page.locator('#enhancers option').evaluateAll(list => list.map(o => o.value));
+  const presets = await page.locator('#ctl-backend-list [role=option]').evaluateAll(list =>
+    list.map(o => o.dataset.value).filter(name => !['rnnoise', 'hush', 'voice-isolator'].includes(name)));
   assert.equal(presets.length, 9);
   const results = new Set();
   for (const name of presets) {
@@ -126,7 +150,7 @@ try {
     if (name === 'tiny') await mic();
   }
   assert.equal(results.size, presets.length);
-  await page.selectOption('#ctl-backend', 'tono9');
+  await pick(page, '#ctl-backend', 'tono9');
   await choose('rnnoise');
   assert.equal(new URL(await page.getAttribute('.compare', 'href')).searchParams.get('engine'), 'rnnoise');
   await mic();
@@ -137,9 +161,11 @@ try {
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 800 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (width === 390) await openPicker(page, '#ctl-backend');
     const issues = await page.evaluate(async () => (await window.axe.run({
       runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
     })).violations);
+    if (width === 390) await page.keyboard.press('Escape');
     assert.deepEqual(issues.map(i => [i.id, i.nodes.map(n => n.target)]), []);
   }
   await page.goto(new URL('?lang=unsupported&voice=es-es#ui-language', base).href);
@@ -152,20 +178,22 @@ try {
 
   await page.setInputFiles('#file-input', { name: 'short.wav', mimeType: 'audio/wav', buffer: short });
   await page.getByText('short.wav').waitFor();
-  await page.selectOption('#ctl-backend', 'hush');
+  await pick(page, '#ctl-backend', 'hush');
   await page.waitForSelector('#download:enabled');
   await page.click('#wave-before');
   const seek = await page.inputValue('#seek');
   assert.ok(Number(seek) > 0);
   const timeOrigin = await page.evaluate(() => performance.timeOrigin);
 
-  await page.getByLabel('Idioma de la interfaz').selectOption('en');
+  const languageSearch = await openPicker(page, '#ui-language');
+  await languageSearch.fill('ingles');
+  await languageSearch.press('Enter');
   await page.getByRole('button', { name: 'Play original' }).waitFor();
   await page.waitForURL(url => url.searchParams.get('lang') === 'en');
   assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin);
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
   assert.equal(await page.getByText('short.wav').count(), 1);
-  assert.equal(await page.inputValue('#ctl-backend'), 'hush');
+  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'hush');
   assert.equal(await page.inputValue('#seek'), seek);
   assert.ok(await page.isEnabled('#download'));
   assert.match(await page.innerText('#process-time'), /^Processed in .* [0-9]+\.[0-9]×/);
@@ -184,13 +212,13 @@ try {
   // A language change should neither interrupt a playing clip nor tear down a live stream.
   await page.click('#play-before');
   await page.waitForFunction(() => Number(document.querySelector('#seek').value) > 0.2);
-  await page.selectOption('#ui-language', 'es');
+  await pick(page, '#ui-language', 'es');
   await page.getByRole('button', { name: 'Pausar original' }).waitFor();
   assert.ok(Number(await page.inputValue('#seek')) >= 0.2);
   await page.click('#btn-mic');
   await page.getByText('Detener micrófono').waitFor({ timeout: 30000 });
   await page.check('#ctl-bypass');
-  await page.selectOption('#ui-language', 'en');
+  await pick(page, '#ui-language', 'en');
   await page.getByText('Stop microphone').waitFor();
   assert.ok(await page.isChecked('#ctl-bypass'));
   await page.click('#btn-mic');

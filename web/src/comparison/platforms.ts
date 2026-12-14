@@ -54,6 +54,11 @@ export const localIsolator: Model = {
   comparisonOnly: true,
 };
 
+export function modelSize({ mb }: Model) {
+  return mb < 1 ? formatNumber(mb * 1000, { maximumFractionDigits: 1 }) + ' kB'
+    : formatNumber(mb, { maximumFractionDigits: 2 }) + ' MB';
+}
+
 export function speed(m: Model) {
   const prefix = m.name === 'RNNoise' && m.ms === undefined ? '~' : '';
   return prefix + formatNumber(m.speed, { maximumFractionDigits: m.speed < .1 ? 3 : 2 }) + '×';

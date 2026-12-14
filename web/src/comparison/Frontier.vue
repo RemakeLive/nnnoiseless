@@ -7,12 +7,14 @@ import { format } from './ui';
 import FrontierPlot from './FrontierPlot.vue';
 import BenchmarkTables from './BenchmarkTables.vue';
 import ModelDimensions from './ModelDimensions.vue';
+import ModelPicker from './ModelPicker.vue';
 
 const requested = new URLSearchParams(location.search).get('engine');
 const linkedModel = requested === 'voice-isolator' ? localIsolator :
   datasets.wasm.find(model => studioEngine(model) === requested);
 const platform = ref<Platform>(linkedModel?.comparisonOnly ? 'rust' : linkedModel ? 'wasm' : 'reference');
-const hidden = ref(new Set<string>(linkedModel?.name === 'RNNoise' ? [] : ['RNNoise']));
+const initialHidden = linkedModel?.name === 'RNNoise' ? [] : ['RNNoise'];
+const hidden = ref(new Set(initialHidden));
 const metric = ref<Metric>('quality');
 const selected = ref(linkedModel?.name ?? 'tono9');
 const reference = computed(() => platform.value === 'reference');
@@ -43,6 +45,11 @@ function setVisible(visible: boolean) {
     if (visible) hidden.value.delete(name);
     else hidden.value.add(name);
   }
+}
+
+function resetModels() {
+  hidden.value = new Set(initialHidden);
+  selected.value = linkedModel?.name ?? 'tono9';
 }
 
 function openReference() {
@@ -117,17 +124,13 @@ const links = {
         <div class="research-key">
           <span class="quadrant">{{ t('frontier.quadrant') }}</span>
           <span class="boundary">{{ t('frontier.pareto') }}</span>
-          <div class="visibility-actions">
-            <output aria-live="polite">{{ points.length }} / {{ available.length }}</output>
-            <button type="button" :disabled="points.length === available.length" @click="setVisible(true)">{{ t('frontier.showAll') }}</button>
-            <button type="button" :disabled="!points.length" @click="setVisible(false)">{{ t('frontier.hideAll') }}</button>
-          </div>
+          <ModelPicker :models="available" :hidden="hidden" @toggle="toggle" @visibility="setVisible" @reset="resetModels"/>
         </div>
-        <div id="model-key" role="group" :aria-label="t('frontier.visibility')">
-          <button v-for="model in available" :key="model.name" type="button" :style="{ '--family': color(model) }"
-            :aria-label="model.name" :aria-pressed="!hidden.has(model.name)" aria-controls="scatter"
-            @click="toggle(model.name)">
-            {{ model.name }}
+        <div id="model-key" class="frontier-choices" role="group" :aria-label="t('frontier.table.model')">
+          <button v-for="{ model } in points" :key="model.name" type="button" :style="{ '--family': color(model) }"
+            :aria-pressed="selected === model.name"
+            @click="selected = model.name" @focus="selected = model.name">
+            <span>{{ model.name }}</span>
             <small v-if="model.comparisonOnly">ONNX</small>
             <small v-else-if="reference && speech && localReference.has(model.name)">{{ t('frontier.localTag') }}</small>
           </button>
@@ -149,10 +152,6 @@ const links = {
         </div>
       </div>
       <div id="frontier-chart">
-        <div v-if="points.length" class="frontier-choices">
-          <button v-for="{ model } in points" :key="model.name" type="button" :style="{ '--family': color(model) }"
-            :aria-pressed="selected === model.name" @click="selected = model.name" @focus="selected = model.name">{{ model.name }}</button>
-        </div>
         <div v-if="points.length" class="frontier-selection">
           <p class="frontier-readout" aria-live="polite">{{ readout }}</p>
           <a v-if="engine" class="listen-link" :href="localizedHref('./index.html?engine=' + engine)">

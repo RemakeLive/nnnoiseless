@@ -16,6 +16,12 @@ open it in the studio. The studio also shows the recorded BC-250 benchmark
 for Hush and FastEnhancer alongside the current clip's measured speed.
 The dashboard runs without downloading model files or accessing the microphone.
 
+Open **Engine** to search by name, runtime or sample rate. The menu shows
+model weight size and algorithmic delay. Choose **Size** to sort all engines
+from smallest to largest, then choose it again to restore the runtime groups.
+The voice and interface language menus accept native and translated language
+names. Use the arrow keys and Enter to choose a result or Escape to cancel.
+
 The studio and dashboard use Vue I18n for all nine sample languages. Switching
 languages preserves your recording, playback position and chart selections.
 Links with `?lang=en` or `?lang=es` open in the specified language. Choose

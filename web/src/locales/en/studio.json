@@ -133,6 +133,10 @@
     "isolatorBusy": "Voice Isolator is busy in another tab. Try again shortly.",
     "isolatorDuration": "Choose a recording of up to 10 minutes."
   },
+  "picker": {
+    "search": "Search…",
+    "empty": "No matches"
+  },
   "mixer": {
     "motion": "Reduce motion",
     "system": "Motion reduced by your system",

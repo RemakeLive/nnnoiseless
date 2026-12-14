@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { t } from '../i18n';
 import BarChart from './BarChart.vue';
+import DataPanel from './DataPanel.vue';
 import DataTable from './DataTable.vue';
 import TradeoffChart from './TradeoffChart.vue';
 import local from './bc250.json';
@@ -124,17 +125,15 @@ const timings = computed(() => items.value.map(({ model, label }) => [
           </template>
         </div>
         <div class="local-drawers">
-          <details class="data-drawer">
-            <summary>{{ t('research.bench.measurements') }}</summary>
+          <DataPanel :label="t('research.bench.measurements')">
             <DataTable
               :headers="[t('research.table.model'), 'RTF', t('research.bench.runTime'), 'SI-SDR',
                 t('research.bench.changeInput'), t('research.table.fullScaleSamples')]"
               :rows="measurements"
               :label="t('research.bench.detailedMeasurements')"
             />
-          </details>
-          <details class="data-drawer">
-            <summary>{{ t('research.bench.frameTiming') }}</summary>
+          </DataPanel>
+          <DataPanel :label="t('research.bench.frameTiming')">
             <div>
               <p class="timing-note">{{ t('research.bench.hopNote') }}</p>
               <DataTable
@@ -144,7 +143,7 @@ const timings = computed(() => items.value.map(({ model, label }) => [
                 :label="t('research.bench.timingsTable')"
               />
             </div>
-          </details>
+          </DataPanel>
         </div>
       </div>
     </div>

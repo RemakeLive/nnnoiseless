@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { t } from '../i18n';
 import BarChart from './BarChart.vue';
+import DataPanel from './DataPanel.vue';
 import DataTable from './DataTable.vue';
 import { tones } from './chart';
 import evidence from './published.json';
@@ -51,13 +52,12 @@ const echoSource = httpsSource(reverberation.source);
         <p class="evidence-note">
           {{ t('research.published.speechNote', { mean: signed(paired.mean, 3), low: format(paired.ci95[0], 3), high: format(paired.ci95[1], 3) }) }}
         </p>
-        <details class="data-drawer">
-          <summary>{{ t('research.published.speechScores') }}</summary>
+        <DataPanel :label="t('research.published.speechScores')">
           <DataTable
             :headers="[t('research.table.model'), t('research.published.mean'), 'P5', t('research.published.median')]"
             :rows="speechRows" :label="t('research.published.speechTable')"
           />
-        </details>
+        </DataPanel>
         <a class="text-link" :href="speechSource">{{ t('research.published.speechSource') }}</a>
       </article>
       <article id="reverberation" class="evidence-card" aria-labelledby="echo-title">
@@ -68,14 +68,13 @@ const echoSource = httpsSource(reverberation.source);
         </header>
         <BarChart :rows="echoBars" :label="t('research.published.echoChart')" :minimum-scale="0.006" unit="RMS" />
         <p class="evidence-note">{{ t('research.published.echoNote') }}</p>
-        <details class="data-drawer">
-          <summary>{{ t('research.published.echoScores') }}</summary>
+        <DataPanel :label="t('research.published.echoScores')">
           <DataTable
             :headers="[t('research.table.model'), t('research.published.tailRms'), t('research.published.directGain'),
               t('research.published.cleanScore'), t('research.table.fullScaleSamples')]"
             :rows="echoRows" :label="t('research.published.echoTable')"
           />
-        </details>
+        </DataPanel>
         <a class="text-link" :href="echoSource">{{ t('research.published.echoSource') }}</a>
       </article>
     </div>

@@ -1,3 +1,4 @@
+import { openPicker, pick } from './picker.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -16,21 +17,30 @@ try {
   for (const path of ['?voice=es-mx', 'comparison.html?lang=zh-CN&engine=hush#frontier']) {
     await page.goto(base + path);
     await page.waitForSelector(path.startsWith('?') ? '#download:enabled' : '#platform');
-    assert.equal(await page.inputValue('#ui-language'), path.startsWith('?') ? 'pt-BR' : 'zh');
-    assert.equal(await page.locator('#ui-language option').count(), Object.keys(registry).length);
+    assert.equal(await page.getAttribute('#ui-language', 'data-value'), path.startsWith('?') ? 'pt-BR' : 'zh');
+    assert.equal(await page.locator('#ui-language-list [role=option]').count(), Object.keys(registry).length);
     for (const [locale, { language }] of Object.entries(registry)) {
-      await page.selectOption('#ui-language', locale);
+      await pick(page, '#ui-language', locale);
       await page.evaluate(() => document.fonts.ready);
       assert.equal(await page.getAttribute('html', 'lang'), locale);
-      assert.equal(await page.getAttribute('#ui-language', 'aria-label'), language);
+      assert.equal(await page.getByRole('button', { name: language }).count(), 1);
       assert.equal(new URL(page.url()).searchParams.get('lang'), locale);
       if (path.startsWith('?')) {
-        assert.equal(await page.inputValue('#voice'), 'es-mx');
+        assert.equal(await page.getAttribute('#voice', 'data-value'), 'es-mx');
         assert.ok(await page.isEnabled('#download'));
         assert.equal(new URL(await page.getAttribute('.compare', 'href')).searchParams.get('lang'), locale);
       } else {
         assert.equal(await page.inputValue('#platform'), 'wasm');
         assert.equal(new URL(await page.getAttribute('.listen-link', 'href')).searchParams.get('lang'), locale);
+      }
+      for (const selector of path.startsWith('?') ? ['#voice', '#ctl-backend'] : ['#model-filter']) {
+        const input = await openPicker(page, selector);
+        assert.ok(await page.locator(selector + '-panel').evaluate(panel => {
+          const box = panel.getBoundingClientRect();
+          return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight &&
+            panel.scrollWidth <= panel.clientWidth;
+        }), selector + ' overflows in ' + locale);
+        await input.press('Escape');
       }
       if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) {
         errors.push(path + ' ' + locale + ' horizontal overflow');
@@ -39,10 +49,10 @@ try {
   }
   await page.goto(base + '?lang=pt-br');
   await page.waitForSelector('#ui-language');
-  assert.equal(await page.inputValue('#ui-language'), 'pt-BR');
+  assert.equal(await page.getAttribute('#ui-language', 'data-value'), 'pt-BR');
   await page.goto(base);
   await page.waitForSelector('#ui-language');
-  assert.equal(await page.inputValue('#ui-language'), 'de');
+  assert.equal(await page.getAttribute('#ui-language', 'data-value'), 'de');
   assert.deepEqual(errors, []);
   console.log('All interface languages passed in the studio and dashboard.');
 } finally {

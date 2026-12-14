@@ -8,12 +8,17 @@ opens on the Xeon reference for the studio's engines. Choose **Rust** or
 older reference including Voice Isolator. The [local report](benchmarks/README.md)
 includes per-file scores, memory measurements and reproduction commands.
 
-Use the colored legend to toggle models and the buttons below the graph
-to inspect one visible model. RNNoise starts hidden unless explicitly
-requested with `?engine=rnnoise`. Changing metric, platform or language
-preserves the filters until reload. The Pareto frontier and measurement
-bars follow the visible models. **All reported values** retains the full
-data, including the RNNoise baseline used to count wins.
+Open **Visible models** to search by name, family or size. Select several
+models without closing the menu. **Show all** and **Hide all** apply to
+the current chart, even when the search narrows the list. **Reset** restores
+the starting selection. RNNoise starts hidden unless requested with
+`?engine=rnnoise`.
+
+Select a name in the colored legend to inspect that model. The Pareto line
+and measurement bars follow the visible models. Switching metric, platform
+or language preserves your filters until reload. Open **All reported values**
+to switch between five full tables, including the RNNoise baseline used to
+count wins.
 
 At 48 kHz both BC-250 views also show a hollow Voice Isolator marker. Its
 horizontal position uses a separate [local ONNX CPU run](benchmarks/README.md#voice-isolator-overlay)

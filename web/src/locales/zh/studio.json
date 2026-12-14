@@ -133,6 +133,10 @@
     "isolatorBusy": "其他标签页正在使用 Voice Isolator，请稍后重试。",
     "isolatorDuration": "请选择不超过 10 分钟的录音。"
   },
+  "picker": {
+    "search": "搜索…",
+    "empty": "没有匹配项"
+  },
   "mixer": {
     "motion": "减少动态效果",
     "system": "系统已减少动态效果",

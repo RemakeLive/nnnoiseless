@@ -133,6 +133,10 @@
     "isolatorBusy": "Voice Isolator está ocupado en otra pestaña. Vuelve a intentarlo en un momento.",
     "isolatorDuration": "Elige una grabación de hasta 10 minutos."
   },
+  "picker": {
+    "search": "Buscar…",
+    "empty": "Sin resultados"
+  },
   "mixer": {
     "motion": "Reducir movimiento",
     "system": "Movimiento reducido por el sistema",

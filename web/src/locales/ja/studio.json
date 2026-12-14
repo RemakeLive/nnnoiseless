@@ -133,6 +133,10 @@
     "isolatorBusy": "別のタブで Voice Isolator を使用中です。しばらくしてからもう一度お試しください。",
     "isolatorDuration": "10 分以内の録音を選んでください。"
   },
+  "picker": {
+    "search": "検索…",
+    "empty": "該当する項目はありません"
+  },
   "mixer": {
     "motion": "動きを減らす",
     "system": "システム設定で動きを軽減中",

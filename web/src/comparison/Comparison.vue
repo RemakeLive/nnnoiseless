@@ -4,6 +4,7 @@ import { locale, localizedHref, t } from '../i18n';
 import MotionButton from '../MotionButton.vue';
 import { useMotion } from '../motion';
 import LanguagePicker from '../LanguagePicker.vue';
+import LabBrand from '../LabBrand.vue';
 import Frontier from './Frontier.vue';
 import LocalBench from './LocalBench.vue';
 import PublishedEvidence from './PublishedEvidence.vue';
@@ -109,15 +110,12 @@ onBeforeUnmount(() => {
 <template>
   <a class="skip" href="#main">{{ t('research.nav.skip') }}</a>
   <header class="page-wrap masthead">
-    <a class="wordmark" :href="localizedHref('./index.html')" :aria-label="t('research.nav.brand')">
-      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 16h5l3-7 4 14 4-15 3 8h5" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linejoin="round"/></svg>
-      <span>nnnoiseless<span class="submark"> / LAB</span></span>
-    </a>
+    <LabBrand />
     <nav class="flex flex-wrap items-center gap-2 sm:gap-5" :aria-label="t('research.nav.label')">
       <a class="quiet-link" href="#frontier">{{ t('research.nav.research') }}</a>
       <a class="nav-link" :href="localizedHref('./index.html')"><span>{{ t('research.nav.demo') }}</span> <span aria-hidden="true">↗</span></a>
       <MotionButton />
-      <LanguagePicker class="language-picker" />
+      <LanguagePicker />
     </nav>
   </header>
 

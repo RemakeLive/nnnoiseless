@@ -1,4 +1,5 @@
 // Opt-in test against the real local model installed by npm run setup:isolator.
+import { pick } from './picker.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -28,11 +29,11 @@ try {
   const started = page.waitForRequest(r => r.method() === 'POST' && r.url() === endpoint);
   await page.click('.listen-link');
   await started;
-  assert.equal(await page.inputValue('#ctl-backend'), 'voice-isolator');
+  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'voice-isolator');
   assert.ok(await page.isDisabled('#btn-mic'));
   assert.ok(await page.isDisabled('#download'));
   const cancelled = page.waitForResponse(r => r.request().method() === 'DELETE' && r.url() === endpoint);
-  await page.selectOption('#ctl-backend', 'rnnoise');
+  await pick(page, '#ctl-backend', 'rnnoise');
   assert.equal((await cancelled).status(), 204);
   await page.waitForSelector('#download:enabled');
   assert.ok(await page.isEnabled('#btn-mic'));
@@ -46,8 +47,8 @@ try {
   await page.setInputFiles('#file-input', { name: 'short.wav', mimeType: 'audio/wav', buffer: wav });
   await page.waitForFunction(() => document.querySelector('#clip-info').textContent === 'short.wav');
   const result = page.waitForResponse(r => r.request().method() === 'POST' && r.url() === endpoint, { timeout: 90000 });
-  await page.selectOption('#ctl-backend', 'voice-isolator');
-  await page.selectOption('#ui-language', 'ja');
+  await pick(page, '#ctl-backend', 'voice-isolator');
+  await pick(page, '#ui-language', 'ja');
   const response = await result;
   assert.equal(response.status(), 200);
   await page.waitForSelector('#download:enabled', { timeout: 30000 });

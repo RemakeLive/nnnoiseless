@@ -133,6 +133,10 @@
     "isolatorBusy": "Voice Isolator est utilisé dans un autre onglet. Réessayez dans un instant.",
     "isolatorDuration": "Choisissez un enregistrement de 10 minutes maximum."
   },
+  "picker": {
+    "search": "Rechercher…",
+    "empty": "Aucun résultat"
+  },
   "mixer": {
     "motion": "Réduire les animations",
     "system": "Animations réduites par le système",

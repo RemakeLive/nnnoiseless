@@ -46,8 +46,10 @@ try {
   await ready();
   assert.match(await page.innerText('#actual-snr'), /3,5 dB/);
   const mixed = await wave();
-  await page.selectOption('#ui-language','ja');
-  await page.selectOption('#ctl-backend','hush');
+  await page.tap('#ui-language');
+  await page.tap('#ui-language-list [data-value=ja]');
+  await page.tap('#ctl-backend');
+  await page.tap('#ctl-backend-list [data-value=hush]');
   await ready();
   assert.equal(await wave(),mixed);
   assert.equal(await page.inputValue('#seek'),position);

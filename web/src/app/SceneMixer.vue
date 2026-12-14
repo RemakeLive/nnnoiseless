@@ -1,9 +1,21 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { formatNumber, localizedHref, t } from '../i18n';
+import { formatNumber, locale, localizedHref, t } from '../i18n';
 import { catalog } from './clip';
 import { scenes, type Renderer, type Scene } from './scenes';
 import SceneIcon from './SceneIcon.vue';
+import Picker from '../Picker.vue';
+
+const voices = computed(() => {
+  const names = new Intl.DisplayNames(locale.value, { type: 'language' });
+  return catalog.map(({ id, language, voice, model }) => {
+    const lang = id === 'demo' ? 'en' : id;
+    return {
+      value: id, label: language + ' · ' + voice, lang,
+      detail: model + ' · ' + lang.toUpperCase(), keywords: names.of(lang),
+    };
+  }).sort((a, b) => a.label.localeCompare(b.label, locale.value));
+});
 
 const voice = defineModel<string>('voice', { required: true });
 const scene = defineModel<Scene>('scene', { required: true });
@@ -14,7 +26,12 @@ const props = defineProps<{
   ready: boolean; fallback: boolean; achieved: number | null; engine: string;
   solo: boolean; hasNoise: boolean;
 }>();
-defineEmits<{ preview: []; next: []; retry: [] }>();
+defineEmits<{ preview: []; retry: [] }>();
+function nextVoice() {
+  const items = voices.value;
+  const index = items.findIndex(item => item.value === voice.value);
+  voice.value = items[(index + 1) % items.length].value;
+}
 const draft = ref(level.value);
 const levels = [
   { value: 15, label: 'light' },
@@ -48,12 +65,8 @@ async function share() {
     <div class="source-control">
       <label for="voice">{{ t('studio.library.voice') }}</label>
       <div class="voice-control">
-        <select id="voice" v-model="voice" :disabled="!ready">
-          <option v-for="item in catalog" :key="item.id" :value="item.id" :lang="item.id === 'demo' ? 'en' : item.id">
-            {{ item.language }} · {{ item.voice }}
-          </option>
-        </select>
-        <button id="btn-demo" type="button" :aria-label="t('studio.nextVoice')" :title="t('studio.nextVoice')" :disabled="!ready" @click="$emit('next')">
+        <Picker id="voice" v-model="voice" :label="t('studio.library.voice')" :disabled="!ready" :options="voices" />
+        <button id="btn-demo" type="button" :aria-label="t('studio.nextVoice')" :title="t('studio.nextVoice')" :disabled="!ready" @click="nextVoice">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
         </button>
       </div>

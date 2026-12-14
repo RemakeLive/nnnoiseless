@@ -2,7 +2,7 @@
   "visibility": "Modelli visibili",
   "showAll": "Mostra tutti",
   "hideAll": "Nascondi tutti",
-  "empty": "Seleziona un modello nella legenda per iniziare il confronto.",
+  "empty": "Scegli i modelli da confrontare.",
   "overlay": "Tempo su BC-250 con ONNX Runtime CPU · SI-SDR pubblicato · Escluso dal calcolo della frontiera di Pareto",
   "localTag": "locale",
   "label": "Test di prestazioni dei modelli",

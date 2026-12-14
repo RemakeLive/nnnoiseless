@@ -177,11 +177,6 @@ export function useClip(settings: Settings) {
     }
   }
 
-  function nextVoice() {
-    if (localFile.value) localFile.value = undefined;
-    else voiceId.value = catalog[(catalog.indexOf(voice.value) + 1) % catalog.length].id;
-  }
-
   watch([voiceId, scene, level, seed, renderer, localFile], () => void loadClip());
   watch(settings, () => void processClip());
   onBeforeUnmount(() => {
@@ -191,6 +186,6 @@ export function useClip(settings: Settings) {
 
   return {
     voiceId, voice, scene, level, seed, renderer, noise, achieved, fallback, localFile, clip, denoised, clipStatus, processStatus,
-    loadClip, nextVoice, ...playback,
+    loadClip, ...playback,
   };
 }
