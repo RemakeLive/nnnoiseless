@@ -320,6 +320,8 @@ tbody td { font-variant-numeric: tabular-nums; }
 .research-head, .research-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .75rem; align-items: center; }
 .research-head .kicker { font-size: .72rem; color: #646674; }
 .research-head h3 { margin-top: .25rem; font-size: clamp(1.3rem, 3vw, 2rem); letter-spacing: -.04em; line-height: 1.2; }
+.research-controls { display: flex; flex-wrap: wrap; gap: .5rem; max-width: 100%; }
+.research-controls select { flex: 1 0 auto; }
 .research-head select { width: auto; max-width: 100%; border-color: #d0d2d8; font-size: .86rem; background-color: white; }
 .research-key, #model-key, #research-links, .frontier-choices { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1.1rem; font-size: .87rem; }
 .research-key { margin: 1.5rem 0 .65rem; }

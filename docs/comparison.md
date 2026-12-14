@@ -3,23 +3,25 @@
 [Documentation index](README.md)
 
 The [Comparison page](https://nglmercer.github.io/nnnoiseless/comparison.html#frontier)
-shows six published and four locally measured speech scores. The
-[local report](benchmarks/README.md) includes per-file scores, the alignment
-method, synthetic room conditions and reproduction commands.
+compares the studio's 11 engines on an AMD BC-250. Choose **Rust** or
+**WebAssembly** for measured processing time, or **Xeon** for the older
+reference including Voice Isolator. The [local report](benchmarks/README.md)
+includes per-file scores, memory measurements and reproduction commands.
 
-The first chart plots single-thread CPU seconds per second of audio on
-a logarithmic scale. Divide one by the published throughput to get this
-cost. Select mean p257 speech fidelity, room DNSMOS SIG or room DNSMOS OVRL.
-Lower costs lie to the left and better scores lie higher. A point is on the Pareto frontier when
-no other scored model matches or beats it on both metrics with at least
-one strict improvement. At the reported precision, mix90 and v9 share a
-point. The [published data](../web/src/comparison/students.json) retains
-unreported scores as null. The chart adds [local results](../web/src/comparison/studio.json)
-for p257 and provides separate local and published room views. The legend,
-buttons and frontier use only the models measured in the selected view. The dry preset is absent from the
-[comparison dataset](https://github.com/nglmercer/nnnoiseless/issues/14).
+The first chart plots processing seconds per second of audio on a
+logarithmic scale. Divide one by throughput to get this cost. Choose mean
+p257 speech fidelity at 48 or 16 kHz, room DNSMOS SIG or room DNSMOS OVRL.
+Lower costs lie to the left and better scores lie higher. A point is on
+the Pareto frontier when no other model matches or beats it on both metrics
+with at least one strict improvement. Each view uses only models tested
+for that metric. The bar charts follow the platform selector.
 
-The table uses the per-preset speeds (2.5× and 0.12×, about 21× apart).
+The [local results](../web/src/comparison/studio.json) use one quality
+evaluation across both runtimes. The [Xeon reference](../web/src/comparison/students.json)
+uses six published p257 means and four locally measured means, an estimate
+for RNNoise speed and a separate 48-room test. At its reported precision,
+mix90 and v9 share a point. The published comparison of tono9 and Voice
+Isolator uses the reference speeds (2.5× and 0.12×, about 21× apart).
 The [paired p257 result](https://github.com/hernan-lc/fastenhancer-students/blob/39c341edfb2421464078110bf912e22dcb89bd4b/docs/strict-p257-tono9.json)
 uses unrounded scores. DNSMOS percentages compare model scores, not
 percentages of listeners. Select any model by keyboard or pointer and open
@@ -66,8 +68,8 @@ browser-guide commands.
   per-file SI-SDR. The internal reverberation report has 140 examples.
   The latter's late-tail RMS and full-scale sample counts describe only
   those test signals. Neither set provides a native RNNoise baseline.
-- **Local speech and rooms** cover 431 p257 pairs for small, base, tiny and
-  RNNoise, plus 12 separate synthetic room cases for nine models.
+- **Local speech and rooms** cover 431 p257 pairs and 12 synthetic room cases
+  per engine across RNNoise, Hush and the nine FastEnhancer presets.
 - **Test bench quality:** The same four licensed speech excerpts and deterministic
   corruptions are passed to all four models. The recorded speech is real;
   the added fan/keyboard noise and reverberation are simulated. A small

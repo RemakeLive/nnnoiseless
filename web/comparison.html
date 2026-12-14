@@ -25,7 +25,7 @@
       <div class="hero-copy">
         <p class="kicker flex items-center gap-2"><span class="signal-square" aria-hidden="true"></span> The denoising lab <span class="kicker-slash">/</span> 48 kHz</p>
         <h1 id="title">Less noise.<br><span>More signal.</span></h1>
-        <p class="hero-deck">Compare what RNNoise and FastEnhancer keep, what they remove, and how much CPU they need.</p>
+        <p class="hero-deck">Compare what RNNoise, Hush and FastEnhancer keep, what they remove, and how much CPU they need.</p>
         <div class="hero-actions flex flex-wrap items-center gap-x-5 gap-y-3">
           <a class="primary-action" href="#frontier">Explore the benchmark <span aria-hidden="true">↓</span></a>
           <a class="text-link" href="#methodology">How we tested <span aria-hidden="true">↘</span></a>
@@ -71,33 +71,35 @@
               <p class="kicker">nnnoiseless / LAB</p>
               <h3 id="score-title">Noisy speech fidelity vs. CPU cost</h3>
             </div>
-            <select id="score" aria-label="Quality metric and test set">
-              <option value="quality">Speech · SI-SDR</option>
-              <optgroup label="Local · 12 simulated rooms">
-                <option value="sig">Local · DNSMOS SIG</option>
-                <option value="ovrl">Local · DNSMOS OVRL</option>
-              </optgroup>
-              <optgroup label="Published · 48 rooms">
-                <option value="published-sig">Published · DNSMOS SIG</option>
-                <option value="published-ovrl">Published · DNSMOS OVRL</option>
-              </optgroup>
-            </select>
+            <div class="research-controls">
+              <select id="platform" aria-label="CPU and runtime">
+                <option value="rust">BC-250 · Rust</option>
+                <option value="wasm">BC-250 · WebAssembly</option>
+                <option value="reference">Xeon · Reference</option>
+              </select>
+              <select id="score" aria-label="Quality metric">
+                <option value="quality">SI-SDR · 48 kHz</option>
+                <option value="narrow">SI-SDR · 16 kHz</option>
+                <option value="sig">DNSMOS SIG</option>
+                <option value="ovrl">DNSMOS OVRL</option>
+              </select>
+            </div>
           </div>
           <div class="research-key">
             <span class="quadrant">High score &amp; real time</span><span class="boundary">Pareto frontier</span>
           </div>
           <div id="model-key"></div>
           <div id="scatter"></div>
-          <div class="research-foot"><span id="score-source"></span><span>CPU reference · Xeon 8259CL · RNNoise speed estimated</span></div>
+          <div class="research-foot"><span id="score-source"></span><span id="platform-source"></span></div>
         </div>
         <div id="frontier-chart"></div>
       </div>
       <div class="frontier-findings">
-        <p><strong>Speech fidelity.</strong> tono9 leads on p257. At the reported precision, mix90 and v9 share a point just 0.04 dB behind it.</p>
-        <p><strong>How to read it.</strong> The line joins models where improving one metric costs you the other. Larger points indicate larger models. The green area starts at the midpoint of the displayed score range and ends at one second of CPU time.</p>
-        <p><strong>Local measurements.</strong> We tested RNNoise, tiny, base and small on the same 431 files. The room menu keeps our 12 simulations separate from the published 48-room test.</p>
+        <p><strong>Two scoring bands.</strong> <span>All engines receive 48 kHz audio. Hush works internally at 16 kHz. Choose 16 kHz to score both output and reference in the same speech band.</span></p>
+        <p><strong>How to read it.</strong> <span>The line joins models where improving one metric costs you the other. Larger points indicate larger models. The green area starts at the midpoint of the displayed score range and ends at one second of CPU time.</span></p>
+        <p><strong>Rust &amp; WebAssembly.</strong> <span>Switch platforms to compare processing times on the same 2.22 s clip. Both views share one quality evaluation. The Xeon reference uses different room tests.</span></p>
       </div>
-      <h3 class="research-heading">When to choose tono9</h3>
+      <h3 class="research-heading">Published comparison of tono9</h3>
       <div class="decisions">
         <table aria-label="Choosing between tono9 and Voice Isolator">
           <thead><tr><th scope="col">Use case</th><th scope="col">What changes compared with Voice Isolator</th></tr></thead>
@@ -112,7 +114,7 @@
         </table>
       </div>
       <h3 class="research-heading">Compare each measurement</h3>
-      <p class="evidence-note">Green rows mark the best scores, including ties. Size and late echo use log scales. The room, pause, clean speech and clipping charts below use 12 local simulations. See the reported values above for the original room tests.</p>
+      <p id="dimension-source" class="evidence-note"></p>
       <div id="dimensions"></div>
       <div id="research-links"></div>
     </section>

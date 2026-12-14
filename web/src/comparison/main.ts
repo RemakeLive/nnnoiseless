@@ -1,3 +1,4 @@
+import { datasets } from './platforms';
 import { publishedComparison } from './frontier';
 import './style.css';
 import evidence from './published.json';
@@ -34,8 +35,8 @@ function drawWhenVisible(root: Element): void {
 
 function summary(): void {
   const data = [
-    [String(local.models.length), 'Test bench models', 'RNNoise + 3 FastEnhancer variants'],
-    [String(local.scenarios.length), 'Test bench conditions', 'Clean, fan, keyboard and room'],
+    [String(datasets.rust.length), 'Demo engines', 'RNNoise, Hush + FastEnhancer'],
+    ['2', 'Runtimes', 'BC-250 · Rust + WebAssembly'],
     [String(validation.clips), 'Paired recordings', 'VoiceBank–DEMAND p257'],
   ];
   const nodes = data.map(([value, title, description]) => {

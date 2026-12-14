@@ -38,16 +38,25 @@ def pairs(archive, upstream):
 
 
 def evaluate(args, run):
+    """Score the same enhancement against full-band and matched 16 kHz references."""
+    if args.paired:
+        from scipy.signal import resample_poly
+
     scores = {}
     with ZipFile(args.archive) as archive:
         for key, clean, noisy in pairs(archive, args.students):
-            output = run(noisy)
-            if output.shape != clean.shape or not np.isfinite(output).all():
+            out = run(noisy)
+            if out.shape != clean.shape or not np.isfinite(out).all():
                 raise ValueError(key)
-            scores[key] = round(sisdr(clean, output), 6)
-            if len(scores) % 50 == 0:
+            full = round(sisdr(clean, out), 6)
+            if args.paired:
+                narrow = sisdr(resample_poly(clean, 1, 3), resample_poly(out, 1, 3))
+                scores[key] = [full, round(narrow, 6)]
+            else:
+                scores[key] = full
+            if len(scores) % 25 == 0:
                 print(args.model, len(scores), flush=True)
-    print(args.model, np.mean(list(scores.values())), flush=True)
+    print(args.model, np.mean(list(scores.values()), axis=0), flush=True)
     return scores
 
 
@@ -115,7 +124,9 @@ if __name__ == '__main__':
     parser.add_argument('archive', type=Path)
     parser.add_argument('model')
     parser.add_argument('output', type=Path)
-    parser.add_argument('--rooms', type=Path, help='Run the separate synthetic room test with this DNSMOS ONNX file')
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--paired', action='store_true', help='Score 48 kHz and 16 kHz output bands')
+    group.add_argument('--rooms', type=Path, help='Run the separate synthetic room test with this DNSMOS ONNX file')
     args = parser.parse_args()
     checked_sha(args.archive, '7b3c4d259d6e62194ccc31de9347efe2603a6fb663e60907dc488d3e40fda056')
     checked_sha(args.students / 'docs/strict-p257.json',
@@ -126,7 +137,13 @@ if __name__ == '__main__':
     from streaming import Stream
 
     evaluate_set = rooms if args.rooms else evaluate
-    if args.model == 'RNNoise':
+    if args.model == 'Hush':
+        from probe import probe
+        checked_sha(ROOT / 'web/public/models/hush.bin',
+                    '45632ccaa82b71bb743d6caa7c78e983fe2f2790a3af7f6ec48e6ed7ba085df6')
+        with probe('Hush') as (_, process):
+            result = evaluate_set(args, lambda x: process(x)[0])
+    elif args.model == 'RNNoise':
         checked_sha(ROOT / 'src/weights.rnn', NATIVE_SHA)
         with TemporaryDirectory() as temp:
             probe = native(ROOT / 'benchmarks/target/release/native_probe', Path(temp))
@@ -136,4 +153,9 @@ if __name__ == '__main__':
         if graph.read_bytes() != (args.students / 'weights' / graph.name).read_bytes():
             raise ValueError('Web graph differs from the pinned upstream model')
         result = evaluate_set(args, Stream(graph))
-    args.output.write_text(json.dumps(result, allow_nan=False, indent=2) + '\n')
+    if args.paired:
+        lines = [f'  {json.dumps(key)}: {json.dumps(values, allow_nan=False)}'
+                 for key, values in result.items()]
+        args.output.write_text('{\n' + ',\n'.join(lines) + '\n}\n')
+    else:
+        args.output.write_text(json.dumps(result, allow_nan=False, indent=2) + '\n')

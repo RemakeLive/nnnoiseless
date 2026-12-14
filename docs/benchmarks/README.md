@@ -8,12 +8,18 @@ We processed the same 431 pairs for each model on an AMD BC-250. Each file has
 equal weight. The mean input SI-SDR is 8.39 dB. The JSON files contain scores
 by recording ID, rounded to six decimal places. No recordings are included.
 
-| Model | Mean SI-SDR | Per-file scores |
-|---|---:|---|
-| small | 17.93 dB | [431 scores](small.json) |
-| base | 17.71 dB | [431 scores](base.json) |
-| tiny | 17.37 dB | [431 scores](tiny.json) |
-| RNNoise | 13.63 dB | [431 scores](RNNoise.json) |
+Each [paired result](bands/) maps the recording ID to two scores in dB,
+`[48 kHz, 16 kHz]`. The first compares the engine output and the clean
+recording at the original rate. The second resamples both signals with
+SciPy `resample_poly(1, 3)` before scoring. This isolates the effect of
+bandwidth on the comparison. Every engine processes the same 48 kHz input.
+Hush converts to 16 kHz internally and returns to 48 kHz. The older
+single-band reports for small, base, tiny and RNNoise are regression checks.
+
+A win means a strictly higher per-file SI-SDR than RNNoise at the selected
+bandwidth before rounding the displayed means. For example, Hush beats
+RNNoise on 245 of 431 recordings at 48 kHz. Its median paired change is
++0.47 dB, but larger losses on some files bring its mean change to −0.33 dB.
 
 The [VoiceBank–DEMAND corpus](https://doi.org/10.7488/ds/2117) is credited to
 Cassia Valentini-Botinhao. We used the [48 kHz test archive](https://www.kaggle.com/datasets/quanninhhoang/voicebank-demand)
@@ -21,21 +27,50 @@ and checked every pair against the IDs and input SI-SDR in the
 [published manifest](https://github.com/hernan-lc/fastenhancer-students/blob/ce43457df4972d99a1b379c1e97b5c6000712c89/docs/strict-p257.json)
 within 0.002 dB. One speaker cannot establish performance across languages.
 
-The native Rust default and the pinned FastEnhancer ONNX graphs process
-mono float32, resetting and flushing state for each file. Scores use
+Rust runs RNNoise and Hush. The upstream streaming helper runs the nine
+pinned FastEnhancer graphs on ONNX Runtime CPU. Each file uses mono float32,
+fresh state, delay compensation and a flushed tail. Scores use
 zero-mean SI-SDR after compensating the known algorithmic delay. The
 upstream report mentions per-file cross-correlation. We apply no extra
 delay search. As a cross-check, every 43rd recording starting at index
 zero (11 files) reproduced the published tono9 score to 0.01 dB.
-The dashboard labels the four local means and retains six published means.
-CPU speeds remain reference figures from the original comparison, including
-an estimate for RNNoise. They do not measure browser speed. The default
-RNNoise file contains 87,521 bytes including six three-byte layer headers.
+The Xeon reference retains the six published means and four earlier local
+scores. The default RNNoise file contains 87,521 bytes including six
+three-byte layer headers. Local model sizes use decimal MB.
+
+## Native Rust and WebAssembly
+
+[Raw measurements](platforms.json) cover the noisy p257_001 recording
+(106,539 samples at 48 kHz, 2.22 s). Each engine runs in a fresh native
+process and a fresh headless Chromium instance on Linux. One warm-up and
+three timed runs use the same in-memory samples. Throughput is the clip
+duration divided by median elapsed time. Inference runs on CPU with one
+thread per stream. Browser scheduling and compilation can use other cores.
+The recorded run allowed all 12 logical CPUs on a shared desktop while
+lower-priority scoring jobs for the compact presets were finishing. Use
+the individual timings to inspect variability. CPU load can change the ranking
+of models with similar speeds.
+
+- Timers exclude downloads, file I/O, decoding and playback. FastEnhancer
+  uses an initialized ONNX session and includes frame processing and flush.
+  Each browser render starts a new production worker as in the demo.
+  RNNoise and Hush use the buffer APIs. Hush includes model initialization
+  from bytes and both sample rate conversions on each call.
+- Peak RSS is Linux `VmHWM` for the native process or the highest renderer
+  peak in the isolated browser instance. It includes runtime overhead and
+  test buffers. Browser totals also include processes outside this figure.
+- The quality measurements above are shared by both views. We compare every
+  browser render of the timing clip to Rust and reject a length mismatch,
+  nonfinite samples or peak absolute error of 0.001 or more on normalized PCM.
+- Algorithmic delays are model specifications, rounded to milliseconds.
+  [Hush](../../src/hush.rs) reports 20 ms algorithmic delay and compensates
+  a 10 ms synthesis offset. Timing one clip cannot predict microphone latency
+  or guarantee uninterrupted real-time operation. Repeat on the target device.
 
 ## Local room test
 
 The original room test inputs were unavailable. We ran an independent
-diagnostic on nine models. Compare these results only with other rows in
+diagnostic on all 11 engines. Compare these results only with other rows in
 the local room table. Voice Isolator appears in the published room table.
 The two tables use different recordings, impulse responses and sample counts.
 
@@ -58,7 +93,8 @@ The two tables use different recordings, impulse responses and sample counts.
 
 ## Reproduce
 
-Run from the repository root with Python 3.14 and a release Rust toolchain.
+Run from the repository root on Linux with Python 3.14, Rust and the
+[web build prerequisites](../../web/README.md).
 The scripts verify the input archive, upstream scoring manifest, streaming
 helper and DNSMOS model. Downloaded audio and models stay outside Git.
 
@@ -72,13 +108,15 @@ git -C "$work/students" checkout ce43457df4972d99a1b379c1e97b5c6000712c89
 curl -fL https://www.kaggle.com/api/v1/datasets/download/quanninhhoang/voicebank-demand -o "$work/test.zip"
 curl -fL https://raw.githubusercontent.com/microsoft/DNS-Challenge/785ab12275d5cf9341c5e946b0eee9f8825ece3b/DNSMOS/DNSMOS/sig_bak_ovr.onnx -o "$work/dns.onnx"
 cargo build --locked --release --manifest-path benchmarks/Cargo.toml
-export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
-for model in small base tiny RNNoise; do
-  python benchmarks/studio.py "$work/students" "$work/test.zip" "$model" "docs/benchmarks/$model.json"
-done
-for model in tono9 sala75 mix90 medium-speech-v9 rts small base tiny RNNoise; do
+cargo build --release --locked --features hush,fastenhancer --example platform_probe
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+export ORT_DYLIB_PATH="$(python -c 'import onnxruntime as ort, pathlib; print(next((pathlib.Path(ort.__file__).parent / "capi").glob("libonnxruntime.so.*")))')"
+for model in tono9 sala75 mix90 medium-speech-v9 rts dry small base tiny RNNoise Hush; do
+  python benchmarks/studio.py "$work/students" "$work/test.zip" "$model" "docs/benchmarks/bands/$model.json" --paired
   python benchmarks/studio.py "$work/students" "$work/test.zip" "$model" "docs/benchmarks/$model-room.json" --rooms "$work/dns.onnx"
 done
+(cd web && npm ci && npx playwright install chromium && npm run build)
+python benchmarks/platforms.py "$work/students" "$work/test.zip" docs/benchmarks/platforms.json
 python benchmarks/summarize_studio.py
 ```
 

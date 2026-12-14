@@ -82,3 +82,8 @@ getrandom = { version = "0.2", features = ["js"] }
 [profile.release]
 lto = "thin"
 codegen-units = 1
+
+[[example]]
+name = "platform_probe"
+path = "examples/platform_probe.rs"
+required-features = ["fastenhancer", "hush"]
