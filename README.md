@@ -18,9 +18,12 @@ For Rust integration, PCM input, and denoising controls, start with the
 
 ## Model comparison
 
-[![Two separate benchmarks: Speech v9 leads the published student speech scores, and RNNoise is fastest on the simulated fan test on the BC-250. Published speech scores do not include RNNoise.](docs/assets/model-comparison.svg)](docs/comparison.md)
+[![CPU cost vs. speech fidelity on 431 VoiceBank–DEMAND p257 files. tono9 scores 18.32 dB, mix90 and v9 score 18.28 dB, and Voice Isolator scores 18.12 dB.](docs/assets/model-comparison.png)](docs/comparison.md)
 
-See the [comparison guide](docs/comparison.md) for the interactive dashboard and methodology.
+Explore the [interactive comparison](docs/comparison.md) or [listen to the audio demo](web/README.md).
+Download [tono9, sala75 and mix90 on Hugging Face](https://huggingface.co/melser/fastenhancer-students-onnx)
+for the [optional native ONNX backend](docs/fastenhancer.md). These 48 kHz
+FastEnhancer students use Inworld Voice Isolator as their distillation teacher.
 
 ## Explore
 

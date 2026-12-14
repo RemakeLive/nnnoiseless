@@ -6,9 +6,10 @@ The Vite demo includes a **Comparison** page. It keeps the published
 FastEnhancer acoustic benchmarks separate from measurements on the
 AMD BC-250.
 
-The first chart pairs published single-thread throughput (higher is faster)
-with mean p257 speech fidelity (higher is better). The logarithmic speed
-axis shows multiples of real time. A point is on the Pareto frontier when
+The first chart plots single-thread CPU seconds per second of audio on
+a logarithmic scale. Divide one by the published throughput to get this
+cost. Select mean p257 speech fidelity, room DNSMOS SIG or room DNSMOS OVRL.
+Lower costs lie to the left and better scores lie higher. A point is on the Pareto frontier when
 no other scored model matches or beats it on both metrics with at least
 one strict improvement. At the reported precision, mix90 and v9 share a
 point. Missing values are null in [the source data](../web/src/comparison/students.json)
@@ -30,8 +31,16 @@ for the underlying values. Hop percentiles pool all conditions and timed
 passes. The two legacy published charts use different test
 sets and are shown separately.
 
-The illustrated waveform in the header is not a recording or a benchmark
-result. The optional animation respects the operating system's
+The header shows the actual input and RNNoise output from the English
+[Phonon demo](../scripts/README-demo.md) with simulated fan noise at +6 dB
+SNR and default settings. **Listen** opens that same example. Playwright
+exports the demo canvases as transparent PNGs, so browsing the dashboard
+requires no inference, model weights or audio downloads. From `web/`,
+run `npm run screenshot:waveforms` with the WASM packages built and Chromium
+installed after changing the voice, noise synthesis, denoiser or rendering.
+This example is independent of the benchmark data.
+
+The optional animation respects the operating system's
 reduced-motion preference. Tailwind is used only on the comparison page;
 Anime.js loads separately and is not fetched when reduced motion is on.
 
@@ -111,8 +120,15 @@ pinned upstream evaluation JSON and README to
 [speech]: https://huggingface.co/datasets/hf-internal-testing/librispeech_asr_dummy/resolve/9bdb584900393a31cdaf379d9eab732d1f3370ac/clean/librispeech_asr_dummy-validation.parquet
 [release]: https://github.com/nglmercer/nnnoiseless/releases/tag/fastenhancer-students-48k-v1
 
-Regenerate the README graphic after updating either report:
+## Update the README screenshot
+
+Playwright captures the published chart directly from the comparison page
+using Chromium, local fonts and the default speech metric. After changing
+the data or the page, regenerate the PNG from the repository root.
 
 ```sh
-python3 benchmarks/render-readme-chart.py
+cd web
+npm ci
+npx playwright install chromium
+npm run screenshot:readme
 ```

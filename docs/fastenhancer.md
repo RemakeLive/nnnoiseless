@@ -14,7 +14,9 @@ FastEnhancer is not part of the WASM build.
    for your OS and architecture. Set ORT_DYLIB_PATH to the absolute path of
    the trusted library: onnxruntime.dll on Windows, libonnxruntime.so on Linux,
    or libonnxruntime.dylib on macOS.
-2. Get the ONNX weights from [FastEnhancer Students v1.4.0](https://github.com/hernan-lc/fastenhancer-students/tree/ce43457df4972d99a1b379c1e97b5c6000712c89/weights).
+2. Download [tono9, sala75 or mix90](https://huggingface.co/melser/fastenhancer-students-onnx)
+   with `hf download melser/fastenhancer-students-onnx tono9.onnx --local-dir models`.
+   All nine ONNX weights are available from [FastEnhancer Students v1.4.0](https://github.com/hernan-lc/fastenhancer-students/tree/ce43457df4972d99a1b379c1e97b5c6000712c89/weights).
    The loader verifies the selected file against the pinned SHA-256. Weights
    are not distributed with this crate and .pth checkpoints are not supported.
 

@@ -32,23 +32,24 @@
         </div>
       </div>
       <figure class="scope" aria-labelledby="scope-caption">
-        <div class="scope-top flex items-center justify-between gap-2" aria-hidden="true">
-          <span class="flex items-center gap-2"><span class="scope-led"></span> SIGNAL MONITOR</span><span class="scope-stamp">ILLUSTRATIVE SIGNAL</span>
+        <div class="scope-top flex items-center justify-between gap-2">
+          <span class="flex items-center gap-2"><span class="scope-led"></span> AUDIO DEMO</span>
+          <span class="scope-stamp">RNNoise · 48 kHz</span>
         </div>
         <div class="scope-screen">
           <div class="trace-band">
-            <span class="trace-label"><span>01</span> NOISY INPUT</span>
-            <svg viewBox="0 0 540 76" preserveAspectRatio="none" aria-hidden="true"><path id="noisy-signal" vector-effect="non-scaling-stroke"/></svg>
+            <div class="trace-label"><span>A</span> Original</div>
+            <img src="./preview/before.png" alt="English speech with fan noise during pauses">
           </div>
           <div class="trace-band">
-            <span class="trace-label"><span>02</span> FILTERED OUTPUT</span>
-            <svg viewBox="0 0 540 76" preserveAspectRatio="none" aria-hidden="true"><path id="filtered-signal" vector-effect="non-scaling-stroke"/></svg>
+            <div class="trace-label"><span>B</span> Denoised</div>
+            <img src="./preview/after.png" alt="RNNoise output with quieter spaces between words">
           </div>
           <span class="scope-sweep" aria-hidden="true"></span>
         </div>
         <figcaption id="scope-caption" class="scope-caption">
-          <span>Illustrative waveform · not benchmark audio</span>
-          <a href="./index.html" aria-label="Open the audio demo to listen">Listen <span aria-hidden="true">↗</span></a>
+          <span>English · Fan · +6 dB SNR</span>
+          <a href="./index.html?voice=demo" aria-label="Open the audio demo to listen">Listen <span aria-hidden="true">↗</span></a>
         </figcaption>
       </figure>
     </section>
@@ -61,24 +62,34 @@
           <p class="kicker"><span class="section-number">01</span> Published benchmarks</p>
           <h2 id="frontier-title">CPU cost vs. speech quality</h2>
         </div>
-        <p class="section-deck">Higher means better speech fidelity. Farther right means less CPU time for the same audio. At 1×, processing keeps pace with playback.</p>
+        <p class="section-deck">Look for points near the upper left. They score higher and need less processing time.</p>
       </div>
-      <div class="instrument">
-        <div class="control-bar research-key">
-          <span class="student">FastEnhancer</span><span class="reference">Voice Isolator</span>
-          <span class="baseline">RNNoise</span><span class="boundary">Pareto frontier</span>
+      <div class="research-panel">
+        <div id="research-figure">
+          <div class="research-head">
+            <div>
+              <p class="kicker">nnnoiseless / LAB</p>
+              <h3 id="score-title">Noisy speech fidelity vs. CPU cost</h3>
+            </div>
+            <select id="score" aria-label="Published quality metric">
+              <option value="quality">Speech · SI-SDR</option>
+              <option value="sig">Room · DNSMOS SIG</option>
+              <option value="ovrl">Room · DNSMOS OVRL</option>
+            </select>
+          </div>
+          <div class="research-key">
+            <span class="quadrant">High score &amp; real time</span><span class="boundary">Pareto frontier</span>
+          </div>
+          <div id="model-key"></div>
+          <div id="scatter"></div>
+          <div class="research-foot"><span id="score-source"></span><span>Xeon Platinum 8259CL · 1 thread · FP32</span></div>
         </div>
-        <div class="instrument-body frontier-body">
-          <div id="frontier-chart"></div>
-          <aside class="frontier-findings" aria-label="Chart interpretation">
-            <p class="kicker">On the frontier</p>
-            <h3>tono9 leads on fidelity</h3>
-            <p>Pick tono9 for the highest mean score. For more CPU headroom, mix90 and v9 reach 3.2× real time and give up just 0.04 dB. They share a point at the reported precision.</p>
-            <p>These three models form the frontier. For each ringed point, gaining speed means sacrificing fidelity or vice versa.</p>
-            <p>Larger bubbles mean larger models. RNNoise, tiny, base and small lack p257 scores here. Select their names to inspect speed and size.</p>
-            <p class="evidence-note">Xeon Platinum 8259CL · one thread · streaming FP32 ONNX. RNNoise speed is an approximate baseline. Quality comes from 431 VoiceBank–DEMAND p257 files.</p>
-          </aside>
-        </div>
+        <div id="frontier-chart"></div>
+      </div>
+      <div class="frontier-findings">
+        <p><strong>Speech fidelity.</strong> tono9 leads on p257. At the reported precision, mix90 and v9 share a point just 0.04 dB behind it.</p>
+        <p><strong>How to read it.</strong> The line joins models where improving one metric costs you the other. Larger points indicate larger models. The green area starts at the midpoint of the displayed score range and ends at one second of CPU time.</p>
+        <p><strong>Missing scores.</strong> RNNoise, tiny, base and small have no published scores here. Inspect their speed and size below the chart. RNNoise speed is approximate.</p>
       </div>
       <h3 class="research-heading">When to choose tono9</h3>
       <div class="decisions">

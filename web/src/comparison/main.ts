@@ -4,7 +4,6 @@ import evidence from './published.json';
 import local from './bc250.json';
 import { chart, type ChartRow } from './chart';
 import { tradeoffChart } from './tradeoff';
-import { drawIllustrativeSignal } from './graphics';
 import { disclosure, element, format, mount, signed, source, table } from './ui';
 
 const { validation, reverberation } = evidence;
@@ -202,7 +201,6 @@ function methodology(): void {
   limits.append(links);
 }
 
-drawIllustrativeSignal();
 summary();
 publishedComparison();
 localSection();

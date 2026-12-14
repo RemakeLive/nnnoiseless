@@ -5,7 +5,7 @@ export function drawWave(
 ): void {
   const dpr = window.devicePixelRatio || 1;
   const cssWidth = canvas.clientWidth || 600;
-  const cssHeight = Number(canvas.getAttribute('height'));
+  const cssHeight = canvas.clientHeight;
   canvas.width = Math.floor(cssWidth * dpr);
   canvas.height = Math.floor(cssHeight * dpr);
 
@@ -22,13 +22,13 @@ export function drawWave(
 
   // One vertical bar per pixel column, spanning that column's min and max. This
   // is the honest way to draw a waveform that has far more samples than pixels.
-  const perPixel = Math.max(1, Math.floor(samples.length / cssWidth));
+  const perPixel = samples.length / cssWidth;
   ctx.strokeStyle = stroke.trim() || '#888';
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let x = 0; x < cssWidth; x += 1) {
-    const start = x * perPixel;
-    const end = Math.min(samples.length, start + perPixel);
+    const start = Math.floor(x * perPixel);
+    const end = Math.min(samples.length, Math.ceil((x + 1) * perPixel));
     if (start >= samples.length) break;
     let min = 1;
     let max = -1;

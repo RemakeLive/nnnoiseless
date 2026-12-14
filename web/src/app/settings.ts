@@ -12,6 +12,10 @@ export function settings(): Settings {
 
 export function renderSettings(): void {
   const current = settings();
+  ui.hush.hidden = current.backend !== 'hush';
+  for (const control of [ui.attenuation, ui.vad, ui.lookahead]) {
+    control.style.setProperty('--level', Number(control.value) / Number(control.max) * 100 + '%');
+  }
   ui.attenuationOut.textContent =
     current.attenuationDb > 0 ? `${current.attenuationDb} dB` : 'off';
   if (current.backend === 'hush') {

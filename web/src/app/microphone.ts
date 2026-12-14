@@ -83,6 +83,9 @@ export async function startMic(): Promise<void> {
   ui.micError.hidden = true;
   ui.mic.disabled = true;
   ui.mic.textContent = 'Starting…';
+  ui.backend.disabled = ui.hushModel.disabled = true;
+  let stream: MediaStream | undefined;
+  let ctx: AudioContext | undefined;
 
   try {
     const current = settings();
@@ -90,7 +93,7 @@ export async function startMic(): Promise<void> {
       throw new Error('load a Hush model bundle before starting the microphone');
     }
 
-    const stream = await navigator.mediaDevices.getUserMedia({
+    stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: false,
         noiseSuppression: false,
@@ -98,7 +101,7 @@ export async function startMic(): Promise<void> {
       },
     });
 
-    const ctx = new AudioContext({
+    ctx = new AudioContext({
       sampleRate: current.backend === 'hush' ? HUSH_SAMPLE_RATE : RNNOISE_SAMPLE_RATE,
     });
     await ctx.resume();
@@ -118,10 +121,11 @@ export async function startMic(): Promise<void> {
         ui.vadMeter.parentElement?.setAttribute('aria-valuenow', pct.toFixed(2));
         ui.vadValue.textContent = pct.toFixed(2);
       } else if (msg.type === 'ready') {
-        ui.mic.disabled = false;
+        ui.backend.disabled = ui.hushModel.disabled = ui.mic.disabled = false;
         ui.mic.textContent = 'Stop microphone';
         ui.mic.classList.add('danger');
       } else if (msg.type === 'error') {
+        stopMic();
         showMicError(msg.message);
       }
     };
@@ -143,6 +147,9 @@ export async function startMic(): Promise<void> {
     node.port.postMessage({ type: 'bypass', value: ui.bypass.checked });
     state.mic = { ctx, stream, node, source };
   } catch (err: unknown) {
+    stream?.getTracks().forEach(track => track.stop());
+    void ctx?.close();
+    ui.backend.disabled = ui.hushModel.disabled = false;
     showMicError(errorMessage(err));
     ui.mic.disabled = false;
     ui.mic.textContent = 'Start microphone';
@@ -152,11 +159,13 @@ export async function startMic(): Promise<void> {
 export function stopMic(): void {
   if (!state.mic) return;
   const { ctx, stream, node, source } = state.mic;
+  node.port.onmessage = null;
   source.disconnect();
   node.disconnect();
   stream.getTracks().forEach((track) => track.stop());
   ctx.close();
   state.mic = null;
+  ui.backend.disabled = ui.hushModel.disabled = ui.mic.disabled = false;
 
   ui.mic.textContent = 'Start microphone';
   ui.mic.classList.remove('danger');

@@ -12,7 +12,7 @@ const local = JSON.parse(await readFile(new URL('../src/comparison/bc250.json', 
 const published = JSON.parse(await readFile(new URL('../src/comparison/published.json', import.meta.url), 'utf8'));
 const students = JSON.parse(await readFile(new URL('../src/comparison/students.json', import.meta.url), 'utf8'));
 const prefix = '/preview/';
-const mime = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', wasm: 'application/wasm' };
+const mime = { png: 'image/png', wav: 'audio/wav', html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', wasm: 'application/wasm' };
 await readFile(resolve(dist, 'comparison.html')); // Fail early if the bundle has not been built.
 const server = createServer(async (request, response) => {
   try {
@@ -74,7 +74,7 @@ try {
     if (result.includes('Pareto frontier')) onFrontier.push(model.name);
     const selected = desktop.locator('.frontier-plot .selected');
     assert.equal(await selected.count(), model.quality === null ? 0 : 1);
-    if (model.quality === null) assert.match(result, /No p257 score/);
+    if (model.quality === null) assert.match(result, /No published score/);
     else assert.ok((await selected.getAttribute('data-model')).split('|').includes(model.name));
   }
   assert.deepEqual(onFrontier, ['tono9', 'mix90', 'v9']);
@@ -86,8 +86,20 @@ try {
   await desktop.locator('[data-model="Voice Isolator"]').hover();
   assert.match(await desktop.locator('.frontier-readout').innerText(), /^Voice Isolator .*Off frontier/);
   const [vi, tono, mix] = ['Voice Isolator', 'tono9', 'mix90|v9'].map(id => coords.find(row => row[0] === id));
+  assert.ok(mix[1] < tono[1] && tono[1] < vi[1]);
   assert.ok(vi[2] > mix[2] && mix[2] > tono[2]);
   assert.ok(Math.abs((tono[1] - vi[1]) / (mix[1] - vi[1]) - Math.log(2.5 / 0.12) / Math.log(3.2 / 0.12)) < 0.0001);
+  for (const score of ['sig', 'ovrl', 'quality']) {
+    await desktop.locator('#score').selectOption(score);
+    const expected = students.filter(a => a[score] !== null && !students.some(b =>
+      b[score] !== null && b[score] >= a[score] && b.speed >= a.speed &&
+        (b.speed > a.speed || b[score] > a[score])));
+    for (const [i, m] of students.entries()) {
+      await choices.nth(i).click();
+      assert.equal((await desktop.locator('.frontier-readout').innerText()).includes('Pareto frontier'),
+        expected.includes(m), score + '/' + m.name);
+    }
+  }
   for (const key of ['quality', 'speed', 'latency', 'tail', 'pause', 'clean', 'sig', 'ovrl', 'clip', 'mb']) {
     const card = desktop.locator('[data-metric="' + key + '"]');
     const values = students.map(m => m[key]).filter(v => v !== null);
@@ -166,9 +178,15 @@ try {
     bars => bars.some(bar => bar.getAnimations().some(animation => animation.playState === 'running')),
   ), false);
   await checkA11y(desktop);
-  assert.ok(observed.every(url => url.startsWith(base) && !url.endsWith('.wasm')), 'comparison downloads only its own static assets');
-  await desktop.getByRole('link', { name: 'Audio demo', exact: true }).click();
-  await desktop.getByRole('link', { name: 'Compare denoising models' }).click();
+  assert.ok(await desktop.locator('.trace-band img').evaluateAll(images =>
+    images.length === 2 && images.every(image => image.naturalWidth > 500)));
+  assert.ok(observed.every(url => url.startsWith(base) && !/\.(wav|wasm|onnx)$/.test(url)), 'comparison downloads only its own static assets');
+  await desktop.getByRole('link', { name: 'Open the audio demo to listen' }).click();
+  await desktop.waitForSelector('#download:enabled');
+  assert.equal(await desktop.inputValue('#voice'), 'demo');
+  assert.equal(await desktop.inputValue('#level'), '6');
+  assert.equal(await desktop.innerText('#scenes [aria-pressed=true]'), 'Fan');
+  await desktop.getByRole('link', { name: 'Compare models' }).click();
   await desktop.getByRole('heading', { level: 1, name: 'Less noise. More signal.' }).waitFor();
 
   for (const width of [320, 390, 768]) {
@@ -181,12 +199,15 @@ try {
     await page.getByText('Exact measurements').click();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'horizontal overflow at ' + width);
     assert.ok(!mobileAssets.some(url => /\/motion-/.test(url)), 'reduced motion must not load Anime.js');
-    assert.ok(await page.locator('.frontier-plot svg').evaluate(svg => {
-      const labels = Array.from(svg.querySelectorAll('.point-name'), node => node.getBBox());
-      return labels.every((box, i) => box.x >= 0 && box.x + box.width <= svg.viewBox.baseVal.width &&
-        labels.slice(i + 1).every(other => box.x + box.width <= other.x || other.x + other.width <= box.x ||
-          box.y + box.height <= other.y || other.y + other.height <= box.y));
-    }), 'frontier labels at ' + width);
+    for (const score of ['quality', 'sig', 'ovrl']) {
+      await page.locator('#score').selectOption(score);
+      assert.ok(await page.locator('.frontier-plot svg').evaluate(svg => {
+        const labels = Array.from(svg.querySelectorAll('.point-name'), node => node.getBBox());
+        return labels.every((box, i) => box.x >= 0 && box.x + box.width <= svg.viewBox.baseVal.width &&
+          labels.slice(i + 1).every(other => box.x + box.width <= other.x || other.x + other.width <= box.x ||
+            box.y + box.height <= other.y || other.y + other.height <= box.y));
+      }), 'frontier labels at ' + width + ' / ' + score);
+    }
     if (width === 390) await checkA11y(page);
     await page.close();
   }

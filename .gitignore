@@ -18,3 +18,8 @@ web/src/pkg-worklet/
 /training/**/*.pcm
 /training/**/*.sw
 /training/**/__pycache__/
+
+# Offline demo speech generator
+/.cache/phonon/
+/.cache/kokoro/
+!web/public/audio/*.wav

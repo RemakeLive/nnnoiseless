@@ -13,6 +13,9 @@
     "preview": "vite preview",
     "test": "node smoke-test.mjs",
     "typecheck": "tsc --noEmit",
+    "screenshot:waveforms": "node tests/waveforms.mjs",
+    "screenshot:readme": "node tests/readme.mjs",
+    "test:audio": "node tests/audio.mjs",
     "test:comparison": "node tests/comparison.mjs"
   },
   "devDependencies": {

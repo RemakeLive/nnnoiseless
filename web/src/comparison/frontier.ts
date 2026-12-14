@@ -2,36 +2,38 @@ import models from './students.json';
 import { disclosure, element, format, mount, source, table } from './ui';
 
 type Model = typeof models[number];
-type Scored = Model & { quality: number };
-const scored = models.filter((m): m is Scored => m.quality !== null);
-const frontier = scored.filter(a => !scored.some(b =>
-  b.speed >= a.speed && b.quality >= a.quality && (b.speed > a.speed || b.quality > a.quality)
-)).sort((a, b) => a.speed - b.speed);
-
-function family(model: Model) {
-  if (model.name === 'Voice Isolator') return 'reference';
-  if (model.name === 'RNNoise') return 'baseline';
-  return 'student';
-}
+const axes = {
+  quality: { title: 'Noisy speech fidelity', unit: 'SI-SDR (dB)', low: 17, step: .25 },
+  sig: { title: 'Room speech quality', unit: 'DNSMOS SIG', low: 2.4, step: .16 },
+  ovrl: { title: 'Overall room quality', unit: 'DNSMOS OVRL', low: 1.8, step: .24 },
+};
+type Metric = keyof typeof axes;
+const colors = ['#ee385e', '#8a51cb', '#008b7e', '#1463e3', '#dd6e05', '#39914e', '#526ab5', '#a34281', '#25232c', '#535454'];
+const color = (m: Model) => colors[models.indexOf(m)];
 
 function speed(m: Model) {
-  return (family(m) === 'baseline' ? '~' : '') + m.speed + '×';
+  return (m.name === 'RNNoise' ? '~' : '') + m.speed + '×';
 }
 
 function scatter() {
+  const menu = document.querySelector<HTMLSelectElement>('#score')!;
   const plot = element('div', undefined, 'frontier-plot');
   const readout = element('p', undefined, 'frontier-readout');
   readout.setAttribute('aria-live', 'polite');
   const choices = element('div', undefined, 'frontier-choices');
+  let metric: Metric = 'quality';
+  let selected = models[0];
+  let frontier: Model[] = [];
   const buttons = models.map(m => {
-    const button = element('button', m.name, family(m));
+    const button = element('button', m.name);
+    button.style.setProperty('--family', color(m));
     button.type = 'button';
     button.onclick = () => select(m);
     button.onfocus = () => select(m);
     choices.append(button);
     return button;
   });
-  let selected = models[0];
+
   function select(model: Model) {
     selected = model;
     buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(model === models[i])));
@@ -40,20 +42,38 @@ function scatter() {
     });
     readout.textContent = [
       model.name, speed(model) + ' real time',
-      model.quality === null ? 'No p257 score' : format(model.quality, 2, ' dB p257'),
+      model[metric] === null ? 'No published score' : format(model[metric], 2, ' ' + axes[metric].unit),
       model.mb + ' MB', model.latency + ' ms', model.params + ' parameters',
-      model.quality === null ? 'Unranked' : frontier.some(f => f === model) ? 'Pareto frontier' : 'Off frontier',
+      model[metric] === null ? 'Unranked' : frontier.includes(model) ? 'Pareto frontier' : 'Off frontier',
     ].join(' · ');
   }
 
   function draw() {
-    const width = Math.max(252, plot.clientWidth);
-    const right = width - 23;
-    const x = (v: number) => 42 + (right - 42) * Math.log10(v / 0.1) / Math.log10(300);
-    const y = (v: number) => 264 - (v - 17) * 156;
+    metric = menu.value as Metric;
+    const axis = axes[metric];
+    const points = models.flatMap(model => {
+      const score = model[metric];
+      return score === null ? [] : [{ model, score, cost: 1 / model.speed }];
+    });
+    const best = points.filter(a => !points.some(b =>
+      b.cost <= a.cost && b.score >= a.score && (b.cost < a.cost || b.score > a.score)
+    )).sort((a, b) => a.cost - b.cost);
+    frontier = best.map(p => p.model);
+    mount('score-title').textContent = axis.title + ' vs. CPU cost';
+    mount('score-source').textContent = metric === 'quality' ? 'VoiceBank–DEMAND p257 · 431 files' : 'Reverberant speech · 48 rooms';
+    mount('model-key').replaceChildren(...points.map(({ model }) => {
+      const label = element('span', model.name);
+      label.style.setProperty('--family', color(model));
+      return label;
+    }));
+    const width = Math.max(260, plot.clientWidth);
+    const small = width < 540;
+    const left = small ? 40 : 70, right = width - 18, top = 35, bottom = small ? 320 : 366;
+    const x = (cost: number) => left + (right - left) * Math.log(cost / .18) / Math.log(12 / .18);
+    const y = (value: number) => bottom - (value - axis.low) / (6 * axis.step) * (bottom - top);
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('viewBox', '0 0 ' + width + ' 322');
+    svg.setAttribute('viewBox', '0 0 ' + width + ' ' + (bottom + 63));
     svg.setAttribute('aria-hidden', 'true');
     function add(tag: string, attrs: Record<string, string | number>, text?: string) {
       const node = document.createElementNS(ns, tag);
@@ -62,51 +82,62 @@ function scatter() {
       svg.append(node);
       return node;
     }
-    add('text', { x: 0, y: 13 }, '↑ p257 SI-SDR (dB)');
-    for (const value of [17, 17.4, 17.8, 18.2, 18.4]) {
-      add('line', { x1: 42, x2: right, y1: y(value), y2: y(value), class: 'plot-grid' });
-      add('text', { x: 34, y: y(value) + 4, 'text-anchor': 'end' }, value.toFixed(1));
+    const mid = (bottom + top) / 2;
+    add('rect', { x: left, y: mid, width: right - left, height: bottom - mid, fill: '#f8f9fa' });
+    add('rect', { x: left, y: top, width: x(1) - left, height: mid - top, fill: '#def9e1' });
+    add('text', { x: left, y: 18, class: 'axis-title' }, axis.unit + ' ↑');
+    for (let i = 0; i <= 6; i++) {
+      const value = axis.low + i * axis.step;
+      add('line', { x1: left - 4, x2: right, y1: y(value), y2: y(value), class: 'mesh' });
+      add('text', { x: left - 8, y: y(value) + 4, 'text-anchor': 'end' }, value.toFixed(2));
     }
-    for (const value of [0.1, 0.3, 1, 3, 10, 30]) {
-      add('line', { x1: x(value), x2: x(value), y1: 33, y2: 264, class: value === 1 ? 'plot-zero' : 'plot-grid' });
-      add('text', { x: x(value), y: 284, 'text-anchor': 'middle' }, value + '×');
+    for (const value of small ? [.2, .5, 1, 2, 5, 10] : [.2, .3, .4, .5, .75, 1, 1.5, 2, 3, 4, 5, 7, 10]) {
+      add('line', { x1: x(value), x2: x(value), y1: value === 1 ? top : bottom, y2: bottom + 5, stroke: '#acb5b3' });
+      add('text', { x: x(value), y: bottom + 20, 'text-anchor': 'middle' }, value + 's');
     }
-    add('text', { x: width / 2, y: 311, 'text-anchor': 'middle' }, 'Speed vs real time (log scale) →');
-    // Show the boundary of the dominated region, including the two outer rays.
-    let path = 'M42 ' + y(frontier[0].quality);
-    for (const m of frontier) path += ' V' + y(m.quality) + ' H' + x(m.speed);
-    add('path', { d: path + ' V264', class: 'pareto' });
+    add('text', { x: width / 2, y: bottom + 49, 'text-anchor': 'middle', class: 'axis-title' },
+      small ? 'CPU seconds / audio second (log)' : 'CPU seconds per second of audio (log scale)');
+    add('polyline', { points: best.map(p => x(p.cost) + ',' + y(p.score)).join(' '), class: 'pareto' });
 
-    // At published precision mix90 and v9 coincide. Share a marker without jittering the data.
-    const offsets: Record<string, number[]> = {
-      tono9: [-18, -12], sala75: [-16, 30], mix90: [13, 26], rts: [14, 4], 'Voice Isolator': [0, 46],
-    };
-    for (const m of scored) {
-      const group = scored.filter(p => p.speed === m.speed && p.quality === m.quality);
-      if (group[0] !== m) continue;
-      const cx = x(m.speed), cy = y(m.quality);
-      const [dx, dy] = offsets[m.name] ?? [12, 0];
-      const label = group.map(p => p.name).join(' / ');
-      add('line', { x1: cx, x2: cx + dx, y1: cy, y2: cy + dy, stroke: '#716c60' });
-      const r = 1.8 + Math.sqrt(m.mb);
-      if (frontier.includes(m)) {
-        add('circle', { cx, cy, r: r + 2.5, class: 'frontier-ring' });
+    // Keep coincident rounded measurements at their true coordinates.
+    for (const point of points) {
+      const { model, score, cost } = point;
+      const group = points.filter(p => p.score === score && p.cost === cost);
+      if (group[0] !== point) continue;
+      const cx = x(cost), cy = y(score);
+      const label = group.map(p => p.model.name).join(' / ');
+      const reference = model.name === 'Voice Isolator';
+      const r = (small ? 3 : 4.5) + Math.sqrt(model.mb) * .48;
+      const ring = best.includes(point);
+      if (ring) add('circle', { cx, cy, r: r + 3, class: 'frontier-ring' });
+      const dot = add('circle', { cx, cy, r, fill: color(model),
+        'data-model': group.map(p => p.model.name).join('|') });
+      if (group.length > 1) {
+        add('path', { d: 'M' + cx + ' ' + (cy - r) + 'a' + r + ' ' + r + ' 0 0 1 0 ' + (2 * r),
+          fill: color(group[1].model), 'pointer-events': 'none' });
       }
-      const dot = add('circle', { cx, cy, r, class: family(m),
-        'data-model': group.map(p => p.name).join('|') });
-      const caption = add('text', { x: cx + dx, y: cy + dy + 4, 'text-anchor': dx < 0 ? 'end' : 'start', class: 'point-name' }, label);
+      const [dx, dy] = metric === 'quality'
+        ? ({ tono9: [12, -15], sala75: [12, 12], mix90: [0, 33] }[model.name] ?? [12, 4])
+        : ({ mix90: [0, 32], rts: [0, -16], tono9: [12, -5], sala75: [12, 9] }[model.name] ?? [12, 4]);
+      const tx = reference ? cx - r - 8 : cx + dx;
+      const ty = cy + (reference ? (small ? 25 : 4) : dy);
+      const text = small ? label : label + '  ' + score.toFixed(2);
+      const caption = add('text', { x: reference && small ? cx + r : tx, y: ty,
+        'text-anchor': reference ? 'end' : 'start', class: 'point-name' }, text);
       for (const node of [dot, caption]) {
         const tip = document.createElementNS(ns, 'title');
-        tip.textContent = label + ' · ' + speed(m) + ' · ' + m.quality + ' dB · ' + m.mb + ' MB';
+        tip.textContent = label + ' · ' + cost.toFixed(3) + 's · ' + score + ' ' + axis.unit;
         node.append(tip);
-        node.addEventListener('pointerenter', () => select(m));
-        node.addEventListener('click', () => select(m));
+        node.addEventListener('pointerenter', () => select(model));
+        node.addEventListener('click', () => select(model));
       }
     }
     plot.replaceChildren(svg);
     select(selected);
   }
-  mount('frontier-chart').append(plot, choices, readout);
+  mount('scatter').append(plot);
+  mount('frontier-chart').append(choices, readout);
+  menu.onchange = draw;
   draw();
   new ResizeObserver(draw).observe(plot);
 }
@@ -158,6 +189,7 @@ export function publishedComparison() {
   const repo = 'https://github.com/hernan-lc/fastenhancer-students/blob/39c341edfb2421464078110bf912e22dcb89bd4b/';
   const docs = repo + 'docs/';
   mount('research-links').append(
+    source('Download ONNX models ↗', 'https://huggingface.co/melser/fastenhancer-students-onnx'),
     source('Benchmark data ↗', 'https://github.com/nglmercer/nnnoiseless/issues/14'),
     source('CPU and weights ↗', repo + 'README.md'),
     source('431 speech files ↗', docs + 'strict-p257-tono9.json'),

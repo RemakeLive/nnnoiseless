@@ -30,7 +30,31 @@ npm run wasm
 npm run dev
 ```
 
-Open the localhost URL printed by Vite. Start with a decoded audio file.
+Open the localhost URL printed by Vite.
+
+## Sample library
+
+Choose from 13 clips in nine languages. The first voice matches a browser
+language where available. Use **Next voice**, pick a language directly or
+open a specific sample with `/index.html?voice=es-mx`. The page shows the
+transcript in its original language. It only downloads the selected WAV.
+
+- [Kokoro 82M](../scripts/README-voices.md) provides nine voices, including American and British English.
+- [Phonon 40M](../scripts/README-demo.md) provides Mexican and European Spanish, German and an additional English voice.
+
+Change the simulated background to fan, typing, rain or passing traffic.
+Light, medium and heavy noise target +15, +6 and 0 dB SNR, measured over
+the full clip including its pauses. A shared gain keeps the mix below full
+scale. **Clean** skips added noise so you can hear any effect on the voice.
+These synthetic examples are for listening, separate from the research benchmarks.
+
+Use **Original** and **Denoised** to switch tracks at the same timestamp.
+Click the waveform or scrub the timeline to seek. **Open audio** loads your
+own recording without applying the sample sound effects. **Save WAV** exports
+48 kHz mono PCM16. **Use samples** returns to your last selected demo.
+
+## Live audio
+
 For live microphone input, use headphones to avoid feedback and grant
 microphone access. A deployed demo needs HTTPS for microphone access;
 localhost works for development. The browser requests the backend's
@@ -92,9 +116,17 @@ the local regression suite:
 ```sh
 npx playwright install --only-shell chromium
 npm run test:comparison
+npm run test:audio
+npm run screenshot:waveforms
+npm run screenshot:readme
 ```
 
 The suite starts an isolated HTTP server, serves the built pages under a
 subpath and checks the charts against the reports. It also checks keyboard
 navigation, the zoom inset, reduced motion, and accessibility on desktop and
 mobile layouts. It does not use a microphone or download model weights.
+
+The audio test plays the sample, checks switching and WAV export, and uses a
+simulated Chromium microphone. Set `HUSH_MODEL` for the Hush file test.
+The waveform command exports the demo canvases for the dashboard. The
+README command captures the live Vite comparison component.

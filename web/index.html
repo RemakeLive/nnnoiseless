@@ -1,166 +1,144 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nnnoiseless — speech denoising in the browser</title>
-  </head>
-  <body>
-    <header class="topbar">
-      <h1>nnnoiseless</h1>
-      <div class="info-popover">
-        <button class="info-button" type="button" aria-label="Show engine details">i</button>
-        <dl class="info-panel" aria-label="Engine details">
-          <div><dt>Status</dt><dd id="badge-status">Loading…</dd></div>
-          <div><dt>Version</dt><dd id="badge-version">—</dd></div>
-          <div><dt>Kernels</dt><dd id="badge-isa">—</dd></div>
-        </dl>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f2e9">
+  <title>Audio studio · nnnoiseless</title>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./index.html">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 16h5l3-7 4 14 4-15 3 8h5"/></svg>
+      nnnoiseless <small>/ LAB</small>
+    </a>
+    <a class="compare" href="./comparison.html">Compare models <span aria-hidden="true">↗</span></a>
+  </header>
+  <main>
+    <div class="intro">
+      <div>
+        <h1>Hear the difference<span>.</span></h1>
+        <p>Switch tracks as you listen, or try your own recording. Audio stays on your device.</p>
       </div>
-    </header>
-
-    <main>
-      <p class="comparison-link"><a href="./comparison.html">Compare denoising models →</a></p>
-      <section class="panel" aria-labelledby="settings-title">
-        <h2 id="settings-title">Denoising settings</h2>
-        <div class="controls">
-          <label>
-            <span class="label-row">
-              <span>Backend</span>
-              <span class="label-actions"><output id="hush-model-info">RNNoise</output></span>
-            </span>
-            <select id="ctl-backend">
-              <option value="rnnoise">RNNoise — 48 kHz</option>
-              <option value="hush">Hush — 16 kHz</option>
-            </select>
-          </label>
-
-          <label class="filebutton">
-            <input type="file" id="hush-model-input" accept=".tar.gz,application/gzip" aria-label="Load Hush model bundle" />
-            <span>Load Hush model bundle</span>
-          </label>
-
-          <label>
-            <span class="label-row">
-              <span>Attenuation limit</span>
-              <span class="label-actions">
-                <output id="out-attenuation">off</output>
-                <span class="field-help">
-                  <button class="info-button" type="button" aria-label="Attenuation limit information">i</button>
-                  <span class="tooltip" role="tooltip">Sets a maximum amount of noise suppression.</span>
-                </span>
-              </span>
-            </span>
-            <input type="range" id="ctl-attenuation" min="0" max="30" step="1" value="0" />
-          </label>
-
-          <label>
-            <span class="label-row">
-              <span>VAD gate threshold</span>
-              <span class="label-actions">
-                <output id="out-vad">off</output>
-                <span class="field-help">
-                  <button class="info-button" type="button" aria-label="VAD threshold information">i</button>
-                  <span class="tooltip" role="tooltip">Reduces frames below the speech threshold.</span>
-                </span>
-              </span>
-            </span>
-            <input type="range" id="ctl-vad" min="0" max="0.95" step="0.05" value="0" />
-          </label>
-
-          <label>
-            <span class="label-row">
-              <span>Lookahead</span>
-              <span class="label-actions">
-                <output id="out-lookahead">0 frames</output>
-                <span class="field-help">
-                  <button class="info-button" type="button" aria-label="Lookahead information">i</button>
-                  <span class="tooltip" role="tooltip">Adds offline latency to protect speech onsets.</span>
-                </span>
-              </span>
-            </span>
-            <input type="range" id="ctl-lookahead" min="0" max="6" step="1" value="0" />
-          </label>
+      <div class="actions">
+        <button id="btn-demo" type="button" disabled>
+          <span id="next-label">Next voice</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+        </button>
+        <label class="filebutton primary">
+          <input type="file" id="file-input" accept="audio/*" aria-label="Choose an audio file" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M3 15v6h18v-6"/></svg>Open audio
+        </label>
+      </div>
+    </div>
+    <section class="library" aria-label="Sample library" id="library">
+      <div>
+        <label for="voice">Language &amp; voice</label>
+        <select id="voice" disabled></select>
+      </div>
+      <fieldset>
+        <legend>Background</legend>
+        <div id="scenes"></div>
+      </fieldset>
+      <div>
+        <label for="level">Noise level</label>
+        <select id="level" disabled>
+          <option value="15">Light · +15 dB SNR</option>
+          <option value="6" selected>Medium · +6 dB SNR</option>
+          <option value="0">Heavy · 0 dB SNR</option>
+        </select>
+      </div>
+    </section>
+    <div class="studio">
+      <section class="deck" aria-label="Listen and compare">
+        <div class="clip">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m4-8v12m4-16v20m4-16v12m4-10v8m4-6v4"/></svg>
+          <strong id="clip-info" role="status">Loading sample…</strong>
+          <span id="format"></span>
         </div>
-      </section>
-
-      <section class="panel" aria-labelledby="file-title">
-        <h2 id="file-title">Audio file</h2>
-        <div class="row">
-          <button id="btn-demo" class="primary">Generate sample</button>
-          <label class="filebutton">
-            <input
-              type="file"
-              id="file-input"
-              accept="audio/*"
-              aria-label="Choose an audio file"
-            />
-            <span>Choose audio file</span>
-          </label>
-          <span id="clip-info" class="muted" role="status">No file selected</span>
-        </div>
-
-        <div class="waveforms" id="waveforms" hidden>
+        <blockquote id="transcript" hidden></blockquote>
+        <div id="waveforms">
           <figure>
             <figcaption>
-              <span>Original</span>
-              <button class="ghost" id="play-before">Play</button>
+              <button id="play-before" aria-label="Play original" disabled></button>
+              <h2>Original</h2><span class="track">A</span>
             </figcaption>
-            <canvas
-              id="wave-before"
-              height="110"
-              role="img"
-              aria-label="Original waveform"
-            ></canvas>
+            <canvas id="wave-before" role="img" aria-label="Original waveform"></canvas>
           </figure>
           <figure>
             <figcaption>
-              <span>Denoised</span>
-              <button class="ghost" id="play-after">Play</button>
-              <span id="process-time" class="muted"></span>
+              <button id="play-after" aria-label="Play denoised" disabled></button>
+              <h2>Denoised</h2><span class="track">B</span>
             </figcaption>
-            <canvas
-              id="wave-after"
-              height="110"
-              role="img"
-              aria-label="Denoised waveform"
-            ></canvas>
+            <canvas id="wave-after" role="img" aria-label="Denoised waveform"></canvas>
           </figure>
-        </div>
-      </section>
-
-      <section class="panel" aria-labelledby="microphone-title">
-        <h2 id="microphone-title">
-          Live microphone
-          <span class="heading-help">
-            <button class="info-button" type="button" aria-label="Microphone information">i</button>
-            <span class="tooltip" role="tooltip">Use headphones to avoid feedback.</span>
-          </span>
-        </h2>
-        <div class="row">
-          <button id="btn-mic" class="primary">Start microphone</button>
-          <label class="checkbox">
-            <input type="checkbox" id="ctl-bypass" />
-            <span>Bypass denoising</span>
-          </label>
-        </div>
-        <div class="meter-block">
-          <span class="meter-label">Speech estimate</span>
-          <div
-            class="meter"
-            role="meter"
-            aria-label="Speech probability"
-            aria-valuemin="0"
-            aria-valuemax="1"
-            aria-valuenow="0"
-          >
-            <div class="meter-fill" id="vad-meter"></div>
+          <div class="transport">
+            <button id="rewind" aria-label="Back to start">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14m14-14L9 12l10 7Z"/></svg>
+            </button>
+            <span id="position">0:00</span>
+            <input type="range" id="seek" min="0" max="1" step="0.01" value="0" disabled aria-label="Playback position">
+            <span id="duration">0:00</span>
           </div>
-          <output id="vad-value" aria-live="polite">0.00</output>
         </div>
-        <p id="mic-error" class="error" role="alert" hidden></p>
+        <div class="results">
+          <span id="process-time" role="status">Starting engine…</span>
+          <button id="download" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/></svg>Save WAV
+          </button>
+        </div>
       </section>
-    </main>
-
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+      <section class="settings" aria-labelledby="settings-title">
+        <div class="row"><h2 id="settings-title">Denoising</h2><button id="reset">Reset</button></div>
+        <label for="ctl-backend">Engine</label>
+        <select id="ctl-backend">
+          <option value="rnnoise">RNNoise — 48 kHz</option>
+          <option value="hush">Hush — 16 kHz</option>
+        </select>
+        <div id="hush" hidden>
+          <label class="filebutton">
+            <input type="file" id="hush-model-input" accept=".tar.gz,application/gzip" aria-label="Load Hush model bundle">
+            Load Hush bundle
+          </label>
+          <span id="hush-model-info"></span>
+        </div>
+        <div class="field">
+          <div class="row"><label for="ctl-attenuation">Attenuation limit</label><output id="out-attenuation" for="ctl-attenuation"></output></div>
+          <input type="range" id="ctl-attenuation" min="0" max="30" step="1" value="0">
+          <p>Cap how much noise is removed.</p>
+        </div>
+        <div class="field">
+          <div class="row"><label for="ctl-vad">Speech gate</label><output id="out-vad" for="ctl-vad"></output></div>
+          <input type="range" id="ctl-vad" min="0" max="0.95" step="0.05" value="0">
+          <p>Quiet sounds below the voice threshold.</p>
+        </div>
+        <div class="field">
+          <div class="row"><label for="ctl-lookahead">Lookahead</label><output id="out-lookahead" for="ctl-lookahead"></output></div>
+          <input type="range" id="ctl-lookahead" min="0" max="6" step="1" value="0">
+          <p>Keep the start of words intact in files.</p>
+        </div>
+      </section>
+    </div>
+    <section class="mic" aria-labelledby="mic-title">
+      <div class="mic-title">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg>
+        <div><h2 id="mic-title">Live microphone</h2><p>Wear headphones to avoid feedback.</p></div>
+      </div>
+      <div class="meter-block">
+        <div class="row">Speech estimate <output id="vad-value">0.00</output></div>
+        <div class="meter" role="meter" aria-label="Speech probability" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0">
+          <div id="vad-meter"></div>
+        </div>
+      </div>
+      <label class="checkbox"><input type="checkbox" id="ctl-bypass">Bypass denoising</label>
+      <button id="btn-mic" disabled>Start microphone</button>
+      <p id="mic-error" role="alert" hidden></p>
+    </section>
+    <footer>
+      <span>WebAssembly <strong id="badge-status">loading…</strong> · <span id="badge-version"></span> · <span id="badge-isa"></span></span>
+      <span id="credits">Generated speech · <a id="voice-model"></a> · Simulated background</span>
+    </footer>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
 </html>
