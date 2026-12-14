@@ -8,5 +8,5 @@
   {"name": "base", "params": "101K", "mb": 0.43, "speed": 14.0, "latency": 21, "quality": null, "tail": null, "pause": null, "sig": null, "ovrl": null, "clean": null, "clip": null},
   {"name": "tiny", "params": "28K", "mb": 0.14, "speed": 21.5, "latency": 21, "quality": null, "tail": null, "pause": null, "sig": null, "ovrl": null, "clean": null, "clip": null},
   {"name": "Voice Isolator", "params": "58.2M", "mb": 233, "speed": 0.12, "latency": 63, "quality": 18.12, "tail": 2.23e-05, "pause": 0.000219, "sig": 3.24, "ovrl": 2.99, "clean": 26.7, "clip": 263},
-  {"name": "RNNoise", "params": "~215K", "mb": 0.9, "speed": 30, "latency": 10, "quality": null, "tail": null, "pause": null, "sig": null, "ovrl": null, "clean": null, "clip": 0}
+  {"name": "RNNoise", "params": "87,503", "mb": 0.0875, "speed": 30, "latency": 10, "quality": null, "tail": null, "pause": null, "sig": null, "ovrl": null, "clean": null, "clip": 0}
 ]

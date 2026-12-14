@@ -6,6 +6,9 @@ or retain audio. Its input files are downloaded separately.
 `prepare-published.py` prepares a distinct report of the published
 VoiceBank and internal room tests.
 
+For the dashboard's four additional p257 scores and nine-model room
+comparison, see the [studio runner and results](../docs/benchmarks/README.md).
+
 ## Method
 
 - Four two-second excerpts of recorded English utterances from a single

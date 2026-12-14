@@ -10,7 +10,30 @@ import axe from 'axe-core';
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const local = JSON.parse(await readFile(new URL('../src/comparison/bc250.json', import.meta.url), 'utf8'));
 const published = JSON.parse(await readFile(new URL('../src/comparison/published.json', import.meta.url), 'utf8'));
-const students = JSON.parse(await readFile(new URL('../src/comparison/students.json', import.meta.url), 'utf8'));
+const sourceModels = JSON.parse(await readFile(new URL('../src/comparison/students.json', import.meta.url), 'utf8'));
+const studio = JSON.parse(await readFile(new URL('../src/comparison/studio.json', import.meta.url), 'utf8'));
+const students = sourceModels.map(m => ({ ...m, quality: m.quality ?? studio.quality[m.name] }));
+const rooms = students.filter(m => studio.rooms[m.name]).map(m => ({ ...m, ...studio.rooms[m.name] }));
+const original = sourceModels.filter(m => m.sig !== null);
+assert.equal(rooms.length, 9);
+assert.equal(students.filter(m => Number.isFinite(m.quality)).length, 10);
+for (const m of rooms) {
+  const engine = m.name === 'v9' ? 'medium-speech-v9' : m.name;
+  const data = async suffix => Object.values(JSON.parse(await readFile(
+    new URL('../../docs/benchmarks/' + engine + suffix + '.json', import.meta.url), 'utf8')));
+  const records = await data('-room');
+  assert.equal(records.length, 12);
+  for (const key of Object.keys(studio.rooms[m.name])) {
+    const sum = records.reduce((a, row) => a + row[key], 0);
+    const value = key === 'clip' ? sum : sum / records.length;
+    assert.equal(+value.toFixed(['tail', 'pause'].includes(key) ? 9 : 2), m[key]);
+  }
+  if (m.name in studio.quality) {
+    const scores = await data('');
+    assert.equal(scores.length, 431);
+    assert.equal(+(scores.reduce((a, x) => a + x, 0) / scores.length).toFixed(2), m.quality);
+  }
+}
 const prefix = '/preview/';
 const mime = { png: 'image/png', wav: 'audio/wav', html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', wasm: 'application/wasm' };
 await readFile(resolve(dist, 'comparison.html')); // Fail early if the bundle has not been built.
@@ -73,47 +96,57 @@ try {
     assert.ok(result.startsWith(model.name + ' · '));
     if (result.includes('Pareto frontier')) onFrontier.push(model.name);
     const selected = desktop.locator('.frontier-plot .selected');
-    assert.equal(await selected.count(), model.quality === null ? 0 : 1);
-    if (model.quality === null) assert.match(result, /No published score/);
-    else assert.ok((await selected.getAttribute('data-model')).split('|').includes(model.name));
+    assert.equal(await selected.count(), 1);
+    assert.ok(result.includes(model.quality.toFixed(2)));
+    assert.ok(result.includes(model.name in studio.quality ? 'Local score' : 'Published score'));
+    assert.ok((await selected.getAttribute('data-model')).split('|').includes(model.name));
   }
-  assert.deepEqual(onFrontier, ['tono9', 'mix90', 'v9']);
+  assert.deepEqual(onFrontier, ['tono9', 'mix90', 'v9', 'small', 'base', 'tiny', 'RNNoise']);
   assert.ok(await desktop.locator('.pareto').evaluate(path => path.getTotalLength() > 0));
   const coords = await desktop.locator('.frontier-plot circle[data-model]').evaluateAll(nodes =>
     nodes.map(node => [node.getAttribute('data-model'), node.cx.baseVal.value, node.cy.baseVal.value]));
-  assert.equal(coords.length, 5);
-  assert.equal(await desktop.locator('.frontier-ring').count(), 2);
+  assert.equal(coords.length, 9);
+  assert.equal(await desktop.locator('.frontier-ring').count(), 6);
   await desktop.locator('[data-model="Voice Isolator"]').hover();
   assert.match(await desktop.locator('.frontier-readout').innerText(), /^Voice Isolator .*Off frontier/);
   const [vi, tono, mix] = ['Voice Isolator', 'tono9', 'mix90|v9'].map(id => coords.find(row => row[0] === id));
   assert.ok(mix[1] < tono[1] && tono[1] < vi[1]);
   assert.ok(vi[2] > mix[2] && mix[2] > tono[2]);
   assert.ok(Math.abs((tono[1] - vi[1]) / (mix[1] - vi[1]) - Math.log(2.5 / 0.12) / Math.log(3.2 / 0.12)) < 0.0001);
-  for (const score of ['sig', 'ovrl', 'quality']) {
-    await desktop.locator('#score').selectOption(score);
-    const expected = students.filter(a => a[score] !== null && !students.some(b =>
+  for (const value of ['sig', 'ovrl', 'published-sig', 'published-ovrl', 'quality']) {
+    await desktop.locator('#score').selectOption(value);
+    const score = value.replace('published-', '');
+    const rows = value === 'quality' ? students : value.startsWith('published-') ? original : rooms;
+    const active = desktop.locator('.frontier-choices button:visible');
+    assert.deepEqual(await active.allTextContents(), rows.map(m => m.name));
+    assert.equal(await desktop.locator('#model-key > span').count(), rows.length);
+    const expected = rows.filter(a => a[score] !== null && !rows.some(b =>
       b[score] !== null && b[score] >= a[score] && b.speed >= a.speed &&
         (b.speed > a.speed || b[score] > a[score])));
-    for (const [i, m] of students.entries()) {
-      await choices.nth(i).click();
+    for (const [i, m] of rows.entries()) {
+      await active.nth(i).click();
+      assert.ok((await desktop.locator('.frontier-readout').innerText()).includes(m[score].toFixed(2)));
       assert.equal((await desktop.locator('.frontier-readout').innerText()).includes('Pareto frontier'),
         expected.includes(m), score + '/' + m.name);
     }
   }
   for (const key of ['quality', 'speed', 'latency', 'tail', 'pause', 'clean', 'sig', 'ovrl', 'clip', 'mb']) {
     const card = desktop.locator('[data-metric="' + key + '"]');
-    const values = students.map(m => m[key]).filter(v => v !== null);
+    const rows = ['quality', 'speed', 'latency', 'mb'].includes(key) ? students : rooms;
+    const values = rows.map(m => m[key]).filter(v => v !== null);
     const best = ['quality', 'speed', 'clean', 'sig', 'ovrl'].includes(key) ? Math.max(...values) : Math.min(...values);
     assert.equal(await card.locator('.dimension-row').count(), values.length);
     const widths = await card.locator('.dimension-bar').evaluateAll(nodes => nodes.map(n => parseFloat(n.style.width)));
-    assert.equal(Math.max(...widths), 100);
+    assert.equal(Math.max(...widths), Math.max(...values) ? 100 : 0);
     assert.ok(widths.every(w => w >= 0 && w <= 100));
     assert.equal(widths.filter(w => w === 0).length, values.filter(v => v === 0).length);
     assert.deepEqual(await card.locator('.best > span:first-child').evaluateAll(nodes => nodes.map(n => n.firstChild.data)),
-      students.filter(m => m[key] === best).map(m => m.name));
+      rows.filter(m => m[key] === best).map(m => m.name));
   }
   await desktop.getByText('All reported values').click();
-  assert.equal(await desktop.getByRole('table', { name: 'Published model measurements' }).locator('tbody tr').count(), students.length);
+  const tables = desktop.locator('.score-tables table');
+  assert.deepEqual(await tables.evaluateAll(nodes => nodes.map(t => t.tBodies[0].rows.length)), [10, 9, 6]);
+  assert.doesNotMatch(await tables.nth(1).innerText(), /null|undefined|Unreported|—/);
   assert.equal(await desktop.locator('.decisions tbody tr').count(), 6);
   await desktop.locator('#explorer').scrollIntoViewIfNeeded();
   await desktop.waitForFunction(() => window.testAnimations.some(a => a.target === 'bar'));
@@ -199,7 +232,7 @@ try {
     await page.getByText('Exact measurements').click();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'horizontal overflow at ' + width);
     assert.ok(!mobileAssets.some(url => /\/motion-/.test(url)), 'reduced motion must not load Anime.js');
-    for (const score of ['quality', 'sig', 'ovrl']) {
+    for (const score of ['quality', 'sig', 'ovrl', 'published-sig', 'published-ovrl']) {
       await page.locator('#score').selectOption(score);
       assert.ok(await page.locator('.frontier-plot svg').evaluate(svg => {
         const labels = Array.from(svg.querySelectorAll('.point-name'), node => node.getBBox());

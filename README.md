@@ -24,6 +24,7 @@ For Rust integration, PCM input, and denoising controls, start with the
 
 [![CPU cost vs. speech fidelity on 431 VoiceBank–DEMAND p257 files. tono9 scores 18.32 dB, mix90 and v9 score 18.28 dB, and Voice Isolator scores 18.12 dB.](docs/assets/model-comparison.png)](https://nglmercer.github.io/nnnoiseless/comparison.html)
 
+See [local scores for small, base, tiny and RNNoise](docs/benchmarks/README.md).
 Read the [benchmark methodology](docs/comparison.md) or listen to the
 [same recording through different engines](https://nglmercer.github.io/nnnoiseless/).
 The studio includes 13 voices in nine languages, simulated backgrounds,

@@ -2,9 +2,10 @@
 
 [Documentation index](README.md)
 
-The Vite demo includes a **Comparison** page. It keeps the published
-FastEnhancer acoustic benchmarks separate from measurements on the
-AMD BC-250.
+The [Comparison page](https://nglmercer.github.io/nnnoiseless/comparison.html#frontier)
+shows six published and four locally measured speech scores. The
+[local report](benchmarks/README.md) includes per-file scores, the alignment
+method, synthetic room conditions and reproduction commands.
 
 The first chart plots single-thread CPU seconds per second of audio on
 a logarithmic scale. Divide one by the published throughput to get this
@@ -12,8 +13,10 @@ cost. Select mean p257 speech fidelity, room DNSMOS SIG or room DNSMOS OVRL.
 Lower costs lie to the left and better scores lie higher. A point is on the Pareto frontier when
 no other scored model matches or beats it on both metrics with at least
 one strict improvement. At the reported precision, mix90 and v9 share a
-point. Missing values are null in [the source data](../web/src/comparison/students.json)
-and excluded from rankings. The dry preset is absent from the
+point. The [published data](../web/src/comparison/students.json) retains
+unreported scores as null. The chart adds [local results](../web/src/comparison/studio.json)
+for p257 and provides separate local and published room views. The legend,
+buttons and frontier use only the models measured in the selected view. The dry preset is absent from the
 [comparison dataset](https://github.com/nglmercer/nnnoiseless/issues/14).
 
 The table uses the per-preset speeds (2.5× and 0.12×, about 21× apart).
@@ -63,7 +66,9 @@ browser-guide commands.
   per-file SI-SDR. The internal reverberation report has 140 examples.
   The latter's late-tail RMS and full-scale sample counts describe only
   those test signals. Neither set provides a native RNNoise baseline.
-- **Local quality:** The same four licensed speech excerpts and deterministic
+- **Local speech and rooms** cover 431 p257 pairs for small, base, tiny and
+  RNNoise, plus 12 separate synthetic room cases for nine models.
+- **Test bench quality:** The same four licensed speech excerpts and deterministic
   corruptions are passed to all four models. The recorded speech is real;
   the added fan/keyboard noise and reverberation are simulated. A small
   fixture is a diagnostic, not a population-level conclusion or a

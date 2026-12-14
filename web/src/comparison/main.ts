@@ -34,9 +34,9 @@ function drawWhenVisible(root: Element): void {
 
 function summary(): void {
   const data = [
-    [String(local.models.length), 'Local models', 'RNNoise + 3 FastEnhancer variants'],
-    [String(local.scenarios.length), 'Local conditions', 'Clean, fan, keyboard and room'],
-    [String(validation.clips), 'Published samples', 'VoiceBank–DEMAND p257'],
+    [String(local.models.length), 'Test bench models', 'RNNoise + 3 FastEnhancer variants'],
+    [String(local.scenarios.length), 'Test bench conditions', 'Clean, fan, keyboard and room'],
+    [String(validation.clips), 'Paired recordings', 'VoiceBank–DEMAND p257'],
   ];
   const nodes = data.map(([value, title, description]) => {
     const article = element('article', undefined, 'sample-cell');
@@ -186,7 +186,7 @@ function methodology(): void {
   const cpuCount = local.provenance.cpuAffinity.length;
   const affinity = cpuCount === 1 ? 'one logical CPU' : cpuCount + ' allowed logical CPUs';
   const entries = [
-    ['Comparable within this page', 'Local tests use the same four LibriSpeech utterances from one speaker across all four models. The separate published tests do not include RNNoise.'],
+    ['Comparable within this page', 'The test bench uses four LibriSpeech clips. The main chart uses VoiceBank–DEMAND p257 for speech fidelity. Its two room datasets have different inputs and must be compared separately.'],
     ['Not capture-to-playback', p99 ? p99 + ' exceeded their hop budget at p99 in this run, even though the reported median RTFs are below 1.0.' : 'Throughput does not establish a microphone-to-speaker latency guarantee.'],
     ['Reproducible, not representative', 'The ' + local.provenance.cpu + ' run used ' + affinity + '. There was no microphone capture, device playback or listening panel. “—” means unavailable or not applicable.'],
   ];
