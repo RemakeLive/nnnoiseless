@@ -116,7 +116,9 @@ try {
   await desktop.getByRole('link', { name: 'Explore the benchmark' }).click();
   await desktop.locator('#frontier').waitFor();
   const platform = desktop.locator('#platform');
-  assert.equal(await platform.inputValue(), 'rust');
+  assert.equal(await platform.inputValue(), 'reference');
+  await platform.selectOption('rust');
+  await desktop.locator('.frontier-choices').getByText('Hush').click();
   assert.match(await desktop.locator('.frontier-readout').innerText(), /^Hush .*MiB RSS/);
   const listen = desktop.locator('.listen-link');
   assert.equal(new URL(await listen.getAttribute('href')).searchParams.get('engine'), 'hush');

@@ -11,10 +11,10 @@ import ModelDimensions from './ModelDimensions.vue';
 const requested = new URLSearchParams(location.search).get('engine');
 const linkedModel = requested === 'voice-isolator' ? localIsolator :
   datasets.wasm.find(model => studioEngine(model) === requested);
-const platform = ref<Platform>(linkedModel && !linkedModel.comparisonOnly ? 'wasm' : 'rust');
+const platform = ref<Platform>(linkedModel?.comparisonOnly ? 'rust' : linkedModel ? 'wasm' : 'reference');
 const hidden = ref(new Set<string>(linkedModel?.name === 'RNNoise' ? [] : ['RNNoise']));
 const metric = ref<Metric>('quality');
-const selected = ref(linkedModel?.name ?? 'Hush');
+const selected = ref(linkedModel?.name ?? 'tono9');
 const reference = computed(() => platform.value === 'reference');
 const speech = computed(() => metric.value === 'quality' || metric.value === 'narrow');
 const platformName = computed(() => reference.value ? t('frontier.reference') :

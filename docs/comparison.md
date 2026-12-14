@@ -3,9 +3,9 @@
 [Documentation index](README.md)
 
 The [Comparison page](https://nglmercer.github.io/nnnoiseless/comparison.html#frontier)
-compares the studio's 11 engines on an AMD BC-250. Choose **Rust** or
-**WebAssembly** for measured processing time, or **Xeon** for the older
-reference including Voice Isolator. The [local report](benchmarks/README.md)
+opens on the Xeon reference for the studio's engines. Choose **Rust** or
+**WebAssembly** for measured AMD BC-250 processing time, or **Xeon** for the
+older reference including Voice Isolator. The [local report](benchmarks/README.md)
 includes per-file scores, memory measurements and reproduction commands.
 
 Use the colored legend to toggle models and the buttons below the graph
