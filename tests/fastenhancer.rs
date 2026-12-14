@@ -80,7 +80,7 @@ fn real_presets_match_reference_and_preserve_stream_contract() {
             power += f64::from(e).powi(2);
         }
         let rms = (power / actual.len() as f64).sqrt();
-        assert!(peak < 1e-3 && rms < 1e-5, "{name}: peak={peak} rms={rms}");
+        assert!(peak < 1e-5 && rms < 1e-5, "{name}: peak={peak} rms={rms}");
 
         stream.reset();
         assert_eq!(actual, render(&mut stream, &samples, hop), "{name}: reset");
@@ -88,6 +88,7 @@ fn real_presets_match_reference_and_preserve_stream_contract() {
         assert!(stream.process(&[f32::NAN], &mut Vec::new()).is_err());
         let short = render(&mut stream, &samples[..17], 3);
         let expected_short = floats(fixtures.join(format!("{name}-short.f32")));
+        assert_eq!(short.len(), expected_short.len());
         assert!(short
             .iter()
             .zip(expected_short)
@@ -119,8 +120,8 @@ fn real_presets_match_reference_and_preserve_stream_contract() {
         }
         elapsed.sort_by(f64::total_cmp);
         println!(
-            "{name}: parity peak={peak:.3e} rms={rms:.3e}; median={:.3} ms, p95={:.3} ms ({}-sample hop)",
-            elapsed[elapsed.len() / 2], elapsed[136], hop
+            "{name}: parity peak={peak:.3e} rms={rms:.3e}; median={:.3} ms, p95={:.3} ms, {:.2}x real time ({}-sample hop)",
+            elapsed[elapsed.len() / 2], elapsed[136], hop as f64 / 48.0 / elapsed[elapsed.len() / 2], hop
         );
     }
 }
@@ -148,7 +149,8 @@ fn cli_matches_reference_and_keeps_default() {
         wav.write_sample(sample * (32768.0 / 32767.0)).unwrap();
     }
     wav.finalize().unwrap();
-    for name in ["mix90", "sala75"] {
+    for preset in FastEnhancerPreset::ALL {
+        let name = preset.name();
         let output = fixtures.join(format!("cli-{name}.wav"));
         let run = Command::new(bin)
             .args(["--fastenhancer", name, "--fastenhancer-model"])

@@ -14,7 +14,7 @@ FastEnhancer is not part of the WASM build.
    for your OS and architecture. Set ORT_DYLIB_PATH to the absolute path of
    the trusted library: onnxruntime.dll on Windows, libonnxruntime.so on Linux,
    or libonnxruntime.dylib on macOS.
-2. Get the ONNX weights from [FastEnhancer Students v1.3.0](https://github.com/hernan-lc/fastenhancer-students/releases/tag/v1.3.0).
+2. Get the ONNX weights from [FastEnhancer Students v1.4.0](https://github.com/hernan-lc/fastenhancer-students/tree/ce43457df4972d99a1b379c1e97b5c6000712c89/weights).
    The loader verifies the selected file against the pinned SHA-256. Weights
    are not distributed with this crate and .pth checkpoints are not supported.
 
@@ -24,10 +24,11 @@ Enable the fastenhancer feature and choose a matching preset and model path:
 
 ~~~sh
 cargo run --locked --release --features fastenhancer -- \
-  --fastenhancer sala75 --fastenhancer-model models/sala75.onnx input.wav output.wav
+  --fastenhancer tono9 --fastenhancer-model models/tono9.onnx input.wav output.wav
 ~~~
 
-Use mix90 for the earlier dereverberation preset, medium-speech-v9 for less
+Start with tono9 for noisy speech and reverberant rooms. Compare sala75
+for the previous generation. Use mix90 for the earlier dereverberation preset, medium-speech-v9 for less
 dereverberation, or tiny, base, and small for lower CPU use. rts and dry
 are historical experiments; the latter can produce peaks above full scale.
 The existing --preset, --model, and other RNNoise controls remain separate.
@@ -48,7 +49,7 @@ sample. When continuing with a new stream, call reset.
 use nnnoiseless::{FastEnhancer, FastEnhancerPreset};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut model = FastEnhancer::from_path(FastEnhancerPreset::Sala75, "models/sala75.onnx")?;
+    let mut model = FastEnhancer::from_path(FastEnhancerPreset::Tono9, "models/tono9.onnx")?;
     let mut output = Vec::new();
     for chunk in [0.0_f32; 1379].chunks(480) {
         model.process(chunk, &mut output)?;
@@ -63,7 +64,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Presets | Hop | Output alignment delay | Hop + delay |
 |---|---:|---:|---:|
 | tiny, base, small | 512 samples | 512 samples (10.67 ms) | 1024 samples (21.33 ms) |
-| sala75, mix90, medium-speech-v9, rts, dry | 320 samples | 704 samples (14.67 ms) | 1024 samples (21.33 ms) |
+| tono9, sala75, mix90, medium-speech-v9, rts, dry | 320 samples | 704 samples (14.67 ms) | 1024 samples (21.33 ms) |
 
 The last column is the model's latency budget including one hop, not
 a measured device latency. Callback scheduling, buffering, audio drivers,
@@ -71,8 +72,8 @@ and per-hop inference add their own costs.
 
 ## Reproduce the reference tests
 
-Use a separate v1.3.0 model checkout pinned to 72bcffaff1779835cd499dd515b21c40a983a5f6.
-Install numpy and onnxruntime in an isolated Python environment, then
+Use a separate v1.4.0 model checkout pinned to ce43457df4972d99a1b379c1e97b5c6000712c89.
+Install numpy==2.5.5 and onnxruntime==1.32.0 in an isolated Python environment, then
 generate synthetic reference fixtures with the upstream streaming runner:
 
 ~~~sh
@@ -80,16 +81,36 @@ python scripts/verify_fastenhancer.py /path/to/fastenhancer-students /tmp/fasten
 export FASTENHANCER_MODELS=/path/to/fastenhancer-students/weights
 export FASTENHANCER_FIXTURES=/tmp/fastenhancer-fixtures
 cargo test --locked --features fastenhancer --test fastenhancer
-cargo test --locked --release --features fastenhancer --test fastenhancer -- --ignored --nocapture
+cargo test --locked --release --features fastenhancer --test fastenhancer -- --ignored --nocapture --test-threads=1
 ~~~
 
 The last command checks every pinned graph against the upstream Python
-runner, including partial hops, reset, causal prefix output, silence, and
+runner (peak absolute error below 1e-5), including partial hops, reset, causal prefix output, silence, and
 peak bounds on the synthetic fixture. It reports median and p95 per-hop
 time with one inference thread. This does not replicate the training
 corpus benchmarks or guarantee that arbitrary input will never clip.
 
-### Windows reference run
+### Linux reference run
+
+AMD BC-250, Linux x86-64, release build, ONNX Runtime 1.32.0 CPU,
+one inference thread. Each graph matched Python exactly on 24,013 samples.
+These are synthetic steady-state timings on a shared machine, with 16
+warm-up hops and 144 timed hops. Speed divides the hop duration by median
+processing time. It excludes startup, final flush and device I/O.
+
+| Preset | Median per hop | p95 per hop | Speed vs real time |
+|---|---:|---:|---:|
+| tiny | 0.850 ms | 1.080 ms | 12.55× |
+| base | 1.493 ms | 1.977 ms | 7.14× |
+| small | 1.694 ms | 2.387 ms | 6.30× |
+| tono9 | 3.663 ms | 4.154 ms | 1.82× |
+| sala75 | 3.596 ms | 4.276 ms | 1.85× |
+| mix90 | 3.595 ms | 3.891 ms | 1.85× |
+| medium-speech-v9 | 3.540 ms | 3.747 ms | 1.88× |
+| rts | 3.633 ms | 4.403 ms | 1.84× |
+| dry | 3.740 ms | 4.245 ms | 1.78× |
+
+### Earlier Windows reference run (v1.3.0)
 
 AMD BC-250, Windows 11 x64, Rust release build, ONNX Runtime 1.32.0 CPU
 provider, one inference thread. Each row measures 144 hops after 16

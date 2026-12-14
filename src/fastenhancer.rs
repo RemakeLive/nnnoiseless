@@ -13,14 +13,14 @@ pub const FASTENHANCER_SAMPLE_RATE: u32 = 48_000;
 
 macro_rules! presets {
     ($($variant:ident, $name:literal, $hash:literal, $hop:literal, $delay:literal, $caches:literal;)+) => {
-        /// FastEnhancer Students models from release v1.3.0, each pinned by SHA-256.
+        /// FastEnhancer Students models from release v1.4.0, each pinned by SHA-256.
         #[derive(Clone, Copy, Debug, Eq, PartialEq)]
         pub enum FastEnhancerPreset {
             $(#[doc = concat!("The ", $name, " export.")] $variant,)+
         }
         impl FastEnhancerPreset {
             /// All supported exports, in order of increasing model size.
-            pub const ALL: [Self; 8] = [$(Self::$variant,)+];
+            pub const ALL: [Self; 9] = [$(Self::$variant,)+];
             /// The CLI name and model filename stem.
             pub const fn name(self) -> &'static str {
                 match self { $(Self::$variant => $name,)+ }
@@ -57,6 +57,7 @@ presets! {
     Tiny, "tiny", "e1cbd1ee493dd5ee3a2168925b197769d8a287cc5bfd403a1961bf92769af81e", 512, 512, 4;
     Base, "base", "1875884b9643d5e41024cd108cf180a6223e7a499d3252f03fd9afa9d8ea703d", 512, 512, 5;
     Small, "small", "02986810bd4ecfa0b1faf3d69cf874739068ab8579f6e8ebf0671cd102f0bf86", 512, 512, 5;
+    Tono9, "tono9", "6719406c2cf523446a444d626dd18c16aa0a6ee699849122b991ee9b911f70c8", 320, 704, 6;
     Sala75, "sala75", "043dc8e21cfeb628b98477514e0b51d46536a5dcbab847ab3dbcd9639bc83320", 320, 704, 6;
     Mix90, "mix90", "5ccb219e92ca15ec3226d8f89745ef89f4c2abc4bf71465c1fd123ec9bf8b7e6", 320, 704, 6;
     SpeechV9, "medium-speech-v9", "215aa4308321ffb2d5beb08320df4e6b2570033dd9b52b7f80fd666d812da315", 320, 704, 6;

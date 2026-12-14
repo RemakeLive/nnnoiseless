@@ -6,7 +6,7 @@ import sys
 import numpy as np
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("students", type=Path, help="FastEnhancer Students v1.3.0 checkout")
+parser.add_argument("students", type=Path, help="FastEnhancer Students v1.4.0 checkout")
 parser.add_argument("output", type=Path)
 args = parser.parse_args()
 sys.path.insert(0, str(args.students.resolve() / "scripts"))

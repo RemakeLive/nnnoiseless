@@ -30,13 +30,14 @@ These are speech enhancement models trained on the
 [Inworld Voice Isolator](https://github.com/inworld-ai/voice-isolator) as the
 distillation reference. They are **not** native RNNoise models. They cannot
 be loaded by `nnnoiseless --model`, `RnnModel`, or the Hush backend.
-Use the [FastEnhancer feature and CLI](fastenhancer.md) to run the eight
-pinned ONNX exports, including `mix90` and `sala75`. The research weights
+Use the [FastEnhancer feature and CLI](fastenhancer.md) to run the nine
+pinned ONNX exports, including `tono9` and `sala75`. The research weights
 below remain separate from the crate.
 
 | Model | Choose it for | Watch out for |
 | --- | --- | --- |
-| `sala75` | Best published balance of room dereverberation and voice preservation | Higher CPU cost than tiny/base/small |
+| **`tono9`** | Recommended for noisy speech, echo tails and pauses | Voice Isolator still scores higher on room DNSMOS |
+| `sala75` | Previous generation of room dereverberation | Higher CPU cost than tiny/base/small |
 | `mix90` | Earlier strong room dereverberation | More attenuation of reverberant speech than sala75 |
 | `medium-speech-v9` | Noisy speech from a close microphone | Leaves more reverberation than sala75 or mix90 |
 | `tiny`, `base`, `small` | Lower CPU use | Less room dereverberation |
@@ -84,7 +85,7 @@ ONNX archive. It expects normalized mono float32 samples at 16 kHz and
 uses 160-sample frames. The bundle is downloaded separately and is not
 interchangeable with a FastEnhancer ONNX file.
 
-[student-source]: https://github.com/hernan-lc/fastenhancer-students/tree/19170318047a4a26860a0024a7b76313d1b5bcc1
+[student-source]: https://github.com/hernan-lc/fastenhancer-students/tree/ce43457df4972d99a1b379c1e97b5c6000712c89
 
 [student-release]: https://github.com/nglmercer/nnnoiseless/releases/tag/fastenhancer-students-48k-v1
 [p257]: https://github.com/hernan-lc/fastenhancer-students/releases/download/v1.0.0/strict-p257.json
