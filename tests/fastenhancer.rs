@@ -65,8 +65,19 @@ fn real_presets_match_reference_and_preserve_stream_contract() {
             .process(&samples[..hop * 8 + 17], &mut prefix)
             .unwrap();
         assert!(!prefix.is_empty());
+        // Another instance running between chunks must have independent caches.
+        let mut other =
+            FastEnhancer::from_path(preset, models.join(format!("{name}.onnx"))).unwrap();
+        let silent = render(&mut other, &vec![0.0; 4 * hop + 1], hop - 1);
+        assert!(silent.iter().all(|&x| x == 0.0), "{name}: silence");
+        let mut interleaved = prefix.clone();
+        stream
+            .process(&samples[hop * 8 + 17..], &mut interleaved)
+            .unwrap();
+        stream.finish(&mut interleaved).unwrap();
         stream.reset();
         let actual = render(&mut stream, &samples, 113);
+        assert_eq!(actual, interleaved, "{name}: independent streams");
         assert_eq!(prefix, actual[..prefix.len()], "{name}: causality/chunking");
         assert!(stream.process(&[0.0], &mut Vec::new()).is_err());
 
@@ -96,7 +107,7 @@ fn real_presets_match_reference_and_preserve_stream_contract() {
         stream.reset();
         assert!(render(&mut stream, &[], 1).is_empty());
         stream.reset();
-        let silent = render(&mut stream, &vec![0.0; 4 * hop + 1], hop - 1);
+        let silent = render(&mut stream, &vec![0.0; 4 * hop + 1], hop);
         assert!(silent.iter().all(|&x| x == 0.0), "{name}: silence");
 
         // A bounded synthetic speech/noise fixture, not a universal clipping guarantee.
@@ -177,6 +188,15 @@ fn cli_matches_reference_and_keeps_default() {
     }
 
     let bad_output = fixtures.join("cli-bad-model.wav");
+    let mut bytes = fs::read(models.join("tono9.onnx")).unwrap();
+    bytes[0] ^= 1;
+    let corrupted = fixtures.join("corrupted.onnx");
+    fs::write(&corrupted, bytes).unwrap();
+    let error = FastEnhancer::from_path(FastEnhancerPreset::Tono9, corrupted)
+        .err()
+        .expect("reject a one-bit change");
+    assert!(error.to_string().contains("SHA-256 mismatch"));
+
     let result = Command::new(bin)
         .args(["--fastenhancer", "mix90", "--fastenhancer-model"])
         .arg(models.join("sala75.onnx"))
