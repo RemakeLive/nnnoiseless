@@ -50,7 +50,8 @@ export function useClip(settings: Settings) {
   const level = ref(snr >= -6 && snr <= 24 ? Math.round(snr * 2) / 2 : 6);
   const requestedSeed = Number(params.get('seed') || defaultSeed);
   const seed = ref(Number.isInteger(requestedSeed) && requestedSeed >= 1 && requestedSeed <= 999999 ? requestedSeed : defaultSeed);
-  const renderer = ref<Renderer>(params.get('mix') === 'legacy' ? 'legacy' : 'recorded');
+  const mix = params.get('mix');
+  const renderer = ref<Renderer>(mix === 'legacy' || mix === 'synthetic' ? mix : 'recorded');
   const fallback = ref(false);
   const noise = shallowRef<Float32Array | null>(null);
   const achieved = ref<number | null>(null);
@@ -72,7 +73,7 @@ export function useClip(settings: Settings) {
     url.searchParams.set('scene', scene.value);
     url.searchParams.set('snr', String(level.value));
     url.searchParams.set('seed', String(seed.value));
-    url.searchParams.set('mix', fallback.value ? 'legacy' : renderer.value);
+    url.searchParams.set('mix', fallback.value ? 'synthetic' : renderer.value);
     history.replaceState(history.state, '', url);
   }
 
@@ -115,7 +116,7 @@ export function useClip(settings: Settings) {
         } catch {
           if (signal.aborted) return;
           fallback.value = true;
-          options.renderer = 'legacy';
+          options.renderer = 'synthetic';
         }
         if (signal.aborted) return;
         const mix = renderScene(clean, options, bank);

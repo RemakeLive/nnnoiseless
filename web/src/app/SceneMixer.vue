@@ -33,7 +33,7 @@ watch([voice, scene, level, renderer, seed, () => props.engine, () => props.fall
 async function share() {
   const query = new URLSearchParams({
     voice: voice.value, scene: scene.value, seed: String(seed.value), snr: String(level.value),
-    mix: props.fallback ? 'legacy' : renderer.value, engine: props.engine,
+    mix: props.fallback ? 'synthetic' : renderer.value, engine: props.engine,
   });
   const url = localizedHref('./index.html?' + query);
   try {
@@ -82,7 +82,7 @@ async function share() {
           {{ t('studio.mixer.take') }}
         </button>
         <button id="renderer" class="link-button" type="button" :disabled="clean || !ready"
-          @click="fallback ? $emit('retry') : renderer = renderer === 'recorded' ? 'legacy' : 'recorded'">
+          @click="fallback ? $emit('retry') : renderer = renderer === 'recorded' ? 'synthetic' : 'recorded'">
           {{ t(fallback ? 'studio.mixer.retry' : renderer === 'recorded' ? 'studio.mixer.legacy' : 'studio.mixer.recorded') }}
         </button>
       </div>

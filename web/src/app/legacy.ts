@@ -1,4 +1,4 @@
-// Original synthesizer retained for comparison and offline recovery.
+// Preserve the original audio and calibration for shared mix=legacy links.
 import type { Scene } from './scenes';
 
 const rate = 48000;

@@ -341,7 +341,7 @@ onMounted(async () => {
         · <span id="badge-version">{{ engineVersion }}</span> · <span id="badge-isa">{{ engineIsa }}</span>
       </span>
       <span id="credits" :hidden="!isSample"><span>{{ t('studio.footer.generatedSpeech') }}</span> · <a id="voice-model" :href="voiceModelUrl">{{ voice.model }} ↗</a><template v-if="noise"> ·
-          <span>{{ t(fallback || renderer === 'legacy' ? 'studio.mixer.synthetic' : 'studio.mixer.field') }}</span> ·
+          <span>{{ t(fallback || renderer !== 'recorded' ? 'studio.mixer.synthetic' : 'studio.mixer.field') }}</span> ·
           <a href="./noise/credits.json">{{ t('studio.mixer.credits') }}</a>
         </template></span>
     </footer>

@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
 const folder = process.argv[2];
-if (folder) await mkdir(folder, {recursive: true});
+if (folder) await mkdir(join(folder, 'probes'), {recursive: true});
 const manifest = JSON.parse(await readFile('public/noise/credits.json'));
 for (const [name, clip] of Object.entries(manifest.clips)) {
   assert.ok(manifest.sources[clip.source].url);
@@ -42,15 +42,33 @@ try {
     const threshold = measure(blocks, new Float32Array(blocks.length).fill(.25));
     check(threshold.background === 1920 * .25 ** 2 && threshold.pauseRms === .25, '20 ms / -35 dB gate');
     check(!measure(blocks.fill(.0002), blocks).voice, '-70 dBFS gate');
-    for (const scene of scenes.slice(0,4)) {
-      const opts = { scene, seed:732, snr:6, renderer:'recorded' };
-      const tone = new Float32Array(rate * 4).map((_,i) => .5 * Math.sin(i * .05));
+    const current = ['synthetic', 'recorded'];
+    const backgrounds = scenes.filter(scene => scene !== 'clean');
+    const tone = new Float32Array(rate * 6).map((_,i) => .5 * Math.sin(i * .05));
+    for (const scene of backgrounds) for (const renderer of current) for (const seed of [731,732]) {
+      const opts = { scene, seed, snr:6, renderer };
+      if (renderer === 'synthetic') check(!assets(opts).length, 'unexpected download');
       const a = renderScene(tone, opts, bank);
-      const b = renderScene(tone.subarray(0, rate * 2), opts, bank);
-      const scale = b.noiseGain * b.gain / (a.noiseGain * a.gain);
-      check(b.noise.every((x,i) => Math.abs(x - a.noise[i] * scale) < 2e-7), 'shared timeline ' + scene);
+      // A deliberately opposed voice cancels almost all of the mixed signal.
+      const opposed = a.noise.map(x => -2 * x);
+      const cancelled = renderScene(opposed, {...opts, snr:0}, bank);
+      check(peak(cancelled.noise) <= .95 && peak(cancelled.samples) < 1e-6, 'solo headroom');
+      for (const n of [0, 37, 12001, 96000, 238273]) {
+        const silence = new Float32Array(n);
+        check(renderScene(silence, opts, bank).samples === silence, 'silence');
+        const b = renderScene(tone.subarray(0,n), opts, bank);
+        check(b.samples.length === n && b.samples.every(Number.isFinite), 'short');
+        if (!n) continue;
+        const scale = b.noiseGain * b.gain / (a.noiseGain * a.gain);
+        check(b.noise.every((x,i) => Math.abs(x - a.noise[i] * scale) < 2e-7), 'shared timeline ' + renderer + scene + n);
+      }
+      for (const snr of [-6,3.5,24]) {
+        const mix = renderScene(tone, {...opts,snr}, bank);
+        check(Math.abs(mix.achieved - snr) < .001 && peak(mix.samples) <= .95 && peak(mix.noise) <= .95, 'fine SNR');
+      }
     }
     const save = async (name, samples, scale = 1) => {
+      check(peak(samples) * scale <= 1, 'clipping ' + name);
       const pcm = Int16Array.from(samples, v => Math.round(v * scale * 32767));
       const header = new Uint8Array(44 + pcm.byteLength);
       const data = new DataView(header.buffer);
@@ -63,14 +81,29 @@ try {
       for (let i = 0; i < header.length; i += 16384) str += String.fromCharCode(...header.subarray(i, i + 16384));
       await window.save(name + '.wav', btoa(str));
     };
+    // Match overall RMS within each set, leaving headroom for the sharpest transients.
+    const matched = async (names, stems) => {
+      const rms = stems.map(x => Math.sqrt(power(x) / x.length));
+      const target = Math.min(.08, ...stems.map((x,i) => .94 * rms[i] / peak(x)));
+      for (const [i,x] of stems.entries()) await save(names[i], x, target / rms[i]);
+    };
+    if (window.save) {
+      // Fixed-duration noise only, independent of the speech and its activity gate.
+      const carrier = new Float32Array(rate * 8).fill(.1);
+      const renderers = ['legacy', ...current];
+      for (const scene of backgrounds) for (const seed of [731,732,12791,12792,423663,423664,999998,999999]) {
+        await matched(renderers.map(r => ['probes/' + scene, seed, r].join('-')),
+          renderers.map(renderer => renderScene(carrier, {scene, seed, renderer, snr:6}, bank).noise));
+      }
+    }
     const rows = [];
     for (const { id } of catalog) {
       const voice = await decode('audio/' + id + '.wav');
       const original = voice.slice();
       check(renderScene(voice, {scene:'clean'}, {}).samples === voice, 'clean');
-      for (const scene of scenes.slice(0, 4)) {
-        let first;
-        for (const renderer of ['legacy', 'recorded']) for (const seed of renderer === 'recorded' ? [731,732] : [731]) {
+      for (const scene of backgrounds) {
+        const first = {};
+        for (const renderer of ['legacy', ...current]) for (const seed of renderer === 'legacy' ? [731] : [731,732]) {
           for (const snr of [15,6,0]) {
             const options = { scene, seed, snr, renderer };
             const selected = Object.fromEntries(assets(options).map(key => [key, bank[key]]));
@@ -81,15 +114,16 @@ try {
             const max = peak(samples);
             check(samples.length === voice.length && max <= .95 && max > .01 && noise.every(Number.isFinite), id + scene);
             check(samples.every((x,i) => Math.abs(x - dry[i] - noise[i]) < 2e-7), 'stem sum');
-            if (renderer === 'recorded') check(Math.abs(snr - measured) < .2, 'SNR');
+            if (renderer !== 'legacy') check(Math.abs(snr - measured) < .001 && peak(noise) <= .95, 'SNR or solo peak');
+            else check(Math.abs(snr - 10 * Math.log10(power(dry) / power(noise))) < .001, 'legacy SNR');
             rows.push({ id, ...options, measured, gain, noiseGain, rate, duration: voice.length / rate,
               peak: max, clipped: samples.filter(x => Math.abs(x) >= 1).length, pauseRms: active.pauseRms });
             if (snr !== 6) continue;
-            if (renderer === 'recorded') {
+            if (renderer !== 'legacy') {
               const repeat = renderScene(voice, options, selected);
               check(samples.every((x,i) => x === repeat.samples[i]), 'repeat');
-              if (first) check(samples.some((x,i) => x !== first[i]), 'same take');
-              first = samples;
+              if (first[renderer]) check(samples.some((x,i) => x !== first[renderer][i]), 'same take');
+              first[renderer] = samples;
             }
             if (window.save && ['en-us','es-mx','ja'].includes(id) && seed === 731) {
               const base = [id, scene, renderer].join('-');
@@ -97,43 +131,30 @@ try {
             }
           }
         }
-        for (const n of [0, 37, 12001, 96000]) {
-          const signal = new Float32Array(n);
-          const opts = { scene, seed: 731, snr: 6, renderer: 'recorded' };
-          check(renderScene(signal, opts, bank).samples.every(x => x === 0), 'silence');
-          const tone = signal.map((_,i) => .5 * Math.sin(i * .05));
-          const short = renderScene(tone, opts, bank);
-          check(short.samples.length === n && short.samples.every(Number.isFinite), 'short');
-        }
         if (window.save && ['en-us','es-mx','ja'].includes(id)) {
-          // Match active SNR for the listening test, then match whole-clip RMS
-          // with the same peak ceiling. Legacy normally uses whole-clip SNR.
-          const opts = {scene, seed:731, snr:6, renderer:'legacy'};
-          const correction = 6 - renderScene(voice,opts,bank).achieved;
-          const pair = [renderScene(voice,{...opts,snr:6 + correction},bank),
-                        renderScene(voice,{...opts,renderer:'recorded'},bank)];
-          const rms = pair.map(m => Math.sqrt(power(m.samples) / voice.length));
-          const target = Math.min(...pair.map((m,i) => .94 * rms[i] / peak(m.samples)));
-          for (const [i,m] of pair.entries()) {
-            check(Math.abs(m.achieved - 6) < .01, 'matched SNR');
-            await save(id + '-' + scene + '-' + i, m.samples, target / rms[i]);
-          }
+          const seed = id === 'ja' ? 732 : 731;
+          const pair = current.map(renderer => renderScene(voice,{scene,seed,snr:6,renderer},bank));
+          const names = pair.map((_,i) => [id, scene, i].join('-'));
+          await matched([...names, ...names.map(name => name + '-solo')],
+            [...pair.map(m => m.samples), ...pair.map(m => m.noise)]);
         }
       }
       check(voice.every((x,i) => x === original[i]), 'mutated input');
     }
     return rows;
   },manifest);
-  assert.equal(report.length, 468);
-  const mixes = report.filter(r => r.renderer === 'recorded');
-  console.log(mixes.length, 'recorded, 156 legacy and 13 clean controls. Worst active SNR error (dB)',
-    Math.max(...mixes.map(row => Math.abs(row.measured - row.snr))), 'peak', Math.max(...mixes.map(row => row.peak)));
+  for (const renderer of ['synthetic','recorded','legacy']) {
+    const mixes = report.filter(r => r.renderer === renderer);
+    assert.equal(mixes.length, renderer === 'legacy' ? 156 : 312);
+    console.log(mixes.length, renderer, 'worst active SNR error (dB)',
+      Math.max(...mixes.map(row => Math.abs(row.measured - row.snr))), 'peak', Math.max(...mixes.map(row => row.peak)));
+  }
   if (folder) {
     const blind = join(folder,'blind');
     await mkdir(blind, {recursive:true});
     await writeFile(join(folder,'measurements.json'),JSON.stringify(report,null,2));
-    const order = report.filter(r => r.renderer === 'recorded' && r.seed === 731 && r.snr === 6 &&
-      ['en-us','es-mx','ja'].includes(r.id)).map(r => ({ file:r.id + '-' + r.scene, a:randomInt(2) }));
+    const order = report.filter(r => r.renderer === 'recorded' && r.seed === (r.id === 'ja' ? 732 : 731) && r.snr === 6 &&
+      ['en-us','es-mx','ja'].includes(r.id)).map(r => ({ file:r.id + '-' + r.scene, seed:r.seed, a:randomInt(2) }));
     for (let i = order.length - 1; i > 0; i--) {
       const j = randomInt(i+1);
       [order[i],order[j]] = [order[j],order[i]];
@@ -142,8 +163,8 @@ try {
     const session = createHash('sha256').update(JSON.stringify(order)).digest('hex').slice(0,16);
     const template = (await readFile('tests/listening.html','utf8')).replace('SESSION_ID',session);
     for (const [i,{file,a}] of order.entries()) {
-      for (const [name, take] of [['A',a],['B',1-a]]) {
-        await writeFile(join(blind,i+name+'.wav'),await readFile(join(folder,file+'-'+take+'.wav')));
+      for (const [name, take] of [['A',a],['B',1-a]]) for (const suffix of ['.wav','-solo.wav']) {
+        await writeFile(join(blind,i+name+suffix),await readFile(join(folder,file+'-'+take+suffix)));
       }
     }
     await writeFile(join(blind,'index.html'),template);
@@ -155,8 +176,11 @@ try {
     await page.goto(server.resolvedUrls.local[0] + 'blind/index.html?pair=9');
     await page.click('#a');
     await page.waitForFunction(() => Number(document.querySelector('#seek').value) > .1);
+    await page.click('#solo');
+    await page.waitForSelector('#solo[aria-pressed=true]');
     await page.click('#b');
     await page.waitForFunction(() => Number(document.querySelector('#seek').value) > .25);
+    await page.click('#solo');
     for (let i=0; i<3; i++) await page.check('input[name="' + i + '"][value=I]');
     await page.click('[type=submit]');
     await page.reload();

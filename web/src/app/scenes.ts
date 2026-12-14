@@ -1,15 +1,17 @@
-import { syntheticNoise } from './legacy';
+import { syntheticNoise as legacyNoise } from './legacy';
+import { rate, syntheticNoise } from './synthetic';
+
+export { rate };
 
 export const scenes = ['fan', 'typing', 'rain', 'traffic', 'clean'] as const;
 export type Scene = typeof scenes[number];
-export type Renderer = 'recorded' | 'legacy';
-export const rate = 48000;
+export type Renderer = 'recorded' | 'synthetic' | 'legacy';
 export const defaultSeed = 731;
 export type MixOptions = { scene: Scene; seed: number; snr: number; renderer: Renderer };
 export type Samples = Record<string, Float32Array>;
 
 export function assets({ scene, seed, renderer }: MixOptions): string[] {
-  if (renderer === 'legacy') return [];
+  if (renderer !== 'recorded') return [];
   switch (scene) {
     case 'fan': return [seed % 2 ? 'desk' : 'laptop'];
     case 'rain': return [seed % 2 ? 'shower' : 'window', 'drop', 'drip'];
@@ -142,19 +144,24 @@ export function renderScene(speech: Float32Array, options: MixOptions, sounds: S
   const clean = { samples: speech, noise: null, gain: 1, noiseGain: 0, achieved: null, peak: 0 };
   if (scene === 'clean' || !speech.length) return clean;
   const legacy = renderer === 'legacy';
-  const noise = legacy ? syntheticNoise(scene, speech.length, seed) : recording(speech.length, options, sounds);
+  const noise = renderer === 'recorded' ? recording(speech.length, options, sounds)
+    : (legacy ? legacyNoise : syntheticNoise)(scene, speech.length, seed);
   const active = measure(speech, noise);
   if (!active.voice || !active.background) return clean;
   const energy = (x: Float32Array) => x.reduce((sum, v) => sum + v * v, 0);
   const ratio = legacy ? energy(speech) / energy(noise) : active.voice / active.background;
   const noiseGain = Math.sqrt(ratio) * 10 ** (-snr / 20);
   const samples = new Float32Array(speech.length);
-  let peak = 0;
+  let peak = 0, soloPeak = 0;
   for (let i = 0; i < samples.length; i++) {
-    samples[i] = speech[i] + noise[i] * noiseGain;
+    const background = noise[i] * noiseGain;
+    samples[i] = speech[i] + background;
     peak = Math.max(peak, Math.abs(samples[i]));
+    soloPeak = Math.max(soloPeak, Math.abs(background));
   }
-  const gain = peak > .95 ? .95 / peak : 1;
+  // A speech transient can cancel a peak that is audible in Noise only.
+  const loudest = legacy ? peak : Math.max(peak, soloPeak);
+  const gain = loudest > .95 ? .95 / loudest : 1;
   for (let i = 0; i < samples.length; i++) {
     samples[i] *= gain;
     noise[i] *= noiseGain * gain;

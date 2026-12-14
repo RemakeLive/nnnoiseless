@@ -83,9 +83,11 @@ Choose fan, keyboard, rain or traffic. The browser fetches the required
 background. **New take** varies the events. **Clean** bypasses the mixer.
 Presets target +15, +6 and 0 dB SNR during active speech. Fine-tune by
 0.5 dB and compare the target to the measured value. **Use synthetic**
-restores the original whole-clip calibration. **Copy mix link** shares a
-reproducible example. See [Studio noise scenes](../docs/noise-scenes.md)
-for the calibration, listening test and preparation script.
+generates the selected scene locally without downloading noise samples.
+Switch back with **Use recordings** at the same listening position and SNR.
+**Copy mix link** shares a reproducible example. See
+[Studio noise scenes](../docs/noise-scenes.md) for the calibration,
+acoustic comparison, listening test and preparation script.
 
 Use **Original** (Alt+A) and **Denoised** (Alt+B) to switch at the same timestamp.
 Click the waveform or scrub the timeline to seek. **Open audio** loads your
