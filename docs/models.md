@@ -23,28 +23,34 @@ derived weights. Do not mirror or repackage them until that review is
 complete. See [training](training.md) for provenance and
 [model results](model-results.md) for holdout results and failure cases.
 
-## FastEnhancer Students (separate 48 kHz runtime)
+## FastEnhancer Students (opt-in 48 kHz backend)
 
 These are speech enhancement models trained on the
 [FastEnhancer architecture](https://github.com/aask1357/fastenhancer), with
 [Inworld Voice Isolator](https://github.com/inworld-ai/voice-isolator) as the
 distillation reference. They are **not** native RNNoise models. They cannot
 be loaded by `nnnoiseless --model`, `RnnModel`, or the Hush backend.
+Use the [FastEnhancer feature and CLI](fastenhancer.md) to run the eight
+pinned ONNX exports, including `mix90` and `sala75`. The research weights
+below remain separate from the crate.
 
 | Model | Choose it for | Watch out for |
 | --- | --- | --- |
-| `medium-speech-v9` | Noisy speech from a close microphone | Leaves more reverberation than the other two |
+| `sala75` | Best published balance of room dereverberation and voice preservation | Higher CPU cost than tiny/base/small |
+| `mix90` | Earlier strong room dereverberation | More attenuation of reverberant speech than sala75 |
+| `medium-speech-v9` | Noisy speech from a close microphone | Leaves more reverberation than sala75 or mix90 |
+| `tiny`, `base`, `small` | Lower CPU use | Less room dereverberation |
 | `rts` | A balance of speech preservation and reverberation reduction | Lower mean SI-SDR than v9 on the dry VoiceBank-DEMAND test split |
 | `dry` | Stronger reverberation reduction | Can attenuate speech more and exceed full scale |
 
-Use ONNX Runtime for inference. The streaming graphs process mono float32
+Use ONNX Runtime for inference. The three legacy bundle graphs process mono float32
 audio at 48 kHz in 320-sample hops, with six explicit state tensors per
 instance and an alignment delay of 704 samples (about 14.7 ms). Keep
 input and output state paired. Reset it on stream boundaries. The
 `.pth` files are training checkpoints, not deployment models; do not
 deserialize untrusted checkpoints.
 
-Download the [FastEnhancer Students bundle][student-release]. It includes
+The older [three-model research bundle][student-release] is available for comparison. It includes
 the three ONNX graphs, their PyTorch checkpoints, a Python inference example,
 a model card, the license notices, and SHA-256 checksums. From the extracted
 bundle, verify the weights and run inference:
