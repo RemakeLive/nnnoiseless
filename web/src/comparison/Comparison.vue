@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 import { locale, localizedHref, t } from '../i18n';
+import SectionNav from '../SectionNav.vue';
+import { useSections } from '../sections';
 import MotionButton from '../MotionButton.vue';
 import { useMotion } from '../motion';
 import LanguagePicker from '../LanguagePicker.vue';
@@ -13,6 +15,14 @@ import { datasets } from './platforms';
 import published from './published.json';
 import { count, httpsSource, localModelName } from './ui';
 import type { createMotion } from './motion';
+
+const chapters = computed(() => [
+  { id: 'frontier', label: t('frontier.label') },
+  { id: 'explorer', label: t('research.bench.title') },
+  { id: 'published', label: t('research.published.title') },
+  { id: 'methodology', label: t('research.method.title') },
+]);
+const { active, progress } = useSections(['main', 'frontier', 'measurements', 'explorer', 'published', 'methodology']);
 
 const summary = [
   { key: 'engines', value: datasets.rust.length, description: 'RNNoise, Hush + FastEnhancer' },
@@ -67,7 +77,7 @@ async function startMotion(): Promise<void> {
   if (!mounted || reduced.value || motion) return;
   motion = createMotion(reduced);
   if (scope.value) motion.intro(scope.value);
-  const charts = main.value?.querySelectorAll<HTMLElement>('.local-chart, .evidence-card');
+  const charts = main.value?.querySelectorAll<HTMLElement>('.local-chart, .evidence-card, .dimension, .section-intro, .limits');
   if (!charts) return;
   if (typeof IntersectionObserver !== 'function') {
     charts.forEach(draw);
@@ -96,9 +106,6 @@ watch(reduced, value => {
 onMounted(() => {
   mounted = true;
   loadMotion();
-  // Vue renders the anchor targets after the browser first parses the document.
-  const fragment = location.hash.slice(1);
-  if (fragment) document.getElementById(fragment)?.scrollIntoView();
 });
 onBeforeUnmount(() => {
   mounted = false;
@@ -129,6 +136,10 @@ onBeforeUnmount(() => {
         <p class="hero-deck">{{ t('research.hero.description') }}</p>
         <div class="hero-actions flex flex-wrap items-center gap-x-5 gap-y-3">
           <a class="primary-action" href="#frontier"><span>{{ t('research.hero.explore') }}</span> <span aria-hidden="true">↓</span></a>
+          <a class="tour-link" :href="localizedHref('./comparison.html?tour=wide')" hreflang="en">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9"/><path d="M8 5.8v8.4l6-4.2z"/></svg>
+            {{ t('research.hero.tour') }} <small>EN</small>
+          </a>
           <a class="text-link" href="#methodology"><span>{{ t('research.hero.how') }}</span> <span aria-hidden="true">↘</span></a>
         </div>
       </div>
@@ -165,6 +176,8 @@ onBeforeUnmount(() => {
       </article>
     </section>
 
+    <SectionNav :items="chapters" :active="active === 'measurements' ? 'frontier' : active"
+      :progress="progress" :label="t('research.nav.research')" :top-label="t('research.nav.top')"/>
     <Frontier />
     <LocalBench @draw="draw" />
     <PublishedEvidence />

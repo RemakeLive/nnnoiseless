@@ -30,7 +30,10 @@ export function createMotion(preference: { readonly value: boolean }) {
       });
     },
     draw(root: Element): void {
-      run(root, '.bar', {
+      run(root, '.section-number, h2, .section-deck, li:not(.chart-row)', {
+        y: [14, 0], opacity: [.15, 1], duration: 480, delay: (_, i) => i * 60, ease: 'outCubic',
+      });
+      run(root, '.bar, .dimension-bar', {
         scaleX: [0.14, 1], duration: 420, delay: (_, i) => i * 42, ease: 'outCubic',
       });
       run(root, '.tradeoff-dot', {

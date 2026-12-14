@@ -16,9 +16,21 @@ the starting selection. RNNoise starts hidden unless requested with
 
 Select a name in the colored legend to inspect that model. The Pareto line
 and measurement bars follow the visible models. Switching metric, platform
-or language preserves your filters until reload. Open **All reported values**
+or language preserves your filters. Open **All reported values**
 to switch between five full tables, including the RNNoise baseline used to
 count wins.
+
+The chapter bar follows the section in view. Scrolling updates `section` in
+the URL without filling browser history. Copy the address to share a view.
+For example, `comparison.html?section=frontier&platform=wasm&score=narrow&model=small`
+opens the 16 kHz speech comparison with small selected. The link also
+preserves hidden models in `hide` and test bench choices in `condition` and
+`metric`. Existing links such as `#frontier` still work.
+
+**Watch tour** opens an English narrated demonstration. The tour uses the
+same scatter plot and the studio's RNNoise processing. See the
+[video instructions](../web/README.md#narrated-tour-and-video-export) to
+create a new recording or change the narration.
 
 At 48 kHz both BC-250 views also show a hollow Voice Isolator marker. Its
 horizontal position uses a separate [local ONNX CPU run](benchmarks/README.md#voice-isolator-overlay)

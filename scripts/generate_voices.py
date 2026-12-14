@@ -58,7 +58,7 @@ def phonemes(locale, text):
     return espeak.EspeakG2P(language)(text.replace("।", "."))[0]
 
 
-def render(session, vocab, row):
+def render(session, vocab, row, output=None):
     locale = row["id"]
     prefix, speed, sha = VOICES[locale]
     speaker = f"{prefix}_{row['voice'].lower()}"
@@ -81,7 +81,7 @@ def render(session, vocab, row):
     indices = np.flatnonzero(np.abs(speech) > peak * 0.002)
     speech = speech[indices[0]:indices[-1] + 1]
     pcm = np.round(np.pad(speech, int(RATE * 0.4)) * (27000 / peak)).astype("<i2")
-    output = WEB / "public/audio" / f"{locale}.wav"
+    output = output or WEB / "public/audio" / f"{locale}.wav"
     output.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(output), "wb") as audio:
         audio.setparams((1, 2, RATE, len(pcm), "NONE", ""))

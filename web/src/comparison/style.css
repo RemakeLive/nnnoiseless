@@ -384,3 +384,14 @@ html:is(:lang(hi), :lang(ja), :lang(zh)) :is(h1, h2, h3) {
   letter-spacing: normal;
   line-height: 1.25;
 }
+
+#main { scroll-margin-top: 12rem; }
+main [id] { scroll-margin-top: 3.8rem; }
+.tour-link { display: inline-flex; align-items: center; gap: .45rem; font-size: .89rem; font-weight: 800; text-decoration: none; }
+.tour-link:hover { color: var(--accent-dark); }
+.tour-link svg { width: 21px; fill: currentColor; }
+.tour-link path { fill: var(--paper); }
+.tour-link small { color: var(--muted); font: bold .7rem var(--mono); }
+.dimension-bar { transform-origin: left; }
+html[data-motion=full] #scatter .point-halo { transform-box: fill-box; transform-origin: center; animation: focus-point .4s ease-out; }
+@keyframes focus-point { from { transform: scale(1.8); opacity: 0; } }

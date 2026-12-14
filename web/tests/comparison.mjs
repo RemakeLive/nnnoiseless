@@ -376,6 +376,7 @@ try {
   monitor(spanish);
   await spanish.goto(base + 'comparison.html?lang=en&view=lab#frontier');
   await spanish.getByRole('heading', { level: 1, name: 'Less noise. More signal.' }).waitFor();
+  assert.equal(new URL(spanish.url()).hash, '#frontier');
   await spanish.getByLabel('Test condition').selectOption('keyboard');
   await spanish.getByLabel('Chart metric').selectOption('tradeoff');
   await spanish.getByRole('button', { name: /^Dry / }).click();
@@ -390,7 +391,15 @@ try {
   assert.equal(await spanish.locator('#model-key').getByRole('button', { name: 'rts', exact: true }).count(), 0);
   await spanish.getByRole('heading', { level: 1, name: 'Menos ruido. Más señal.' }).waitFor();
   const localizedUrl = new URL(spanish.url());
-  assert.equal(localizedUrl.hash, '#frontier');
+  // The language picker is at the top. Scrolling to it clears the old section
+  // anchor, while the measurement selections remain in the shareable URL.
+  assert.equal(localizedUrl.hash, '');
+  assert.equal(localizedUrl.searchParams.get('section'), null);
+  assert.equal(localizedUrl.searchParams.get('score'), 'sig');
+  assert.equal(localizedUrl.searchParams.get('model'), 'mix90');
+  assert.equal(localizedUrl.searchParams.get('hide'), 'RNNoise,rts');
+  assert.equal(localizedUrl.searchParams.get('condition'), 'keyboard');
+  assert.equal(localizedUrl.searchParams.get('metric'), 'tradeoff');
   assert.equal(localizedUrl.searchParams.get('lang'), 'es');
   assert.equal(localizedUrl.searchParams.get('view'), 'lab');
   assert.equal(await spanish.evaluate(() => performance.timeOrigin), timeOrigin);

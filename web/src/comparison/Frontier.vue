@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useQueryState } from '../queryState';
 import { localizedHref, t } from '../i18n';
 import { axes, scoreModels, type Metric } from './frontier';
 import { color, datasets, localIsolator, localReference, number, publishedRooms, speed, studioEngine, type Platform } from './platforms';
@@ -12,7 +13,8 @@ import ModelPicker from './ModelPicker.vue';
 const requested = new URLSearchParams(location.search).get('engine');
 const linkedModel = requested === 'voice-isolator' ? localIsolator :
   datasets.wasm.find(model => studioEngine(model) === requested);
-const platform = ref<Platform>(linkedModel?.comparisonOnly ? 'rust' : linkedModel ? 'wasm' : 'reference');
+const initialPlatform = linkedModel?.comparisonOnly ? 'rust' : linkedModel ? 'wasm' : 'reference';
+const platform = ref<Platform>(initialPlatform);
 const initialHidden = linkedModel?.name === 'RNNoise' ? [] : ['RNNoise'];
 const hidden = ref(new Set(initialHidden));
 const metric = ref<Metric>('quality');
@@ -32,6 +34,24 @@ const available = computed(() => {
 const points = computed(() => scoreModels(available.value.filter(m => !hidden.value.has(m.name)), metric.value));
 const current = computed(() => points.value.find(p => p.model.name === selected.value) ?? points.value[0]);
 watch(points, () => { selected.value = current.value?.model.name ?? ''; });
+const knownModels = new Set([...datasets.rust, localIsolator].map(model => model.name));
+useQueryState(query => {
+  const runtime = query.get('platform');
+  const score = query.get('score');
+  platform.value = runtime && Object.hasOwn(datasets, runtime) ? runtime as Platform : initialPlatform;
+  metric.value = score && Object.hasOwn(axes, score) && !(reference.value && score === 'narrow') ? score as Metric : 'quality';
+  const omitted = query.get('hide');
+  const names = omitted ? omitted.split(',') : [];
+  hidden.value = new Set(omitted !== null && names.every(name => knownModels.has(name)) ? names : initialHidden);
+  selected.value = query.get('model') || linkedModel?.name || 'tono9';
+  selected.value = current.value?.model.name ?? '';
+}, () => ({
+  platform: platform.value === initialPlatform ? null : platform.value,
+  score: metric.value === 'quality' ? null : metric.value,
+  hide: [...hidden.value].join(',') === initialHidden.join(',') ? null : [...hidden.value].join(','),
+  model: selected.value && selected.value !== (linkedModel?.name ?? 'tono9') ? selected.value : null,
+}));
+
 const engine = computed(() => current.value && studioEngine(current.value.model));
 const showOverlay = computed(() => points.value.some(p => p.model.comparisonOnly));
 

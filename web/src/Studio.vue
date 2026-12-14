@@ -13,11 +13,13 @@ import { useMicrophone } from './app/microphone';
 import EnginePicker from './app/EnginePicker.vue';
 import { clock } from './app/playback';
 import SceneMixer from './app/SceneMixer.vue';
+import { useSections } from './sections';
 import MotionButton from './MotionButton.vue';
 import { useSettings } from './app/settings';
 import { formatNumber, localizedHref, t } from './i18n';
 import init, { activeIsa, version } from './pkg/nnnoiseless.js';
 
+useSections(['main', 'library', 'studio', 'microphone']);
 const { settings, resetSettings } = useSettings();
 const {
   voiceId, voice, scene, level, seed, renderer, noise, achieved, fallback, localFile, clip, denoised, clipStatus, processStatus,
@@ -189,7 +191,7 @@ onMounted(async () => {
     <MotionButton />
     <LanguagePicker />
   </header>
-  <main>
+  <main id="main">
     <div class="intro">
       <div>
         <h1><span>{{ t('studio.heading') }}</span><span>.</span></h1>
@@ -209,7 +211,7 @@ onMounted(async () => {
       v-model:seed="seed" v-model:renderer="renderer" :ready="ready" :engine="settings.backend"
       :has-noise="!!noise" :solo="activeTrack === 'noise'" :fallback="fallback" :achieved="achieved"
       @preview="play('noise')" @retry="loadClip"/>
-    <div class="studio">
+    <div id="studio" class="studio">
       <section class="deck" :data-playing="activeTrack" :aria-label="t('studio.clip.label')">
         <div class="clip">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m4-8v12m4-16v20m4-16v12m4-10v8m4-6v4"/></svg>
@@ -335,7 +337,7 @@ onMounted(async () => {
         </div>
       </section>
     </div>
-    <section class="mic" :class="{ 'files-only': usesIsolator }" aria-labelledby="mic-title">
+    <section id="microphone" class="mic" :class="{ 'files-only': usesIsolator }" aria-labelledby="mic-title">
       <div class="mic-title">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg>
         <div><h2 id="mic-title">{{ t('studio.mic.title') }}</h2><p>{{ t(usesIsolator ? 'studio.mic.filesOnly' : 'studio.mic.headphones') }}</p></div>

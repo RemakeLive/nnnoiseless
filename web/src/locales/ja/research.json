@@ -4,6 +4,7 @@
     "description": "nnnoiseless と FastEnhancer の処理コストの実測値と、音声品質の公開評価を確認できます。"
   },
   "nav": {
+    "top": "ページ上部へ",
     "skip": "結果に移動",
     "brand": "nnnoiseless / ラボ・音声デモ",
     "label": "メインナビゲーション",
@@ -15,6 +16,7 @@
     "first": "ノイズを抑える。",
     "second": "声が際立つ。",
     "description": "RNNoise、Hush、FastEnhancer がどの音を残し、どの音を取り除くのか、必要な CPU 処理量とあわせて比べられます。",
+    "tour": "ツアーを見る",
     "explore": "ベンチマークを見る",
     "how": "テスト方法"
   },

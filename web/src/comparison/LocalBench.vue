@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useQueryState } from '../queryState';
 import { t } from '../i18n';
 import BarChart from './BarChart.vue';
 import DataPanel from './DataPanel.vue';
@@ -22,9 +23,18 @@ const metrics = {
 
 const emit = defineEmits<{ draw: [plot: HTMLElement] }>();
 const plot = ref<HTMLElement>();
-const scenario = ref(local.scenarios.find(item => item.id === 'fan')?.id ?? local.scenarios[0].id);
+const initialScenario = local.scenarios.find(item => item.id === 'fan')?.id ?? local.scenarios[0].id;
+const scenario = ref(initialScenario);
 const metric = ref<keyof typeof metrics>('rtf');
 const announce = ref(false);
+useQueryState(query => {
+  scenario.value = local.scenarios.find(item => item.id === query.get('condition'))?.id ?? initialScenario;
+  const key = query.get('metric');
+  metric.value = key && Object.hasOwn(metrics, key) ? key as keyof typeof metrics : 'rtf';
+}, () => ({
+  condition: scenario.value === initialScenario ? null : scenario.value,
+  metric: metric.value === 'rtf' ? null : metric.value,
+}));
 
 watch([scenario, metric], () => {
   announce.value = true;

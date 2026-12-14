@@ -37,7 +37,7 @@ const cards = computed(() => metrics.flatMap(([key, unit, higher]) => {
 </script>
 
 <template>
-  <h3 v-if="cards.length" class="research-heading">{{ t('frontier.measurements') }}</h3>
+  <h3 id="measurements" v-if="cards.length" class="research-heading">{{ t('frontier.measurements') }}</h3>
   <p v-if="cards.length" id="dimension-source" class="evidence-note">
     {{ platform === 'reference' ? t('frontier.referenceNote') : t('frontier.runtimeNote', { platform: platformName }) }}
   </p>

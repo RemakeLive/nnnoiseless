@@ -27,6 +27,46 @@ languages preserves your recording, playback position and chart selections.
 Links with `?lang=en` or `?lang=es` open in the specified language. Choose
 the sample voice independently. See the [localization guide](../docs/i18n.md).
 
+## Narrated tour and video export
+
+Choose **Watch tour** on the comparison page and press **Play**. The English
+tour has a chapter menu, a scrubber and wide and vertical layouts. Space
+toggles playback and the left and right arrows skip five seconds. Copy the
+address to share a chapter, for example
+`comparison.html?tour=vertical&chapter=after`. Ordinary dashboard visits
+do not load the tour's speech or inference files.
+
+After building the web app, use Playwright Chromium and FFmpeg with libx264
+and AAC on your PATH. From the `web` directory, run
+
+```sh
+npm run test:tour
+npm run video
+```
+
+This writes both 30 fps MP4s, PNG covers and SRT captions to `web/exports/`.
+Use `npm run video -- wide` for 1920×1080 or `npm run video -- vertical`
+for 1080×1920. Rerunning replaces the selected exports. The videos include
+visible captions. The exporter uses a fixed frame clock, so rendering can
+take longer than playback without dropping frames. It needs no microphone,
+screen sharing or system audio capture.
+
+The [script](src/tour/script.json) holds speech and caption breaks as
+word offsets and seconds within each take. After changing the text, use the
+[Kokoro setup](../scripts/README-voices.md) and run
+`.cache/kokoro/env/bin/python -B scripts/generate_tour.py` from the repository
+root. Review caption timing and any spoken benchmark numbers after edits.
+Heart narrates and George reads the listening sample. The studio's
+synthetic fan runs at +6 dB active-speech SNR. Both passes use the same
+mix and output gain. Only the second passes through RNNoise.
+
+To reuse the visuals, pass a prepared soundtrack, the current time in
+seconds and the desired layout to [FilmFrame](src/tour/FilmFrame.vue).
+The [listening test](src/tour/ListeningTest.vue) draws the actual samples.
+The [chart scene](src/tour/ChartScene.vue) drives the shared
+[FrontierPlot](src/comparison/FrontierPlot.vue) with explicit progress.
+The dashboard uses viewport entry and data changes to animate that plot.
+
 ## Requirements
 
 - Rust with the `wasm32-unknown-unknown` target:

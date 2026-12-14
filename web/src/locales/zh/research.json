@@ -4,6 +4,7 @@
     "description": "查看 nnnoiseless 和 FastEnhancer 的实测处理开销与公开语音质量评估结果。"
   },
   "nav": {
+    "top": "返回顶部",
     "skip": "跳转到结果",
     "brand": "nnnoiseless / 实验室：音频演示",
     "label": "主导航",
@@ -15,6 +16,7 @@
     "first": "减少噪声。",
     "second": "保留更多语音。",
     "description": "比较 RNNoise、Hush 和 FastEnhancer 保留了哪些声音、去除了哪些噪声，以及需要多少 CPU 资源。",
+    "tour": "观看导览",
     "explore": "查看基准测试",
     "how": "测试方法"
   },

@@ -4,6 +4,7 @@
     "description": "Erkunde den gemessenen Rechenaufwand und veröffentlichte Ergebnisse zur Sprachqualität von nnnoiseless und FastEnhancer."
   },
   "nav": {
+    "top": "Nach oben",
     "skip": "Zu den Ergebnissen springen",
     "brand": "nnnoiseless / LAB: Audiodemo",
     "label": "Hauptnavigation",
@@ -15,6 +16,7 @@
     "first": "Weniger Rauschen.",
     "second": "Mehr Signal.",
     "description": "Vergleiche, was RNNoise, Hush und FastEnhancer erhalten, was sie entfernen und wie viel Rechenleistung sie brauchen.",
+    "tour": "Tour ansehen",
     "explore": "Benchmark ansehen",
     "how": "So haben wir getestet"
   },

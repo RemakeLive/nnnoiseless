@@ -1,0 +1,11 @@
+[
+  {"id": "hook", "text": "Can you hear the fan between the words?"},
+  {"id": "sample", "text": "The fan is still running. My microphone picks up every sound.", "breaks": [[5, 2.1]]},
+  {"id": "question", "text": "That was R N Noise. What happens when we change models?", "breaks": [[5, 1.7]]},
+  {"id": "study", "text": "We compared speech fidelity across four hundred and thirty one recordings.", "breaks": [[4, 2.15]]},
+  {"id": "map", "text": "Each dot is a model. Higher means a closer match to clean speech. Further left means less processing time.", "breaks": [[5, 1.87], [13, 4.61]]},
+  {"id": "small", "text": "On this processor, Small runs at ten times real time.", "breaks": [[3, 1.43]]},
+  {"id": "tono9", "text": "Tono nine scores a little higher, but takes about four times as long.", "breaks": [[6, 2.32]]},
+  {"id": "isolator", "text": "Voice Isolator takes over eight seconds to process a single second of sound.", "breaks": [[6, 2.9]]},
+  {"id": "end", "text": "Try your own recording. Switch between tracks, and listen for yourself.", "breaks": [[4, 1.84]]}
+]

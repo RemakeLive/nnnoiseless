@@ -4,6 +4,7 @@
     "description": "Explore o custo de processamento medido e os resultados publicados sobre a qualidade da fala com nnnoiseless e FastEnhancer."
   },
   "nav": {
+    "top": "Voltar ao topo",
     "skip": "Ir para os resultados",
     "brand": "nnnoiseless / LAB: demonstração de áudio",
     "label": "Navegação principal",
@@ -15,6 +16,7 @@
     "first": "Menos ruído.",
     "second": "Mais sinal.",
     "description": "Compare o que RNNoise, Hush e FastEnhancer preservam e removem, e quanta CPU cada um usa.",
+    "tour": "Assistir ao tour",
     "explore": "Explorar os testes",
     "how": "Como testamos"
   },

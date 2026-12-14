@@ -26,3 +26,7 @@ web/src/pkg-worklet/
 
 # Local Voice Isolator weights, inference helper and private Python environment.
 /.cache/voice-isolator/
+
+# Short Kokoro takes for the narrated benchmark tour.
+!web/public/tour/*.wav
+/web/exports/
