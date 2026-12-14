@@ -1,15 +1,18 @@
+import type { Preset } from './models';
+
 export type Clip = {
   samples: Float32Array;
   sampleRate: number;
   name: string;
 };
 
-export type Backend = 'rnnoise' | 'hush';
+export type Backend = 'rnnoise' | 'hush' | Preset;
 
 export type MicState = {
   ctx: AudioContext;
   stream: MediaStream;
   node: AudioWorkletNode;
+  worker?: Worker;
   source: MediaStreamAudioSourceNode;
 };
 
@@ -19,7 +22,6 @@ export type AppState = {
   audioCtx: AudioContext | null;
   playing: AudioBufferSourceNode | null;
   mic: MicState | null;
-  hushModel: Uint8Array | null;
 };
 
 export type Settings = {

@@ -1,6 +1,7 @@
 import { denoiseBuffer, denoiseHushBuffer } from '../pkg/nnnoiseless.js';
 import { resetTimeline, stopPlayback } from './playback';
 import { errorMessage } from './errors';
+import { enhance, modelBytes } from './models';
 import { settings } from './settings';
 import { state } from './state';
 import kokoro from './voices.json';
@@ -12,6 +13,7 @@ import { drawWave } from './waveform';
 const catalog = [...kokoro, ...phonon.map(v => ({ ...v, model: 'Gradium Phonon 40M' }))];
 const samples = new Map<string, Promise<Float32Array>>();
 let loadId = 0;
+let processing: AbortController | undefined;
 let scene: Scene = 'fan';
 let currentVoice = '';
 
@@ -82,7 +84,9 @@ function speech(id: string) {
 }
 
 export async function loadClip(file?: File) {
+  processing?.abort();
   const id = ++loadId;
+  ui.processTime.textContent = '';
   const voice = catalog[ui.voice.selectedIndex];
   const position = !file && currentVoice === voice.id ? Number(ui.seek.value) : 0;
   stopPlayback(position);
@@ -127,7 +131,10 @@ export async function loadClip(file?: File) {
   }
 }
 
-export function processClip() {
+export async function processClip() {
+  processing?.abort();
+  processing = new AbortController();
+  const { signal } = processing;
   if (!state.clip) return;
   stopPlayback(Number(ui.seek.value));
   const { samples, sampleRate } = state.clip;
@@ -135,25 +142,32 @@ export function processClip() {
   state.denoised = null;
   ui.download.disabled = ui.playAfter.disabled = true;
   ui.waveAfter.getContext('2d')?.clearRect(0, 0, ui.waveAfter.width, ui.waveAfter.height);
-  if (current.backend === 'hush' && !state.hushModel) {
-    ui.processTime.textContent = 'Load a Hush model bundle first.';
-    return;
-  }
+  const engine = current.backend;
   try {
-    const started = performance.now();
-    state.denoised = current.backend === 'hush'
-      ? denoiseHushBuffer(samples, sampleRate, current.attenuationDb, state.hushModel!)
-      : denoiseBuffer(samples, sampleRate, current.attenuationDb, current.vadThreshold, current.lookahead);
-    const elapsed = Math.max(performance.now() - started, 0.1);
-    const speed = samples.length / sampleRate * 1000 / elapsed;
+    let elapsed: number;
+    if (engine === 'rnnoise' || engine === 'hush') {
+      if (engine === 'hush') ui.processTime.textContent = 'Loading Hush…';
+      const bytes = engine === 'hush' ? await modelBytes(engine) : null;
+      if (signal.aborted) return;
+      const started = performance.now();
+      state.denoised = bytes
+        ? denoiseHushBuffer(samples, sampleRate, current.attenuationDb, bytes)
+        : denoiseBuffer(samples, sampleRate, current.attenuationDb, current.vadThreshold, current.lookahead);
+      elapsed = performance.now() - started;
+    } else {
+      ui.processTime.textContent = 'Loading ' + engine + ' and ONNX Runtime…';
+      const result = await enhance(engine, samples, signal, percent => {
+        if (!signal.aborted) ui.processTime.textContent = 'Processing · ' + percent + '%';
+      });
+      if (signal.aborted) return;
+      state.denoised = result.output;
+      elapsed = result.elapsed;
+    }
+    const speed = samples.length / sampleRate * 1000 / Math.max(0.1, elapsed);
     ui.processTime.textContent = 'Processed in ' + elapsed.toFixed(0) + ' ms · ' + speed.toFixed(1) + '× real time';
     drawWave(ui.waveAfter, state.denoised, 'after');
     ui.download.disabled = ui.playAfter.disabled = false;
   } catch (error) {
-    ui.processTime.textContent = 'Processing failed. ' + errorMessage(error);
-    if (current.backend === 'hush') {
-      state.hushModel = null;
-      ui.hushModelInfo.textContent = 'Invalid bundle';
-    }
+    if (!signal.aborted) ui.processTime.textContent = 'Processing failed. ' + errorMessage(error);
   }
 }

@@ -45,10 +45,12 @@ HUSH_MODEL=/path/to/advanced_dfnet16k_model_best_onnx.tar.gz \
 
 ## Use Hush in the browser
 
-The browser build includes the Tract runtime, not the model bytes.
+Select Hush in the [audio demo](../web/README.md#engines) to load
+the pinned archive automatically from `models/hush.bin`.
+The Tract runtime is compiled into WebAssembly.
 Pass the archive to `HushDenoiser.fromModelBytes`; use its `push` and
 `finish` methods for a finite stream or `denoiseHushBuffer` for a complete
 clip. The [browser guide](../web/README.md) covers build commands and the
-model picker.
+engine selector.
 
 [bundle]: https://huggingface.co/weya-ai/hush/resolve/e4ce7721d519438e8c2fa0b1f7cc27e1868fff99/onnx/advanced_dfnet16k_model_best_onnx.tar.gz?download=true

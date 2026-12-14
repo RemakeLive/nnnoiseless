@@ -1,6 +1,7 @@
 import workletSource from '../denoise-worklet.ts?raw';
 import workletGlue from '../pkg-worklet/nnnoiseless.js?raw';
 import workletWasmUrl from '../pkg-worklet/nnnoiseless_bg.wasm?url';
+import { enhancerWorker, modelBytes } from './models';
 import { settings } from './settings';
 import { state } from './state';
 import { ui } from './ui';
@@ -83,15 +84,14 @@ export async function startMic(): Promise<void> {
   ui.micError.hidden = true;
   ui.mic.disabled = true;
   ui.mic.textContent = 'Starting…';
-  ui.backend.disabled = ui.hushModel.disabled = true;
+  ui.backend.disabled = true;
   let stream: MediaStream | undefined;
+  let worker: Worker | undefined;
   let ctx: AudioContext | undefined;
 
   try {
     const current = settings();
-    if (current.backend === 'hush' && !state.hushModel) {
-      throw new Error('load a Hush model bundle before starting the microphone');
-    }
+    const bytes = current.backend === 'rnnoise' ? undefined : await modelBytes(current.backend);
 
     stream = await navigator.mediaDevices.getUserMedia({
       audio: {
@@ -121,7 +121,7 @@ export async function startMic(): Promise<void> {
         ui.vadMeter.parentElement?.setAttribute('aria-valuenow', pct.toFixed(2));
         ui.vadValue.textContent = pct.toFixed(2);
       } else if (msg.type === 'ready') {
-        ui.backend.disabled = ui.hushModel.disabled = ui.mic.disabled = false;
+        ui.backend.disabled = ui.mic.disabled = false;
         ui.mic.textContent = 'Stop microphone';
         ui.mic.classList.add('danger');
       } else if (msg.type === 'error') {
@@ -130,26 +130,37 @@ export async function startMic(): Promise<void> {
       }
     };
 
-    const wasmBytes = await (await fetch(workletWasmUrl)).arrayBuffer();
-    const module = await WebAssembly.compile(wasmBytes);
-    node.port.postMessage({
-      type: 'init',
-      module,
-      backend: current.backend,
-      modelBytes: current.backend === 'hush' ? state.hushModel : undefined,
-      attenuationDb: current.attenuationDb,
-      vadThreshold: current.vadThreshold,
-    });
+    if (current.backend === 'rnnoise' || current.backend === 'hush') {
+      const wasmBytes = await (await fetch(workletWasmUrl)).arrayBuffer();
+      const module = await WebAssembly.compile(wasmBytes);
+      node.port.postMessage({
+        type: 'init', module, backend: current.backend, modelBytes: bytes,
+        attenuationDb: current.attenuationDb, vadThreshold: current.vadThreshold,
+      });
+    } else {
+      worker = enhancerWorker();
+      const fail = (message: string) => {
+        if (state.mic?.node !== node) return;
+        stopMic();
+        showMicError(message);
+      };
+      worker.onerror = event => fail(event.message || 'Cannot start ONNX Runtime');
+      worker.onmessage = ({ data }) => fail(data.error);
+      const { port1, port2 } = new MessageChannel();
+      node.port.postMessage({ type: 'enhancer', port: port1 }, [port1]);
+      worker.postMessage({ bytes, port: port2 }, [port2]);
+    }
 
     const source = ctx.createMediaStreamSource(stream);
     source.connect(node);
     node.connect(ctx.destination);
     node.port.postMessage({ type: 'bypass', value: ui.bypass.checked });
-    state.mic = { ctx, stream, node, source };
+    state.mic = { ctx, stream, node, source, worker };
   } catch (err: unknown) {
+    worker?.terminate();
     stream?.getTracks().forEach(track => track.stop());
     void ctx?.close();
-    ui.backend.disabled = ui.hushModel.disabled = false;
+    ui.backend.disabled = false;
     showMicError(errorMessage(err));
     ui.mic.disabled = false;
     ui.mic.textContent = 'Start microphone';
@@ -159,13 +170,14 @@ export async function startMic(): Promise<void> {
 export function stopMic(): void {
   if (!state.mic) return;
   const { ctx, stream, node, source } = state.mic;
+  state.mic.worker?.terminate();
   node.port.onmessage = null;
   source.disconnect();
   node.disconnect();
   stream.getTracks().forEach((track) => track.stop());
   ctx.close();
   state.mic = null;
-  ui.backend.disabled = ui.hushModel.disabled = ui.mic.disabled = false;
+  ui.backend.disabled = ui.mic.disabled = false;
 
   ui.mic.textContent = 'Start microphone';
   ui.mic.classList.remove('danger');

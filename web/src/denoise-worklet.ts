@@ -29,9 +29,63 @@ type HushBinding = {
 
 const wasm = wasm_bindgen as WorkletWasm;
 
+// ONNX runs asynchronously in a dedicated worker. Keep a few hops in
+// reserve for scheduling jitter, with a hard limit on latency and memory.
+class EnhancerStream {
+  private frame = new Float32Array(0);
+  private filled = 0;
+  private pending = 0;
+  private ring = new Float32Array(8192);
+  private read = 0;
+  private available = 0;
+  private playing = false;
+  private failed = false;
+
+  constructor(private port: MessagePort, private status: MessagePort) {
+    port.onmessage = ({ data }) => {
+      if (data.hop) {
+        this.frame = new Float32Array(data.hop);
+        status.postMessage({ type: 'ready' });
+        return;
+      }
+      this.pending--;
+      for (const sample of data as Float32Array) {
+        this.ring[(this.read + this.available++) % this.ring.length] = sample;
+      }
+    };
+  }
+
+  process(input: Float32Array, output: Float32Array) {
+    const hop = this.frame.length;
+    if (!hop || this.failed) return;
+    for (const sample of input) {
+      this.frame[this.filled++] = sample;
+      if (this.filled === hop) {
+        if (this.available + (this.pending + 1) * hop > this.ring.length) {
+          this.failed = true;
+          this.status.postMessage({ type: 'error', message: 'Inference fell behind. Try FastEnhancer tiny or RNNoise.' });
+          return;
+        }
+        this.port.postMessage(this.frame);
+        this.pending++;
+        this.filled = 0;
+      }
+    }
+    if (this.available >= 3 * hop) this.playing = true;
+    if (this.available < output.length) this.playing = false;
+    if (!this.playing) return;
+    for (let i = 0; i < output.length; i++) {
+      output[i] = this.ring[this.read];
+      this.read = (this.read + 1) % this.ring.length;
+    }
+    this.available -= output.length;
+  }
+}
+
 class NnnoiselessProcessor extends AudioWorkletProcessor {
   private denoiser: wasm_bindgen.Denoiser | null = null;
   private hush: HushBinding | null = null;
+  private enhancer?: EnhancerStream;
   private bypass = false;
   private blockCount = 0;
 
@@ -42,6 +96,9 @@ class NnnoiselessProcessor extends AudioWorkletProcessor {
       const msg = event.data;
       try {
         switch (msg.type) {
+          case 'enhancer':
+            this.enhancer = new EnhancerStream(msg.port, this.port);
+            break;
           case 'init': {
             wasm.initSync({ module: msg.module });
             if (msg.backend === 'hush') {
@@ -108,7 +165,18 @@ class NnnoiselessProcessor extends AudioWorkletProcessor {
       return true;
     }
 
-    if ((!this.denoiser && !this.hush) || this.bypass) {
+    if (this.enhancer) {
+      this.enhancer.process(inChannel, outChannel);
+      if (this.bypass) outChannel.set(inChannel);
+      if ((++this.blockCount & 15) === 0) {
+        let peak = 0;
+        for (const sample of outChannel) peak = Math.max(peak, Math.abs(sample));
+        this.port.postMessage({ type: 'vad', value: peak });
+      }
+      return true;
+    }
+    if (!this.denoiser && !this.hush) return true;
+    if (this.bypass) {
       outChannel.set(inChannel);
       return true;
     }

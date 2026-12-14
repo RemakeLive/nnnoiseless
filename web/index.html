@@ -94,13 +94,16 @@
         <select id="ctl-backend">
           <option value="rnnoise">RNNoise — 48 kHz</option>
           <option value="hush">Hush — 16 kHz</option>
+          <optgroup id="enhancers" label="FastEnhancer · ONNX · 48 kHz"></optgroup>
         </select>
-        <div id="hush" hidden>
-          <label class="filebutton">
-            <input type="file" id="hush-model-input" accept=".tar.gz,application/gzip" aria-label="Load Hush model bundle">
-            Load Hush bundle
-          </label>
-          <span id="hush-model-info"></span>
+        <div id="model-card" hidden>
+          <strong id="model-name"></strong>
+          <p id="model-description"></p>
+          <dl id="model-specs">
+            <div><dt>Runtime</dt><dd>ONNX Runtime Web</dd></div>
+            <div><dt>Sample rate</dt><dd>48 kHz</dd></div>
+            <div><dt>Processing</dt><dd>On device</dd></div>
+          </dl>
         </div>
         <div class="field">
           <div class="row"><label for="ctl-attenuation">Attenuation limit</label><output id="out-attenuation" for="ctl-attenuation"></output></div>
@@ -125,8 +128,8 @@
         <div><h2 id="mic-title">Live microphone</h2><p>Wear headphones to avoid feedback.</p></div>
       </div>
       <div class="meter-block">
-        <div class="row">Speech estimate <output id="vad-value">0.00</output></div>
-        <div class="meter" role="meter" aria-label="Speech probability" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0">
+        <div class="row"><span id="meter-label">Speech estimate</span><output id="vad-value">0.00</output></div>
+        <div class="meter" role="meter" aria-labelledby="meter-label" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0">
           <div id="vad-meter"></div>
         </div>
       </div>
@@ -135,7 +138,7 @@
       <p id="mic-error" role="alert" hidden></p>
     </section>
     <footer>
-      <span>WebAssembly <strong id="badge-status">loading…</strong> · <span id="badge-version"></span> · <span id="badge-isa"></span></span>
+      <span><a href="./licenses/models.txt">Model credits</a> · WebAssembly <strong id="badge-status">loading…</strong> · <span id="badge-version"></span> · <span id="badge-isa"></span></span>
       <span id="credits">Generated speech · <a id="voice-model"></a> · Simulated background</span>
     </footer>
   </main>

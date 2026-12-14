@@ -16,7 +16,8 @@
     "screenshot:waveforms": "node tests/waveforms.mjs",
     "screenshot:readme": "node tests/readme.mjs",
     "test:audio": "node tests/audio.mjs",
-    "test:comparison": "node tests/comparison.mjs"
+    "test:comparison": "node tests/comparison.mjs",
+    "publish:pages": "node publish-pages.mjs"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
@@ -31,6 +32,7 @@
   },
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.0",
-    "animejs": "5.0.1"
+    "animejs": "5.0.1",
+    "onnxruntime-web": "1.31.1"
   }
 }

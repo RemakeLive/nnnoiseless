@@ -29,6 +29,7 @@ export default defineConfig({
   // Relative base so the built site works from any subdirectory, including
   // `file://` previews and GitHub Pages.
   base: './',
+  worker: { format: 'es' },
   build: {
     target: 'es2022',
     // The wasm module must stay a separate file: the AudioWorklet compiles it

@@ -6,7 +6,8 @@ FastEnhancer is an optional speech-enhancement backend for native Rust
 and the CLI. It uses the CPU build of [ONNX Runtime](https://onnxruntime.ai/).
 RNNoise remains the default; enabling this feature does not make it load
 the runtime or download a model until FastEnhancer is explicitly selected.
-FastEnhancer is not part of the WASM build.
+The [browser demo](../web/README.md#engines) runs the same nine graphs
+through ONNX Runtime Web in a worker, independently of the native Rust feature.
 
 ## Setup
 

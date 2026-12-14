@@ -74,8 +74,8 @@ browser-guide commands.
   microphone capture, device buffering, I/O, or playback scheduling.
 
 The [model catalog](models.md) lists the formats and downloads.
-The browser displays precomputed scores. To run the ONNX models locally,
-use the [optional native Rust backend](fastenhancer.md).
+The dashboard displays precomputed scores. Run the ONNX models in the
+[audio studio](../web/README.md#engines) or via the [native Rust backend](fastenhancer.md).
 
 ## Decision gate for a TikTools integration
 

@@ -79,24 +79,57 @@ try {
     assert.ok(Number(await page.getAttribute('#seek', 'max')) > 1);
     assert.equal(requests.filter(url => url.endsWith('/audio/' + id + '.wav')).length, 1);
   }
-  assert.ok(!requests.some(url => url.includes('.onnx')));
+  assert.ok(!requests.some(url => url.includes('/models/') || url.includes('ort-wasm')));
   await page.fill('#ctl-vad', '0.5');
   assert.equal(await page.innerText('#out-vad'), '0.50');
   await page.click('#reset');
   assert.equal(await page.inputValue('#ctl-vad'), '0');
-  await page.selectOption('#ctl-backend', 'hush');
-  assert.ok(await page.isDisabled('#download'));
-  assert.ok(await page.isDisabled('#play-after'));
-  if (process.env.HUSH_MODEL) {
-    await page.setInputFiles('#hush-model-input', process.env.HUSH_MODEL);
-    await page.waitForSelector('#download:enabled');
+  // Use an unaligned clip to exercise startup trimming and tail flushing.
+  const short = wav.subarray(0, 44 + 24013 * 2);
+  short.writeUInt32LE(short.length - 8, 4);
+  short.writeUInt32LE(short.length - 44, 40);
+  await page.setInputFiles('#file-input', { name: 'short.wav', mimeType: 'audio/wav', buffer: short });
+  await page.getByText('short.wav').waitFor();
+  const choose = async name => {
+    await page.selectOption('#ctl-backend', name);
+    await page.waitForFunction(() => /Processed|failed/.test(document.querySelector('#process-time').innerText),
+      undefined, { timeout: 30000 });
+    assert.match(await page.innerText('#process-time'), /^Processed/);
+    assert.ok(await page.isEnabled('#download'));
+    assert.ok(await page.isEnabled('#play-after'));
+  };
+  const mic = async () => {
+    await page.click('#btn-mic');
+    await page.getByText('Stop microphone').waitFor({ timeout: 30000 });
+    await page.check('#ctl-bypass');
+    await page.uncheck('#ctl-bypass');
+    await page.click('#btn-mic');
+    await page.getByText('Start microphone').waitFor();
+  };
+  await choose('hush');
+  await mic();
+  assert.equal(requests.filter(url => url.endsWith('/models/hush.bin')).length, 1);
+
+  const presets = await page.locator('#enhancers option').evaluateAll(list => list.map(o => o.value));
+  assert.equal(presets.length, 9);
+  const results = new Set();
+  for (const name of presets) {
+    await choose(name);
+    const saved = page.waitForEvent('download');
+    await page.click('#download');
+    const file = await readFile(await (await saved).path());
+    assert.equal(file.length, short.length);
+    assert.ok(file.subarray(44).some(x => x), name + ' produced silence');
+    results.add(file.toString('base64'));
+    if (name === 'tiny') await mic();
   }
-  await page.selectOption('#ctl-backend', 'rnnoise');
-  await page.click('#btn-mic');
-  await page.getByText('Stop microphone').waitFor();
-  await page.check('#ctl-bypass');
-  await page.click('#btn-mic');
-  await page.getByText('Start microphone').waitFor();
+  assert.equal(results.size, presets.length);
+  await page.selectOption('#ctl-backend', 'tono9');
+  await choose('rnnoise');
+  await mic();
+  assert.equal(requests.filter(url => url.endsWith('.onnx')).length, presets.length);
+  await page.click('#btn-demo');
+  await page.waitForSelector('#download:enabled');
   await page.addScriptTag({ content: axe.source });
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 800 });

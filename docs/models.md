@@ -82,8 +82,9 @@ reproduced by the inference smoke tests.
 
 Use the optional [Hush backend](hush.md) with its matching DeepFilterNet
 ONNX archive. It expects normalized mono float32 samples at 16 kHz and
-uses 160-sample frames. The bundle is downloaded separately and is not
-interchangeable with a FastEnhancer ONNX file.
+uses 160-sample frames. The [audio demo](../web/README.md#engines) fetches the
+bundled archive on demand. Native users supply its path. Hush requires
+its own archive format.
 
 [student-source]: https://github.com/hernan-lc/fastenhancer-students/tree/ce43457df4972d99a1b379c1e97b5c6000712c89
 

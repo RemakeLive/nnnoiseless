@@ -4,8 +4,9 @@
 
 This Vite demo compares an original recording with its denoised output
 and supports a live microphone through an AudioWorklet. RNNoise runs at
-48 kHz. The optional [Hush backend](../docs/hush.md) runs at 16 kHz and
-requires its own model archive.
+48 kHz. [Hush](../docs/hush.md) runs at 16 kHz. The nine
+[FastEnhancer students](../docs/models.md) run at 48 kHz through ONNX Runtime Web.
+All audio processing happens on the device.
 
 The [comparison dashboard](../docs/comparison.md) is separate: visit
 `/comparison.html` to see the published evaluations and local CPU results.
@@ -61,11 +62,27 @@ localhost works for development. The browser requests the backend's
 sample rate and disables its own echo cancellation, noise suppression,
 and automatic gain control in the microphone constraints.
 
-To use Hush, select **Hush — 16 kHz** and load the archive from the
-[Hush guide](../docs/hush.md). The decoded-file path can resample other
-rates to 16 kHz and back. The microphone path does not resample inside
-the worklet and reports a rate mismatch for Hush. The VAD and lookahead
-controls apply to the RNNoise path, not Hush.
+## Engines
+
+RNNoise starts immediately without fetching external model files. Select
+**Hush** or a **FastEnhancer** preset to load it automatically from the site's
+own `models/` directory. The demo reuses each download for the lifetime of the page.
+Use `?engine=tono9&voice=es-mx` to open a particular combination.
+
+- Start with **tono9** for noisy speech and room echo. Try **sala75** and
+  **mix90** on the same recording. **Tiny** is the lightest live option.
+- ONNX Runtime and its WebAssembly module load only for FastEnhancer.
+  A dedicated worker keeps the model's state and compensates for its delay
+  on files. Live audio uses a bounded queue. If inference cannot keep up,
+  monitoring stops and suggests a smaller model. The meter shows output peak.
+- Hush resamples files to 16 kHz and back. Live audio requests 16 kHz
+  directly. The meter shows the model's signal quality estimate.
+- The attenuation limit applies to RNNoise and Hush. Speech gate and file
+  lookahead are RNNoise controls.
+
+See [model sources and notices](public/licenses/models.txt). Hush's archive
+uses a `.bin` extension to prevent transparent HTTP gzip decoding.
+The contents match the [released archive](../docs/hush.md).
 
 ## Production build and smoke tests
 
@@ -78,16 +95,25 @@ npm run preview
 
 The build regenerates both WebAssembly targets, type-checks TypeScript,
 builds the site, and runs a Node smoke test. After compiling WebAssembly,
-run `npm test` to repeat just the smoke test. To exercise the actual Hush
-archive as well:
+run `npm test` to repeat the checks. They verify model SHA-256 digests,
+exercise RNNoise and Hush, and use the bundled Hush model by default.
+
+## Publish to GitHub Pages
+
+From `web/`, with Git credentials for the repository and Playwright Chromium installed, run
 
 ```sh
-HUSH_MODEL=/absolute/path/to/advanced_dfnet16k_model_best_onnx.tar.gz npm test
+npm run build
+npm run test:comparison
+npm run test:audio
+npm run publish:pages
 ```
 
-Without `HUSH_MODEL`, the model-dependent Hush checks are skipped. The
-Node test exercises WebAssembly and its streaming API, not browser
-microphone permission, the browser UI, or a hardware audio device.
+The last command publishes the contents of `dist/` including `.nojekyll`
+to `origin/gh-pages` using a temporary Git index. It preserves existing
+branch history and skips identical builds. Configure Pages once to deploy
+from the root of this dedicated branch. The build runs locally and needs
+no project Actions workflow.
 
 ## How the worklet loads WebAssembly
 
@@ -100,7 +126,7 @@ The worklet has no `fetch`. The main thread compiles the module and
 passes it to the worklet, which initializes it synchronously using the
 generated glue. Neither generated directory is committed. Vite can
 deduplicate the WebAssembly assets when their contents are identical.
-The build includes Hush's Tract runtime, but never embeds the model bytes.
+Hush's Tract runtime is compiled into WebAssembly. The model is fetched separately.
 
 ## Source layout
 
@@ -126,7 +152,7 @@ subpath and checks the charts against the reports. It also checks keyboard
 navigation, the zoom inset, reduced motion, and accessibility on desktop and
 mobile layouts. It does not use a microphone or download model weights.
 
-The audio test plays the sample, checks switching and WAV export, and uses a
-simulated Chromium microphone. Set `HUSH_MODEL` for the Hush file test.
+The audio test checks every preset, on-demand model loading, switching,
+WAV export and a simulated Chromium microphone.
 The waveform command exports the demo canvases for the dashboard. The
 README command captures the live Vite comparison component.

@@ -7,6 +7,7 @@
 // whole clip, and the streaming `Denoiser` fed in the small blocks an
 // AudioWorklet would deliver.
 
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -159,11 +160,21 @@ check('settings can change mid-stream', afterChange.every(Number.isFinite));
 denoiser.reset();
 denoiser.free();
 
-// --- Hush backend ----------------------------------------------------------
+// --- Static models and Hush backend ----------------------------------------------------------
 
-const hushModelPath = process.env.HUSH_MODEL;
-if (hushModelPath) {
+const models = new URL('./public/models/', import.meta.url);
+const rust = await readFile(new URL('../src/fastenhancer.rs', import.meta.url), 'utf8');
+const presets = [...rust.matchAll(/"(.*?)", "([a-f0-9]{64})",/g)];
+check('Found all native FastEnhancer presets', presets.length === 9);
+for (const [, name, expected] of presets) {
+  const model = await readFile(new URL(name + '.onnx', models));
+  check(name + ' matches native SHA-256', createHash('sha256').update(model).digest('hex') === expected);
+}
+const hushModelPath = process.env.HUSH_MODEL || new URL('hush.bin', models);
+{
   const hushModel = new Uint8Array(await readFile(hushModelPath));
+  check('Hush matches pinned SHA-256', createHash('sha256').update(hushModel).digest('hex') ===
+    '45632ccaa82b71bb743d6caa7c78e983fe2f2790a3af7f6ec48e6ed7ba085df6');
   const loadStarted = performance.now();
   const hush = HushDenoiser.fromModelBytes(hushModel, 0);
   const loadMs = performance.now() - loadStarted;
@@ -247,8 +258,6 @@ if (hushModelPath) {
   );
 
   hush.free();
-} else {
-  console.log('     Hush checks skipped — set HUSH_MODEL to the released ONNX bundle');
 }
 
 // --- edge cases ------------------------------------------------------------

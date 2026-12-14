@@ -5,6 +5,7 @@ edition = "2021"
 license = "BSD-3-Clause"
 description = "Pure-Rust RNNoise-style real-time audio denoising"
 readme = "README.md"
+exclude = ["/web/"]
 default-run = "nnnoiseless"
 
 [features]

@@ -8,13 +8,13 @@ import { saveWav } from './app/download';
 import { errorMessage } from './app/errors';
 import { play, seek, stopPlayback } from './app/playback';
 import { startMic, stopMic } from './app/microphone';
-import { renderSettings, settings } from './app/settings';
+import { initSettings, renderSettings, settings } from './app/settings';
 import { state } from './app/state';
 import { ui } from './app/ui';
 import { drawWave } from './app/waveform';
 
 async function main(): Promise<void> {
-  renderSettings();
+  initSettings();
 
   await init();
   ui.status.textContent = 'ready';
@@ -31,30 +31,6 @@ async function main(): Promise<void> {
       stopMic();
       ui.micError.textContent = 'Microphone stopped; restart it to change backend.';
       ui.micError.hidden = false;
-    }
-  });
-
-  let modelRequest = 0;
-  ui.hushModel.addEventListener('change', async () => {
-    const file = ui.hushModel.files?.[0];
-    if (!file) return;
-    const id = ++modelRequest;
-    if (state.mic) stopMic();
-    ui.hushModel.value = '';
-    state.hushModel = null;
-    processClip();
-    ui.hushModelInfo.textContent = 'loading…';
-    try {
-      const bytes = await file.arrayBuffer();
-      if (id !== modelRequest) return;
-      state.hushModel = new Uint8Array(bytes);
-      ui.hushModelInfo.textContent = `Hush ${(state.hushModel.byteLength / 1_000_000).toFixed(1)} MB`;
-      processClip();
-    } catch (err: unknown) {
-      if (id !== modelRequest) return;
-      state.hushModel = null;
-      ui.hushModelInfo.textContent = 'load failed';
-      ui.clipInfo.textContent = `could not load Hush model: ${errorMessage(err)}`;
     }
   });
 

@@ -81,7 +81,13 @@ select { width: 100%; background: var(--paper); border-color: var(--line); }
 .field { margin-top: .55rem; }
 .field:has(:disabled) { color: var(--muted); }
 .field p,.mic p { font-size: .81rem; }
-output,#hush-model-info { font: 600 .82rem var(--mono); color: #92361e; }
+#model-card { flex: 1; padding: 1.2rem 0; }
+#model-card strong { color: #92361e; font: bold .9rem var(--mono); }
+#model-card p { margin: .8rem 0; }
+#model-specs { font-size: .86rem; margin-top: 1.6rem; }
+#model-specs div { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding: .8rem 0; }
+#model-specs dd { font-weight: 750; margin: 0; }
+output { font: 600 .82rem var(--mono); color: #92361e; }
 input[type=range] { appearance: none; height: 24px; margin: .32rem 0; width: 100%; min-width: 0; cursor: pointer; background: linear-gradient(to right, var(--fill, #ed5835) var(--level,0%),var(--rail,#dedace) 0) center / 100% 4px no-repeat; }
 input[type=range]::-webkit-slider-thumb { appearance: none; height: 15px; width: 15px; border-radius: 50%; background: var(--thumb,var(--ink)); }
 input[type=range]::-moz-range-thumb { background: var(--thumb,var(--ink)); border: none; }
