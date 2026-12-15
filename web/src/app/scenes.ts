@@ -41,7 +41,7 @@ function bed(source: Float32Array, ms: number, start: number) {
   };
 }
 
-function recording(length: number, options: MixOptions, sounds: Samples) {
+export function recordedNoise(length: number, options: MixOptions, sounds: Samples) {
   let state = options.seed;
   const random = () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -60,13 +60,9 @@ function recording(length: number, options: MixOptions, sounds: Samples) {
   }
   if (options.scene === 'fan') {
     const motor = bed(odd ? sounds.desk : sounds.laptop, 450, random());
-    let airflow = 0;
-    const freq = .65 + random() * .6;
-    for (let i = 0; i < length; i++) {
-      const wind = Math.sin(i / rate * freq);
-      airflow += .09 * (random() - .5 - airflow);
-      noise[i] = motor(1 + .016 * wind) * (1 + .08 * wind) + airflow * .12;
-    }
+    // The recording already contains air turbulence and motor flutter. Keep
+    // the blade frequencies intact instead of pitch-modulating the whole room.
+    for (let i = 0; i < length; i++) noise[i] = motor();
   } else if (options.scene === 'typing') {
     // A very quiet room floor keeps short gaps from being digital silence.
     let floor = options.seed;
@@ -144,7 +140,7 @@ export function renderScene(speech: Float32Array, options: MixOptions, sounds: S
   const clean = { samples: speech, noise: null, gain: 1, noiseGain: 0, achieved: null, peak: 0 };
   if (scene === 'clean' || !speech.length) return clean;
   const legacy = renderer === 'legacy';
-  const noise = renderer === 'recorded' ? recording(speech.length, options, sounds)
+  const noise = renderer === 'recorded' ? recordedNoise(speech.length, options, sounds)
     : (legacy ? legacyNoise : syntheticNoise)(scene, speech.length, seed);
   const active = measure(speech, noise);
   if (!active.voice || !active.background) return clean;

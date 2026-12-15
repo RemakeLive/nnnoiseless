@@ -10,7 +10,7 @@
   "intro": "越靠近左上角，得分越高，所需处理时间越短。",
   "runtime": "CPU 与运行时",
   "score": "质量指标",
-  "decisionLabel": "如何选用 tono9 或 Voice Isolator",
+  "decisionLabel": "如何选用 FastEnhancer 或 Inworld Inworld Voice Isolator",
   "reference": "Xeon · 参考值",
   "quadrant": "高分且可实时处理",
   "pareto": "帕累托前沿",
@@ -20,16 +20,16 @@
   "how": "连线上的模型在两个指标之间各有取舍，改善一个指标会牺牲另一个。点越大，模型越大。绿色区域的得分不低于图中得分范围的中点，每秒音频的 CPU 处理时间不超过 1 秒。",
   "platformTitle": "Rust 与 WebAssembly",
   "platforms": "切换平台，比较处理同一段 2.22 秒音频所需的时间。两个视图采用同一套质量评估结果。Xeon 参考值来自另一组房间测试。",
-  "comparison": "tono9 的公开对比结果",
+  "comparison": "FastEnhancer × Inworld",
   "useCase": "使用场景",
   "change": "与 Voice Isolator 相比",
   "speech": {
     "title": "带噪语音",
-    "detail": "tono9 平均高出 0.207 dB，在 431 个文件中有 278 个（64%）得分更高。"
+    "detail": "处理含噪语音时，tono9、sala75、mix90 和 v9 的平均分都高于 Inworld。tono9 在 431 段录音中胜出 278 次，平均提高 0.207 dB。"
   },
   "echo": {
     "title": "回声与停顿",
-    "detail": "按 RMS 衡量，tono9 的残余回声少 68%，停顿中的噪声少 59%。"
+    "detail": "按 RMS 衡量，tono9 的残余回声少 68%，停顿中的噪声少 59%。 在另一组 140 个案例中，dry 的晚期混响比 rts 少，但有 47 个采样点削波，rts 为零。 在另一组 140 个案例中，dry 的晚期混响比 rts 少，但有 47 个采样点削波，rts 为零。"
   },
   "clean": {
     "title": "干净语音",
@@ -37,15 +37,15 @@
   },
   "live": {
     "title": "实时直播",
-    "detail": "tono9 每秒处理的音频量约为对方的 21 倍（实时速度的 2.5 倍对 0.12 倍），算法延迟为对方的三分之一，模型大小约为对方的 1/116（2 MB 对 233 MB）。"
+    "detail": "在 Xeon 上，处理一秒音频，Inworld 需要 8.33 秒，tono9 需要 0.40 秒。模型延迟分别为 63 和 21 毫秒。"
   },
   "lowPower": {
     "title": "低功耗设备",
-    "detail": "tiny 仅 0.14 MB，处理速度可达实时速度的 21.5 倍。也可以继续使用 RNNoise，算法延迟为 10 ms。在 p257 上，small 得分为 17.93 dB，base 为 17.71 dB，tiny 为 17.37 dB，RNNoise 为 13.63 dB。"
+    "detail": "在 p257 上，small 比 Inworld 低 0.19 dB，base 为 17.71 dB，tiny 为 17.37 dB。tiny 仅占 0.14 MB，在 Xeon 上达到实时速度的 21.5 倍。"
   },
   "room": {
     "title": "自然的房间声",
-    "detail": "Voice Isolator 表现更好。在房间测试中，tono9 的 DNSMOS 语音质量得分低 9%，整体质量得分低 13%。DNSMOS 无需人工试听即可估算听感质量。"
+    "detail": "在 48 个房间的预测综合质量测试中，Inworld 以 2.99 分领先，rts 以 2.74 分紧随其后。DNSMOS 通过模型预测音质，无需人工听评。"
   },
   "measurements": "逐项比较测量结果",
   "axes": {

@@ -27,10 +27,16 @@ opens the 16 kHz speech comparison with small selected. The link also
 preserves hidden models in `hide` and test bench choices in `condition` and
 `metric`. Existing links such as `#frontier` still work.
 
-**Watch tour** opens an English narrated demonstration. The tour uses the
-same scatter plot and the studio's RNNoise processing. See the
-[video instructions](../web/README.md#narrated-tour-and-video-export) to
-create a new recording or change the narration.
+**Watch tour** opens the comparison with English narration and subtitles
+in the interface language. Choose a separate voice or subtitle track in
+the player. Open `comparison.html?tour=wide&cut=tech&voice=en&sub=es&chapter=listen`
+to hear all nine FastEnhancer students and Inworld on one recorded fan mix
+with Spanish subtitles. The **FastEnhancer × Inworld** panel also plays individual
+examples on demand. Its SI-SDR labels refer to the 431 p257 pairs, separately
+from the two-second listening sample. The three compact scores are local.
+The dry score comes from the older published validation. No Xeon time was
+reported for dry. See the [video instructions](../web/README.md#narrated-tour-and-video-export)
+to render the edits or regenerate the samples.
 
 At 48 kHz both BC-250 views also show a hollow Voice Isolator marker. Its
 horizontal position uses a separate [local ONNX CPU run](benchmarks/README.md#voice-isolator-overlay)
@@ -66,7 +72,7 @@ for the underlying values. Hop percentiles pool all conditions and timed
 passes. The two legacy published charts use different test
 sets and are shown separately.
 
-The header shows the actual input and RNNoise output from the English
+The header shows the actual input and tono9 output from the English
 [Phonon demo](../scripts/README-demo.md) with the [desk fan recording](noise-scenes.md) at +6 dB
 SNR and default settings. **Listen** opens that same example. Playwright
 exports the demo canvases as transparent PNGs, so browsing the dashboard

@@ -11,7 +11,7 @@ import Frontier from './Frontier.vue';
 import LocalBench from './LocalBench.vue';
 import PublishedEvidence from './PublishedEvidence.vue';
 import local from './bc250.json';
-import { datasets } from './platforms';
+import { presets } from '../app/models';
 import published from './published.json';
 import { count, httpsSource, localModelName } from './ui';
 import type { createMotion } from './motion';
@@ -22,10 +22,10 @@ const chapters = computed(() => [
   { id: 'published', label: t('research.published.title') },
   { id: 'methodology', label: t('research.method.title') },
 ]);
-const { active, progress } = useSections(['main', 'frontier', 'measurements', 'explorer', 'published', 'methodology']);
+const { active, progress } = useSections(['main', 'frontier', 'audition', 'measurements', 'explorer', 'published', 'methodology']);
 
 const summary = [
-  { key: 'engines', value: datasets.rust.length, description: 'RNNoise, Hush + FastEnhancer' },
+  { key: 'engines', value: presets.length, description: 'FastEnhancer · 48 kHz' },
   { key: 'runtimes', value: 2, description: 'BC-250 · Rust + WebAssembly' },
   { key: 'recordings', value: published.validation.clips, description: 'VoiceBank–DEMAND p257' },
 ];
@@ -120,7 +120,7 @@ onBeforeUnmount(() => {
     <LabBrand />
     <nav class="flex flex-wrap items-center gap-2 sm:gap-5" :aria-label="t('research.nav.label')">
       <a class="quiet-link" href="#frontier">{{ t('research.nav.research') }}</a>
-      <a class="nav-link" :href="localizedHref('./index.html')"><span>{{ t('research.nav.demo') }}</span> <span aria-hidden="true">↗</span></a>
+      <a class="nav-link" :href="localizedHref('./index.html?engine=tono9')"><span>{{ t('research.nav.demo') }}</span> <span aria-hidden="true">↗</span></a>
       <MotionButton />
       <LanguagePicker />
     </nav>
@@ -136,9 +136,9 @@ onBeforeUnmount(() => {
         <p class="hero-deck">{{ t('research.hero.description') }}</p>
         <div class="hero-actions flex flex-wrap items-center gap-x-5 gap-y-3">
           <a class="primary-action" href="#frontier"><span>{{ t('research.hero.explore') }}</span> <span aria-hidden="true">↓</span></a>
-          <a class="tour-link" :href="localizedHref('./comparison.html?tour=wide')" hreflang="en">
+          <a class="tour-link" :href="localizedHref('./comparison.html?tour=wide')" :hreflang="locale === 'es' ? 'es' : 'en'">
             <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9"/><path d="M8 5.8v8.4l6-4.2z"/></svg>
-            {{ t('research.hero.tour') }} <small>EN</small>
+            {{ t('research.hero.tour') }} <small>EN · ES · CC</small>
           </a>
           <a class="text-link" href="#methodology"><span>{{ t('research.hero.how') }}</span> <span aria-hidden="true">↘</span></a>
         </div>
@@ -146,7 +146,7 @@ onBeforeUnmount(() => {
       <figure ref="scope" class="scope" aria-labelledby="scope-caption">
         <div class="scope-top flex items-center justify-between gap-2">
           <span class="flex items-center gap-2"><span class="scope-led"></span> <span>{{ t('research.preview.title') }}</span></span>
-          <span class="scope-stamp">RNNoise · 48 kHz</span>
+          <span class="scope-stamp">tono9 · 48 kHz</span>
         </div>
         <div class="scope-screen">
           <div class="trace-band">
@@ -161,7 +161,7 @@ onBeforeUnmount(() => {
         </div>
         <figcaption id="scope-caption" class="scope-caption">
           <span>{{ t('research.preview.caption') }}</span>
-          <a :href="localizedHref('./index.html?voice=demo')" :aria-label="t('research.preview.openDemo')">
+          <a :href="localizedHref('./index.html?voice=demo&amp;engine=tono9')" :aria-label="t('research.preview.openDemo')">
             <span>{{ t('research.preview.listen') }}</span> <span aria-hidden="true">↗</span>
           </a>
         </figcaption>
@@ -176,7 +176,7 @@ onBeforeUnmount(() => {
       </article>
     </section>
 
-    <SectionNav :items="chapters" :active="active === 'measurements' ? 'frontier' : active"
+    <SectionNav :items="chapters" :active="['audition', 'measurements'].includes(active) ? 'frontier' : active"
       :progress="progress" :label="t('research.nav.research')" :top-label="t('research.nav.top')"/>
     <Frontier />
     <LocalBench @draw="draw" />

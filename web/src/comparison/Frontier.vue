@@ -8,6 +8,7 @@ import { format } from './ui';
 import FrontierPlot from './FrontierPlot.vue';
 import BenchmarkTables from './BenchmarkTables.vue';
 import ModelDimensions from './ModelDimensions.vue';
+import MatchedAudition from './MatchedAudition.vue';
 import ModelPicker from './ModelPicker.vue';
 
 const requested = new URLSearchParams(location.search).get('engine');
@@ -167,7 +168,7 @@ const links = {
         </div>
         <div class="research-foot">
           <span id="score-source">{{ source }}</span>
-          <span id="platform-source">{{ reference ? t('frontier.xeon') : t('frontier.median', { platform: platformName }) }}</span>
+          <span id="platform-source">{{ reference ? (points.some(p => p.model.name === 'RNNoise') ? t('frontier.xeon') : 'Xeon 8259CL') : t('frontier.median', { platform: platformName }) }}</span>
           <span v-if="showOverlay" class="overlay-note"><b>Voice Isolator</b> · {{ t('frontier.overlay') }}</span>
         </div>
       </div>
@@ -186,7 +187,8 @@ const links = {
         <strong>{{ t('frontier.' + title) }}</strong> {{ t('frontier.' + body) }}
       </p>
     </div>
-    <h3 class="research-heading">{{ t('frontier.comparison') }}</h3>
+    <h3 id="audition" class="research-heading">{{ t('frontier.comparison') }}</h3>
+    <MatchedAudition/>
     <div class="decisions">
       <table :aria-label="t('frontier.decisionLabel')">
         <thead><tr><th scope="col">{{ t('frontier.useCase') }}</th><th scope="col">{{ t('frontier.change') }}</th></tr></thead>

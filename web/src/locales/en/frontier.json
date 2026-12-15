@@ -10,7 +10,7 @@
   "intro": "Look for points near the upper left. They score higher and need less processing time.",
   "runtime": "CPU and runtime",
   "score": "Quality metric",
-  "decisionLabel": "Choosing between tono9 and Voice Isolator",
+  "decisionLabel": "Choosing between FastEnhancer and Inworld Inworld Voice Isolator",
   "reference": "Xeon · Reference",
   "quadrant": "High score & real time",
   "pareto": "Pareto frontier",
@@ -20,16 +20,16 @@
   "how": "The line joins models where improving one metric costs you the other. Larger points indicate larger models. The green area starts at the midpoint of the displayed score range and ends at one second of CPU time.",
   "platformTitle": "Rust & WebAssembly.",
   "platforms": "Switch platforms to compare processing times on the same 2.22 s clip. Both views share one quality evaluation. The Xeon reference uses different room tests.",
-  "comparison": "Published comparison of tono9",
+  "comparison": "FastEnhancer × Inworld",
   "useCase": "Use case",
   "change": "What changes compared with Voice Isolator",
   "speech": {
     "title": "Noisy speech",
-    "detail": "tono9 gains 0.207 dB on average and wins on 278 of 431 files (64%)."
+    "detail": "On noisy speech, tono9, sala75, mix90 and v9 beat the Inworld mean. tono9 gains 0.207 dB on average and wins on 278 of 431 clips."
   },
   "echo": {
     "title": "Echo and pauses",
-    "detail": "tono9 leaves 68% less residual echo and 59% less noise during pauses, measured by RMS."
+    "detail": "tono9 leaves 68% less residual echo and 59% less noise during pauses, measured by RMS. In a separate 140-case test, dry leaves less late echo than rts but clips 47 samples compared with zero. In a separate 140-case test, dry leaves less late echo than rts but clips 47 samples compared with zero."
   },
   "clean": {
     "title": "Clean speech",
@@ -37,15 +37,15 @@
   },
   "live": {
     "title": "Live streaming",
-    "detail": "tono9 processes about 21× as much audio per second (2.5× vs. 0.12× real time), with one third the algorithmic latency and a model about 116× smaller (2 vs. 233 MB)."
+    "detail": "On the Xeon, one second of audio takes 8.33 s with Inworld and 0.40 s with tono9. Their model delays are 63 and 21 ms respectively."
   },
   "lowPower": {
     "title": "Low-power devices",
-    "detail": "Try tiny for 21.5× real time at 0.14 MB, or keep RNNoise for a 10 ms algorithmic delay. On p257, small scored 17.93 dB, base 17.71 dB, tiny 17.37 dB and RNNoise 13.63 dB."
+    "detail": "On p257, small trails Inworld by 0.19 dB. base scores 17.71 dB and tiny 17.37 dB. On the Xeon, tiny runs at 21.5× real time with 0.14 MB."
   },
   "room": {
     "title": "Natural room sound",
-    "detail": "Voice Isolator leads. Room DNSMOS scores for tono9 are 9% lower for speech and 13% lower overall. DNSMOS estimates perceived quality without a listening panel."
+    "detail": "Inworld leads on predicted overall quality across 48 rooms (2.99). rts comes closest (2.74). DNSMOS predicts perception without a listening panel."
   },
   "measurements": "Compare each measurement",
   "axes": {

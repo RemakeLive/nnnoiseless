@@ -15,7 +15,7 @@
     "kicker": "ノイズ除去ラボ",
     "first": "ノイズを抑える。",
     "second": "声が際立つ。",
-    "description": "RNNoise、Hush、FastEnhancer がどの音を残し、どの音を取り除くのか、必要な CPU 処理量とあわせて比べられます。",
+    "description": "FastEnhancer の9モデルと Inworld を比較。音声を聴きながら CPU の処理時間を確認できます。",
     "tour": "ツアーを見る",
     "explore": "ベンチマークを見る",
     "how": "テスト方法"
@@ -25,14 +25,14 @@
     "original": "元の音声",
     "before": "発話の合間にファンの音が聞こえる英語の音声",
     "denoised": "ノイズ除去後",
-    "after": "RNNoise で発話の合間のノイズを抑えた音声",
+    "after": "tono9 で発話の合間のノイズを抑えた音声",
     "caption": "英語 · ファン · +6 dB SNR",
     "openDemo": "音声デモを開いて聴く",
     "listen": "聴く"
   },
   "summary": {
     "label": "比較の概要",
-    "engines": "デモのエンジン数",
+    "engines": "学習済みモデル",
     "runtimes": "実行環境数",
     "recordings": "比較用の録音ペア数"
   },
@@ -100,7 +100,7 @@
   "published": {
     "kicker": "外部ベンチマーク",
     "title": "公開評価",
-    "description": "FastEnhancer を対象にした 2 種類の評価です。どちらも RNNoise を対象としていないため、ローカルのテストベンチの値とは直接比較できません。",
+    "description": "この2件の公開評価とローカル試験は測定条件が異なります。",
     "input": "雑音のある入力",
     "voiceIsolator": "Voice Isolator（ストリーミング）",
     "speechTitle": "雑音のある音声の忠実度",

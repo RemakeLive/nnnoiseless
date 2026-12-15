@@ -16,7 +16,7 @@ in speed, timing, level and starting position derived from the seed.
 
 | Scene | Recording mix |
 | --- | --- |
-| Fan | Desk fan or laptop fan, filtered airflow and slow changes in motor speed. |
+| Fan | Desk fan or laptop fan with the recorded motor and airflow intact. |
 | Keyboard | Two switches, space and return. Short runs vary in cadence and pressure. Key releases are timed separately with 2 ms fades at the cuts. |
 | Rain | Outdoor rain or rain on a roof, with individual drops on glass. The density of close drops varies over time. |
 | Traffic | Distant road ambience, two different passing vehicles and occasional brakes. |
@@ -41,7 +41,8 @@ at the same times. The final gains depend on the speech and duration.
 | Rain | Outdoor shower with scattered splashes over a varying wash | Rain on a roof with deeper impacts and brighter patter |
 | Traffic | Fast passes with tire noise changing as the car goes by | Slower vehicles with a longer engine swell and lower pitch |
 
-The keyboard models the switch click, impact and release separately. Both
+The keyboard models the switch click, impact and release separately, with
+short reflections from the desk. Both
 traffic profiles vary the time between vehicles, move the pitch smoothly
 through each pass and occasionally add a short brake sound.
 
@@ -99,7 +100,7 @@ switching, caching, fallback, cancellation and WAV download.
 
 | Scene | Noise RMS during pauses at +6 dB, both recorded takes | Largest baseline active SNR deviation |
 | --- | ---: | ---: |
-| Fan | 0.0536–0.0825 | 2.48 dB |
+| Fan | 0.0530–0.0794 | 2.48 dB |
 | Keyboard | 0.0246–0.0565 | 3.18 dB |
 | Rain | 0.0501–0.0763 | 2.39 dB |
 | Traffic | 0.0385–0.0932 | 3.31 dB |
@@ -115,10 +116,15 @@ Smaller differences indicate a closer match.
 
 | Scene | Octave-band energy | Short-term levels | Peak to RMS |
 | --- | ---: | ---: | ---: |
-| Fan | 6.56 → 0.77 | 0.28 → 0.18 | 2.02 → 0.69 |
-| Keyboard | 6.27 → 1.24 | 8.74 → 2.59 | 0.81 → 0.63 |
-| Rain | 6.17 → 0.87 | 0.60 → 0.29 | 2.14 → 1.33 |
-| Traffic | 5.88 → 1.86 | 1.09 → 0.65 | 3.21 → 0.97 |
+| Fan | 6.82 → 0.67 | 0.22 → 0.16 | 1.94 → 0.51 |
+| Keyboard | 6.27 → 0.99 | 8.74 → 2.24 | 0.81 → 0.21 |
+| Rain | 6.17 → 0.73 | 0.60 → 0.26 | 2.14 → 1.36 |
+| Traffic | 5.88 → 1.47 | 1.09 → 0.64 | 3.21 → 0.87 |
+
+For a comparison with the immediately preceding synthetic renderer, use
+the same recorded references for both, including the unmodified fan.
+Mean band error across the four scenes fell from 1.22 to 0.97 dB. The
+legacy generator in the table predates both versions.
 
 The script normalizes each stem to unit RMS. It measures energy in nine
 octaves from 31.25 Hz to 16 kHz using 8192-sample Hann windows with 50%

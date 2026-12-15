@@ -2,85 +2,98 @@
 import { computed } from 'vue';
 import LabBrand from '../LabBrand.vue';
 import { clamp, easeOut } from '../reveal';
-import published from '../comparison/published.json';
+import { active } from '../presentation/Timeline';
+import AnimatedNumber from '../presentation/AnimatedNumber.vue';
+import AnimatedRanking from '../presentation/AnimatedRanking.vue';
+import AudioComparison from '../presentation/AudioComparison.vue';
+import AutoDemo from '../presentation/AutoDemo.vue';
+import CaptionTrack from '../presentation/CaptionTrack.vue';
+import SceneTransition from '../presentation/SceneTransition.vue';
 import ChartScene from './ChartScene.vue';
-import ListeningTest from './ListeningTest.vue';
+import { backgrounds, track } from './editions';
+import names from './tracks.json';
+import { clips, label, resultCards } from './results';
 import type { Film } from './soundtrack';
 
-const props = defineProps<{ film: Film; time: number; still: boolean; reduced: boolean; vertical: boolean }>();
-const cue = computed(() => props.film.cues.filter(c => c.start <= props.time).at(-1)!);
-const caption = computed(() => props.film.captions.filter(c => c.start <= props.time).at(-1)!.text);
+const props = defineProps<{ film: Film; subtitle?: string; time: number; still: boolean; reduced: boolean; vertical: boolean }>();
+const cue = computed(() => active(props.film.cues, props.time));
 const id = computed(() => cue.value.id);
+const es = computed(() => props.film.lang === 'es');
+const cards = computed(() => resultCards(props.film.lang));
+const card = computed(() => cards.value[id.value as keyof typeof cards.value]);
+const audio = computed(() => track(id.value));
+const model = computed(() => id.value === 'before' ? 'tono9' : audio.value);
+const end = computed(() => ['end', 'shortEnd'].includes(id.value));
+const elapsed = computed(() => props.time - cue.value.start);
+const seconds = computed(() => props.reduced || props.still ? cue.value.duration : elapsed.value);
 const chapter = computed(() => {
-  switch (id.value) {
-    case 'hook': return '01 / THE QUESTION';
-    case 'before': case 'after': return '02 / LISTEN';
-    case 'question': case 'study': return '03 / THE TEST';
-    case 'end': return '05 / YOUR TURN';
-    default: return '04 / THE RESULTS';
-  }
+  if (audio.value || id.value === 'listen') return es.value ? 'ESCUCHA' : 'LISTEN';
+  if (end.value || ['noise','demo'].includes(id.value)) return es.value ? 'TU TURNO' : 'YOUR TURN';
+  if (['v9','room','echo','sala','dry','quality'].includes(id.value)) return es.value ? 'ACÚSTICA' : 'ACOUSTICS';
+  if (['isolator','local','platform','speed','memory','latency','size','caveat'].includes(id.value)) return 'CPU / 48 kHz';
+  return es.value ? 'PRUEBAS' : 'BENCHMARKS';
 });
-const seconds = computed(() => props.time - cue.value.start);
-const enter = computed(() => props.still || props.reduced ? 1 : easeOut(seconds.value / .52));
-const spin = computed(() => props.reduced ? 0 : props.time * 110);
-const clips = published.validation.clips;
-const count = computed(() => props.still || props.reduced ? clips : Math.floor(clips * easeOut(seconds.value / 3)));
-const panels = {
-  hook: ['Hear that', 'fan?'],
-  question: ['What does', 'clarity cost?'],
-  end: ['Try it', 'yourself.'],
-};
 </script>
 
 <template>
-  <article class="film" :class="{ vertical, finale: id === 'end' }" :data-scene="id" :data-chapter="chapter" lang="en">
-    <header>
-      <LabBrand />
-      <span>{{ chapter }}</span>
-    </header>
-
-    <div class="content" :style="{ '--in': enter, '--lift': (1-enter)*36 + 'px' }">
-      <ListeningTest v-if="id === 'before' || id === 'after'" :film="film" :reduced="reduced"
-        :denoised="id === 'after'" :fraction="clamp(seconds / cue.duration)"/>
-      <div v-else-if="id === 'study'" class="spread entrance">
-        <div class="reading">
-          <h2>{{ count }}</h2>
-          <h3>paired recordings</h3>
-          <p>VoiceBank–DEMAND · p257</p>
+  <article class="film" :class="{ vertical, finale: end }" :data-scene="id" :lang="film.lang">
+    <header><LabBrand/><span>FastEnhancer × Inworld</span><b>{{ chapter }}</b></header>
+    <SceneTransition :progress="audio ? 1 : easeOut(seconds / .35)">
+      <AudioComparison v-if="audio" :original="film.clips.original" :enhanced="film.clips[model]" :model="label(model)"
+        :before="id === 'before'" :fraction="clamp(elapsed / cue.duration)" :reduced="reduced" :es="es"/>
+      <ChartScene v-else-if="id === 'map' || id === 'tono9'" :map="id === 'map'" :es="es" :seconds="seconds"
+        :vertical="vertical" :reduced="reduced"/>
+      <AutoDemo v-else-if="id === 'demo' || id === 'noise'" :es="es" :seconds="id === 'noise' ? elapsed : seconds"
+        :clips="film.clips" :scenes="backgrounds" :noise="id === 'noise'" :reduced="reduced"/>
+      <div v-else-if="id === 'hook'" class="hook">
+        <h2>FastEnhancer <em>×</em> Inworld</h2>
+        <div class="roster">
+          <div class="pills">
+            <b v-for="(name, i) in names.slice(1,-1)" :key="name"
+              :style="{ transform: 'scale(' + (.8+.2*easeOut((seconds-i*.064)/.32)) + ')', opacity: easeOut((seconds-i*.064)/.32) }">{{ name }}</b>
+          </div>
+          <strong>vs.</strong>
+          <div class="teacher"><b>Inworld</b>Voice Isolator</div>
         </div>
-        <div class="samples" aria-hidden="true">
-          <i v-for="n in clips" :key="n" :class="{ filled: n <= count }"/>
+        <p>{{ es ? '9 modelos entrenados · 1 maestro' : '9 trained models · 1 teacher' }}</p>
+      </div>
+      <div v-else-if="card" class="board">
+        <h2>{{ card.title }}</h2>
+        <div class="spread">
+          <div class="stat">
+            <strong :class="{ long: card.stat.length > 7 }">{{ card.stat }}</strong>
+            <h3>{{ card.note }}</h3>
+          </div>
+          <AnimatedRanking :columns="card.columns" :rows="card.rows" :seconds="seconds" :vertical="vertical" :reorder="id === 'speed'"/>
+        </div>
+        <p>{{ card.source }}</p>
+      </div>
+      <div v-else-if="id === 'method'" class="method">
+        <div><h2><AnimatedNumber :value="clips" :progress="easeOut(seconds/1.1)" :lang="film.lang"/></h2>
+          <h3>{{ es ? 'Pares de grabaciones' : 'Paired recordings' }}</h3><p>VoiceBank–DEMAND · p257</p></div>
+        <div class="samples">
+          <i v-for="i in clips" :key="i" :class="{ filled: i <= Math.round(clips*easeOut(seconds/1.1)) }"/>
         </div>
       </div>
-      <div v-else-if="id === 'hook' || id === 'question' || id === 'end'" class="spread">
-        <div class="headline" :class="{ entrance: id !== 'hook' }">
-          <h2>{{ panels[id][0] }}<br/><em>{{ panels[id][1] }}</em></h2>
-          <p v-if="id === 'end'">nglmercer.github.io/nnnoiseless</p>
-          <p v-else-if="id === 'question'">Speech fidelity × CPU time</p>
-          <p v-else>48 kHz · Noise suppression</p>
+      <div v-else class="outro">
+        <div><h2>{{ end ? (es ? 'Tu voz.' : 'Your voice.') : (es ? 'Una frase.' : 'One line.') }}<br/>
+          <em>{{ end ? (es ? 'Tú eliges.' : 'Your call.') : (es ? '10 modelos.' : '10 models.') }}</em></h2>
+          <p>{{ end ? 'nglmercer.github.io/nnnoiseless' : (es ? 'Misma entrada · Misma ganancia' : 'Same input · Same gain') }}</p>
         </div>
-        <svg class="disc" viewBox="-220 -220 440 440" aria-hidden="true">
+        <svg viewBox="-220 -220 440 440" aria-hidden="true">
           <circle r="215" fill="#23212a"/>
-          <g :transform="'rotate(' + spin * .08 + ')'">
-            <path v-for="n in 96" :key="n" :transform="'rotate(' + n*3.75 + ')'"
-              :d="'M0 -195 V' + (-180 + (n%8 === 0 ? 12 : 0))" stroke-width="2.5" :stroke="n%8 ? '#716e77' : '#eeeada'"/>
+          <g :transform="'rotate(' + easeOut(seconds/1.2)*26 + ')'">
+            <path v-for="i in 96" :key="i" :transform="'rotate(' + i*3.75 + ')'"
+              :d="'M0 -195 V' + (-180 + (i%8 === 0 ? 12 : 0))" stroke-width="2.5" :stroke="i%8 ? '#716e77' : '#eeeada'"/>
           </g>
-          <g v-if="id === 'hook'" :transform="'rotate(' + spin + ')'">
-            <path v-for="angle in [0,90,180,270]" :key="angle" :transform="'rotate(' + angle + ')'"
-              d="M9 -22 Q-7 -117 76 -122 C142 -124 154 -43 114 -17 Q73 4 29 -2Z" fill="#def095"/>
-            <circle r="18" fill="#ff7753"/>
-          </g>
-          <g v-else>
-            <rect v-for="n in 31" :key="n" x="-3" y="-1" width="6" height="2" rx="1"
-              :transform="'translate(' + (n-16)*10 + ') scale(1,' + (5 + Math.sin(n*Math.PI/32)**2 * (45 + 65*Math.sin(n*.52+spin*.009)**2)) + ')'"
-              :fill="n < 16 ? '#ff805d' : '#ddf092'"/>
-          </g>
+          <rect v-for="i in 31" :key="i" x="-3" y="-1" width="6" height="2" rx="1"
+            :transform="'translate(' + (i-16)*10 + ') scale(1,' + (5 + Math.sin(i*Math.PI/32)**2 * (45 + 65*Math.sin(i*.52+easeOut(seconds/1.2)*4)**2)) + ')'"
+            :fill="i < 16 ? '#ff805d' : '#ddf092'"/>
         </svg>
       </div>
-      <ChartScene v-else :vertical="vertical" :id="id" :seconds="seconds" :enter="enter" :reduced="reduced || still"/>
-    </div>
-    <footer><span>{{ caption }}</span></footer>
-    <div v-if="!reduced" class="playline" :style="{ transform: 'scaleX(' + time / film.duration + ')' }"/>
+    </SceneTransition>
+    <CaptionTrack v-if="subtitle !== 'off'" :lang="subtitle ?? film.lang" :time="time"
+      :captions="film.captionTracks[subtitle ?? film.lang]"/>
   </article>
 </template>
 
@@ -91,33 +104,47 @@ const panels = {
   color: #232127; background: #f6f3e9; font: 700 20px/1.3 Manrope,system-ui,sans-serif; pointer-events: none;
 }
 .film.vertical { width: 720px; height: 1280px; padding: 63px 70px 137px 48px; grid-template-rows: 92px 1fr 149px; }
-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1.5px solid #2a2927; }
-header span { font: bold 17px var(--mono); letter-spacing: .07em; }
+header { display: flex; align-items: center; gap: 28px; border-bottom: 1.5px solid #2a2927; }
+header span,header b { font: bold 18px var(--mono); }
+header b { margin-left: auto; letter-spacing: .07em; }
 header .lab-brand { width: 221px; }
-.content { display: grid; align-items: center; min-height: 0; }
-.entrance { transform: translateY(var(--lift)); opacity: var(--in); }
-.spread { display: flex; align-items: center; justify-content: space-between; gap: 26px; }
-h2 { font-size: 116px; line-height: .98; letter-spacing: -.078em; font-weight: 800; }
-em { font-style: normal; color: #b33d21; }
-p { margin: 36px 0 0; font: 650 23px var(--mono); }
-.disc { width: 430px; flex: none; }
-.reading h2 { font-size: 210px; font-variant-numeric: tabular-nums; color: #ab3920; }
-.reading h3 { font-size: 49px; letter-spacing: -.055em; }
+h2 { font: 800 57px/1.06 Manrope,sans-serif; letter-spacing: -.055em; }
+h3 { font-size: 34px; letter-spacing: -.04em; line-height: 1.19; text-wrap: balance; }
+.spread,.method,.outro { display: grid; grid-template-columns: 42% 1fr; align-items: center; gap: 26px; }
+.spread { margin: 18px 0; }
+.roster { display: grid; grid-template-columns: 1.7fr auto 1fr; gap: 28px; align-items: stretch; margin: 34px 0; }
+.pills { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+.pills b,.teacher { display: grid; place-content: center; background: #24212a; padding: 20px; border-radius: 14px; font-size: 34px; color: #e3f59d; }
+.roster strong { align-self: center; font-size: 43px; color: #af381e; }
+.teacher { background: #e3f59d; color: #24212a; font-size: 28px; text-align: center; }
+.teacher b { font-size: 55px; letter-spacing: -.05em; }
+.vertical .roster { grid-template-columns: 1fr; gap: 14px; text-align: center; }
+.vertical .hook h2 { font-size: 49px; }
+.vertical .hook p { font-size: 24px; }
+.stat strong,.method h2 { font-weight: 800; font-size: 109px; letter-spacing: -.076em; color: #af381e; white-space: nowrap; line-height: 1.14; }
+.stat strong.long { font-size: 87px; }
+.stat h3 { margin-top: 12px; }
+p { font: bold 19px/1.4 var(--mono); color: #534e49; }
+.method p,.outro p { margin-top: 26px; font-size: 23px; }
+.method h2 { font-size: 176px; }
 .samples { display: grid; grid-template-columns: repeat(24, 16px); gap: 6px; }
 .samples i { width: 16px; height: 16px; background: #e3ded2; border-radius: 3px; }
 .samples .filled { background: #28262a; }
 .samples .filled:nth-child(4n+1) { background: #f76743; }
-footer { text-align: center; display: grid; place-items: center; padding: 0 0 14px; }
-footer span { font-size: 26px; font-weight: 700; padding: 8px 20px; border-radius: 7px; background: #24212a; color: white; text-wrap: balance; }
-.playline { position: absolute; bottom: 0; left: 0; width: 100%; height: 6px; background: #ec5a33; transform-origin: left; }
+.outro { grid-template-columns: 1fr 420px; }
+.outro h2 { font-size: 104px; line-height: 1; letter-spacing: -.075em; }
+em { color: #a33821; font-style: normal; }
 .finale { background: #e2f199; }
-.finale em { color: #29252b; }
-.finale .disc { width: 380px; }
-.vertical .spread { flex-direction: column-reverse; align-items: flex-start; gap: 50px; }
-.vertical .disc, .vertical .samples { align-self: center; }
-.vertical .disc { width: 408px; }
-.vertical h2 { font-size: 103px; }
-.vertical p { margin-top: 29px; font-size: 25px; }
-.vertical .reading h2 { font-size: 180px; }
-.vertical footer span { font-size: 30px; }
+.vertical header { gap: 15px; }
+.vertical header b { display: none; }
+.vertical header span { margin-left: auto; font-size: 21px; }
+.vertical h2 { font-size: 50px; }
+.vertical .spread,.vertical .method,.vertical .outro { grid-template-columns: 1fr; gap: 34px; }
+.vertical .spread { margin: 22px 0; }
+.vertical .stat strong { font-size: 95px; }
+.vertical .stat h3 { margin-top: 3px; font-size: 32px; }
+.vertical p { font-size: 21px; }
+.vertical .method h2 { font-size: 146px; }
+.vertical .outro h2 { font-size: 96px; }
+.vertical .outro svg { width: 408px; justify-self: center; }
 </style>

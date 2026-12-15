@@ -15,7 +15,7 @@
     "kicker": "降噪实验室",
     "first": "减少噪声。",
     "second": "保留更多语音。",
-    "description": "比较 RNNoise、Hush 和 FastEnhancer 保留了哪些声音、去除了哪些噪声，以及需要多少 CPU 资源。",
+    "description": "对比九款 FastEnhancer 模型和 Inworld。试听语音效果，了解各模型需要多少 CPU 时间。",
     "tour": "观看导览",
     "explore": "查看基准测试",
     "how": "测试方法"
@@ -25,14 +25,14 @@
     "original": "原始音频",
     "before": "英语语音，停顿时能听到风扇声",
     "denoised": "降噪后",
-    "after": "经 RNNoise 处理后，词语之间更安静",
+    "after": "经 tono9 处理后，词语之间更安静",
     "caption": "英语 · 风扇声 · +6 dB SNR",
     "openDemo": "打开音频演示试听",
     "listen": "试听"
   },
   "summary": {
     "label": "对比概览",
-    "engines": "演示引擎",
+    "engines": "已训练模型",
     "runtimes": "运行环境",
     "recordings": "成对录音"
   },
@@ -100,7 +100,7 @@
   "published": {
     "kicker": "外部基准测试",
     "title": "公开评估结果",
-    "description": "这是两项独立的 FastEnhancer 评估。两项测试均未纳入 RNNoise，因此这些数值无法与本地测试直接比较。",
+    "description": "这两项公开评估与本地测试的条件不同。",
     "input": "带噪输入",
     "voiceIsolator": "Voice Isolator（流式处理）",
     "speechTitle": "带噪语音保真度",

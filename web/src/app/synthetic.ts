@@ -69,9 +69,11 @@ function fan(out: Float32Array, seed: number) {
   const random = stream(seed);
   const rpm = drift(stream(seed, 1), 1.9), gust = drift(stream(seed, 2), .34);
   const rotation = (desk ? 41 : 66) * (.96 + .08 * random());
-  const body = band(desk ? 135 : 204, desk ? 1.4 : .82);
+  const body = band(desk ? 136 : 207, desk ? 1.5 : .84);
   const blades = band(desk ? 630 : 2600, desk ? 1.2 : .87);
-  const air = band(desk ? 1700 : 5200, 1.3);
+  const air = band(desk ? 1560 : 5200, 1.3);
+  const bearings = band(rotation * 2, 23);
+  const vibration = stream(seed, 3);
   let phase = random() * 2 * Math.PI;
   let wobble = phase;
   for (let i = 0; i < out.length; i++) {
@@ -85,17 +87,18 @@ function fan(out: Float32Array, seed: number) {
       // Shaft, blade passage and cabinet vibration share one moving phase.
       wobble += step * (2.1 + .3 * speed);
       const shaft = Math.sin(phase);
-      const hum = .48 * shaft + 1.14 * Math.sin(2 * phase)
+      // Belt and bearing vibration spread energy around the blade tone.
+      const hum = .48 * shaft + 1.13 * Math.sin(2 * phase) + .085 * bearings(vibration() - .5)
         + .37 * Math.sin(4 * phase + .6) + .10 * Math.sin(6 * phase);
-      const rattle = .14 * Math.sin(4 * phase + wobble) + .065 * Math.sin(16 * phase);
+      const rattle = .14 * Math.sin(4 * phase + wobble) + .087 * Math.sin(16 * phase);
       const flutter = 1 + .26 * shaft + .22 * Math.sin(wobble);
-      out[i] = load * (hum + rattle + .25 * rumble + flutter * (.18 * wash + .08 * hiss));
+      out[i] = load * (hum + rattle + .25 * rumble + flutter * (.18 * wash + .069 * hiss));
     } else {
       const whine = .17 * Math.sin(41 * phase) + .09 * Math.sin(3 * phase) + .08 * Math.sin(phase);
-      out[i] = load * (whine + .41 * rumble + .72 * wash + .54 * hiss);
+      out[i] = load * (whine + .41 * rumble + .73 * wash + .52 * hiss);
     }
   }
-  if (!desk) lowpass(out, 6800);
+  lowpass(out, desk ? 10500 : 7050);
 }
 
 function typing(out: Float32Array, seed: number) {
@@ -108,26 +111,30 @@ function typing(out: Float32Array, seed: number) {
   let impact = 1;
   function strike(at: number, pitch: number, force: number, wide: boolean, up: boolean) {
     const texture = stream(seed, ++impact);
-    const cap = band((up ? 3140 : tactile ? 2990 : 2640) * pitch, 8);
+    const cap = band((up ? 3030 : tactile ? 2870 : 2620) * pitch, 8);
+    const spring = band((up ? 2230 : 1980) * pitch, 10);
     const plate = band((wide ? 1120 : 1490) * pitch, 7);
-    const tick = band(9700 * pitch, 3.5);
-    const thud = band(wide ? 100 : 174, 1.8);
+    const tick = band(10600 * pitch, 4.2);
+    const thud = band(wide ? 103 : 169, wide ? 1.6 : 1.34);
     const caseRing = band(425 * pitch, .85);
-    const snap = (tactile ? .47 : .98) * (up ? 1.3 : 1);
+    const desktop = band((tactile ? 48 : 84) * pitch, 2.5);
+    const snap = (tactile ? .495 : 1.0) * (up ? 1.3 : 1);
     const start = Math.round(at * rate);
     // A switch can click just before bottoming out.
     const travel = up || wide ? 0 : Math.round(rate * (.002 + texture() * (tactile ? .003 : .012)));
     const decay = Math.exp(-1 / (rate * (wide ? .008 : .004)));
     let envelope = 1, tail = 1, click = 1;
-    const damping = Math.exp(-1 / (rate * .027));
+    const damping = Math.exp(-1 / (rate * .034));
     for (let i = start; i < Math.min(out.length, start + .14 * rate); i++) {
       const excitation = texture() - .5;
       out[i] += force * snap * tick(excitation * click);
       click *= decay * decay;
       if (i - start < travel) continue;
       const x = excitation * envelope;
-      const clack = cap(x) + (tactile || wide ? .91 : .62) * plate(x);
-      const body = thud(x) * (wide ? .8 : .34) + .145 * caseRing(excitation * tail);
+      // The spring and the plastic key cap decay at different rates.
+      const clack = cap(x) + .41 * spring(x) + (tactile || wide ? .79 : .56) * plate(x);
+      const body = thud(x) * (wide ? .8 : .34) + .104 * caseRing(excitation * tail)
+        + .137 * desktop(x);
       out[i] += force * (clack + body);
       envelope *= decay;
       tail *= damping;
@@ -137,7 +144,7 @@ function typing(out: Float32Array, seed: number) {
   let at = .04 + .04 * random();
   while (at * rate < out.length) {
     const count = 3 + Math.floor(random() * (tactile ? 10 : 6));
-    const pace = (tactile ? .086 : .112) + .04 * random();
+    const pace = (tactile ? .088 : .118) + .04 * random();
     for (let j = 0; j < count && at * rate < out.length; j++) {
       const wide = j === count - 1;
       const force = .58 + .5 * random();
@@ -146,7 +153,12 @@ function typing(out: Float32Array, seed: number) {
       strike(at + .04 + .057 * random(), pitch, force * (wide ? .88 : .48), wide, true);
       at += pace * (.68 + .8 * random());
     }
-    at += .18 + random() * .41;
+    at += .22 + random() * .51;
+  }
+  // Quiet, early desk reflections fill the space between the switch and
+  // key-up. Traverse backwards so the taps never feed into each other.
+  for (let i = out.length - 1; i >= 619; i--) {
+    out[i] += .18 * out[i - 138] - .115 * out[i - 339] + .062 * out[i - 619];
   }
   // Overlapping impacts can otherwise turn down the whole speech mix.
   // Soften only the rare peaks above ~24 dB over the keyboard's typical RMS.
@@ -161,11 +173,11 @@ function rain(out: Float32Array, seed: number) {
   const outside = seed % 2;
   const random = stream(seed), texture = stream(seed, 1);
   const front = drift(stream(seed, 2), 1.5), gust = drift(stream(seed, 3), .28);
-  const wash = band(outside ? 315 : 390, .85);
-  const spray = band(outside ? 3680 : 1470, 1);
+  const wash = band(outside ? 299 : 345, .8);
+  const spray = band(outside ? 3490 : 1280, .95);
   const hiss = band(outside ? 5880 : 9600, 2.3);
   for (let i = 0; i < out.length; i++) {
-    const level = 1 + .24 * front() + .10 * gust();
+    const level = 1 + .29 * front() + .14 * gust();
     out[i] = level * ((outside ? .44 : .65) * wash(texture() - .5)
       + (outside ? .68 : .46) * spray(texture() - .5)
       + (outside ? .34 : .48) * hiss(texture() - .5));
@@ -180,7 +192,7 @@ function rain(out: Float32Array, seed: number) {
     const pitch = .72 + .66 * random();
     const knock = band((close ? 42 : 580 + 2700 * random()) * pitch, close ? 4 : 1.8);
     const splash = band((close ? 338 : 5480) * pitch, 1.7);
-    const strength = close ? (.58 + .50 * random()) * (outside ? .84 : 1.77) : .33 + 1.3 * random() ** 3;
+    const strength = close ? (.58 + .50 * random()) * (outside ? .84 : 1.82) : .33 + 1.3 * random() ** 3;
     const decay = Math.exp(-1 / (rate * (close ? .036 : .003) * pitch));
     const start = Math.round(at * rate);
     const end = Math.min(out.length, start + (close ? .26 : .027) * rate);
@@ -198,7 +210,7 @@ function rain(out: Float32Array, seed: number) {
 function traffic(out: Float32Array, seed: number) {
   const fast = seed % 2;
   const random = stream(seed), road = stream(seed, 1);
-  const distant = band(75, 1.02), street = band(295, .96), tires = band(850, 1.2);
+  const distant = band(73, .86), street = band(295, .96), tires = band(850, 1.2);
   const flow = drift(stream(seed, 2), 1.2);
   for (let i = 0; i < out.length; i++) {
     out[i] = (1 + .12 * flow()) * (.66 * distant(road() - .5)
@@ -207,6 +219,7 @@ function traffic(out: Float32Array, seed: number) {
 
   // Nearer cars pass quickly. A slower vehicle exposes more engine and
   // less tire hiss. Integrate the Doppler-shifted pitch through each pass.
+  const surface = new Float32Array(out.length);
   const brakes: number[] = [];
   let center = (fast ? 1.36 : 2.45) + .87 * random();
   const reach = fast ? 2 : 5;
@@ -217,9 +230,11 @@ function traffic(out: Float32Array, seed: number) {
     const width = (fast ? .24 : 1.83) * (.86 + .32 * random());
     const motor = (fast ? 100 : 70) * (.96 + .14 * random());
     const level = (fast ? 4.6 : 4.0) * (.82 + .36 * random());
-    const rumble = band(fast ? 210 : 435, 2.2);
+    const rumble = band(fast ? 210 : 407, 1.9);
     const rubber = band(fast ? 1070 : 590, 1.5);
     const air = band(fast ? 1740 : 890, 1.4);
+    const contact = band(fast ? 5810 : 5750, 5);
+    const grit = stream(seed, 100 + car);
     let phase = random() * 2 * Math.PI;
     const start = Math.max(0, Math.ceil((center - reach) * rate));
     const end = Math.min(out.length, Math.ceil((center + reach) * rate));
@@ -230,14 +245,17 @@ function traffic(out: Float32Array, seed: number) {
       const fade = Math.min(1, (reach - Math.abs(t)) * 2);
       const gain = level * fade / (1 + distance * distance);
       phase += step * motor * (1 - (fast ? .082 : .045) * direction);
-      const engine = Math.sin(phase) + .36 * Math.sin(phase * 2)
+      const engine = Math.sin(phase) + .42 * Math.sin(phase * 2)
         + .20 * Math.sin(phase * 4) + .14 * Math.sin(phase * 6);
+      // High-frequency tread detail is clearest on approach and falls
+      // away behind the wheel arch. Keep it out of the low-passed motor.
+      surface[i] += contact(grit() - .5) * gain * (fast ? .067 : .034) * (1 - .62 * direction);
       const body = rumble(vehicle() - .5);
       const roll = rubber(vehicle() - .5);
       const wind = air(vehicle() - .5);
       out[i] += gain * (fast
         ? .28 * engine + .35 * body + .69 * roll + (.47 - .21 * direction) * wind
-        : (.92 - .2 * direction) * engine + .51 * body + .3 * roll + .075 * wind);
+        : (.88 - .2 * direction) * engine + .55 * body + .28 * roll + .069 * wind);
     }
     center += (fast ? 3.35 : 6.2) + 1.65 * random();
   }
@@ -247,7 +265,7 @@ function traffic(out: Float32Array, seed: number) {
   // the muffled engines. Keep the brake tone short and well below the pass.
   const spray = stream(seed, 3);
   const hiss = band(8420, 1.6);
-  for (let i = 0; i < out.length; i++) out[i] += .059 * hiss(spray() - .5);
+  for (let i = 0; i < out.length; i++) out[i] += surface[i] + (fast ? .069 : .058) * hiss(spray() - .5);
   const brake = stream(seed, -1);
   for (const at of brakes) {
     const squeak = band(5600 + 900 * brake(), 28);

@@ -10,7 +10,7 @@
   "intro": "Achte auf Punkte am oberen linken Rand. Sie stehen für höhere Qualität bei kürzerer Verarbeitungszeit.",
   "runtime": "CPU und Laufzeitumgebung",
   "score": "Qualitätsmaß",
-  "decisionLabel": "Wahl zwischen tono9 und Voice Isolator",
+  "decisionLabel": "Wahl zwischen FastEnhancer und Inworld Inworld Voice Isolator",
   "reference": "Xeon · Referenz",
   "quadrant": "Hohe Qualität und Echtzeit",
   "pareto": "Pareto-Front",
@@ -20,16 +20,16 @@
   "how": "Die Linie verbindet Modelle, bei denen ein besserer Wert nur auf Kosten des anderen möglich ist. Größere Punkte stehen für größere Modelle. Der grüne Bereich beginnt bei der Mitte der angezeigten Qualitätsskala und endet bei einer Sekunde CPU-Zeit.",
   "platformTitle": "Rust und WebAssembly.",
   "platforms": "Wechsle die Plattform, um die Verarbeitungszeiten für denselben 2,22-Sekunden-Clip zu vergleichen. Beide Ansichten verwenden dieselbe Qualitätsbewertung. Für die Xeon-Referenz wurden andere Raumtests verwendet.",
-  "comparison": "Veröffentlichter Vergleich von tono9",
+  "comparison": "FastEnhancer × Inworld",
   "useCase": "Anwendungsfall",
   "change": "Unterschied zu Voice Isolator",
   "speech": {
     "title": "Verrauschte Sprache",
-    "detail": "tono9 erzielt im Schnitt 0,207 dB mehr und schneidet bei 278 von 431 Dateien (64 %) besser ab."
+    "detail": "Bei verrauschter Sprache liegen tono9, sala75, mix90 und v9 über dem Mittelwert von Inworld. tono9 gewinnt bei 278 von 431 Aufnahmen und erreicht im Mittel 0,207 dB mehr."
   },
   "echo": {
     "title": "Nachhall und Pausen",
-    "detail": "Mit tono9 bleiben 68 % weniger Nachhall und 59 % weniger Störgeräusche in Sprechpausen übrig, gemessen als RMS-Pegel."
+    "detail": "Mit tono9 bleiben 68 % weniger Nachhall und 59 % weniger Störgeräusche in Sprechpausen übrig, gemessen als RMS-Pegel. In einem separaten Test mit 140 Fällen lässt dry weniger Nachhall als rts, übersteuert aber 47 Abtastwerte gegenüber null. In einem separaten Test mit 140 Fällen lässt dry weniger Nachhall als rts, übersteuert aber 47 Abtastwerte gegenüber null."
   },
   "clean": {
     "title": "Störungsfreie Sprache",
@@ -37,15 +37,15 @@
   },
   "live": {
     "title": "Livestreaming",
-    "detail": "tono9 verarbeitet pro Sekunde rund 21-mal so viel Audio (2,5× gegenüber 0,12× Echtzeit). Die algorithmische Latenz beträgt ein Drittel und das Modell ist rund 116-mal kleiner (2 gegenüber 233 MB)."
+    "detail": "Auf dem Xeon braucht Inworld für eine Sekunde Audio 8,33 s und tono9 0,40 s. Die Modellverzögerungen liegen bei 63 bzw. 21 ms."
   },
   "lowPower": {
     "title": "Leistungsschwache Geräte",
-    "detail": "Probiere tiny mit 21,5× Echtzeit bei 0,14 MB oder nutze weiter RNNoise für eine algorithmische Verzögerung von 10 ms. Auf p257 erzielte small 17,93 dB, base 17,71 dB, tiny 17,37 dB und RNNoise 13,63 dB."
+    "detail": "Bei p257 liegt small 0,19 dB hinter Inworld. base erreicht 17,71 dB und tiny 17,37 dB. Auf dem Xeon schafft tiny mit 0,14 MB das 21,5-Fache der Echtzeit."
   },
   "room": {
     "title": "Natürlicher Raumklang",
-    "detail": "Voice Isolator liegt vorn. Die DNSMOS-Werte von tono9 in Raumtests liegen für Sprache um 9 % und insgesamt um 13 % niedriger. DNSMOS schätzt die wahrgenommene Qualität ohne Hörtests."
+    "detail": "In 48 Räumen führt Inworld bei der geschätzten Gesamtqualität (2,99) vor rts (2,74). DNSMOS schätzt die Qualität ohne Hörtest."
   },
   "measurements": "Einzelne Messwerte vergleichen",
   "axes": {

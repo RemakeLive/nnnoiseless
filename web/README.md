@@ -29,43 +29,117 @@ the sample voice independently. See the [localization guide](../docs/i18n.md).
 
 ## Narrated tour and video export
 
-Choose **Watch tour** on the comparison page and press **Play**. The English
-tour has a chapter menu, a scrubber and wide and vertical layouts. Space
-toggles playback and the left and right arrows skip five seconds. Copy the
-address to share a chapter, for example
-`comparison.html?tour=vertical&chapter=after`. Ordinary dashboard visits
-do not load the tour's speech or inference files.
+Choose **Watch tour** on the comparison page and press **Play**. English
+narration plays by default. Choose the existing Spanish track with
+`voice=es`. The CC selector defaults to your interface language. Changing
+subtitles keeps the same audio and playback position. Space toggles playback
+and the arrows skip five seconds. This link starts the technical listening
+test in English with Spanish subtitles and Spanish controls.
 
-After building the web app, use Playwright Chromium and FFmpeg with libx264
-and AAC on your PATH. From the `web` directory, run
+`comparison.html?tour=wide&lang=es&voice=en&sub=es&cut=tech&chapter=listen`
+
+Use `sub=off` to hide captions or `music=off` to mute the backing track.
+
+| Edit | Length at 1× | Default with `auto` |
+| --- | --- | --- |
+| `reel` | 30 s | 9:16 |
+| `short` | 55 s | 9:16 |
+| `main` | 90 s | 16:9 |
+| `tech` | 3 min 14 s | 16:9 |
+| `loop` | 90 s, repeats after Play | 16:9 |
+
+The technical edit includes each of the nine FastEnhancer models and
+Inworld Voice Isolator on the same two-second phrase. The comparison page
+also lets you audition them individually. It fetches one FLAC reel only
+when you first press a sample button. It needs no model download or local
+inference server for these previews.
+
+### Export
+
+Install Playwright Chromium and FFmpeg with libx264 and AAC. The browser
+tests use the built app. The exporter starts a local Vite server and uses
+a fixed frame clock, independent of screen refresh and CPU speed. From
+`web/` run
 
 ```sh
 npm run test:tour
-npm run video
+npm run video -- auto --cut=all --lang=en --sub=all
+npm run video -- vertical --cut=reel,short --lang=en --sub=es
+npm run video -- wide --cut=main --lang=en --sub=voice --no-music
+npm run video -- --cut=all --srt-only
 ```
 
-This writes both 30 fps MP4s, PNG covers and SRT captions to `web/exports/`.
-Use `npm run video -- wide` for 1920×1080 or `npm run video -- vertical`
-for 1080×1920. Rerunning replaces the selected exports. The videos include
-visible captions. The exporter uses a fixed frame clock, so rendering can
-take longer than playback without dropping frames. It needs no microphone,
-screen sharing or system audio capture.
+With no arguments, export the English main cut in both layouts at 30 fps.
+Use `wide` for 1920×1080, `vertical` for 1080×1920, or `both` to force
+both layouts. Choose `es`, `en`, or `both` for the language. Provide a
+comma-separated list of cuts or `all` for the four distinct edits.
+Exporting `loop` yields one cycle. Available speeds are 0.85, 1, 1.15, 1.25
+and 1.5. Use 1× for listening comparisons. The other speeds change speech
+timing with FFmpeg's pitch-preserving tempo filter.
 
-The [script](src/tour/script.json) holds speech and caption breaks as
-word offsets and seconds within each take. After changing the text, use the
-[Kokoro setup](../scripts/README-voices.md) and run
-`.cache/kokoro/env/bin/python -B scripts/generate_tour.py` from the repository
-root. Review caption timing and any spoken benchmark numbers after edits.
-Heart narrates and George reads the listening sample. The studio's
-synthetic fan runs at +6 dB active-speech SNR. Both passes use the same
-mix and output gain. Only the second passes through RNNoise.
+Each export in `web/exports/` includes an MP4, a PNG cover and timed SRT
+files. The default `--sub=all` embeds selectable captions and writes one
+SRT per language. For YouTube, upload each SRT under its corresponding
+language. For fixed captions on social media, pass a language such as
+`--sub=es` or use `--sub=voice` to match the narration. With `--sub=off`
+the MP4 has no captions and the voice transcript stays in a separate SRT.
+`--no-music` removes the score. Repeating a configuration replaces its exports.
 
-To reuse the visuals, pass a prepared soundtrack, the current time in
-seconds and the desired layout to [FilmFrame](src/tour/FilmFrame.vue).
-The [listening test](src/tour/ListeningTest.vue) draws the actual samples.
-The [chart scene](src/tour/ChartScene.vue) drives the shared
-[FrontierPlot](src/comparison/FrontierPlot.vue) with explicit progress.
-The dashboard uses viewport entry and data changes to animate that plot.
+### Subtitle-only translations
+
+The [subtitle catalog](src/tour/subtitles.ts) combines English and Spanish
+with [translation files](src/tour/subtitles/) for Brazilian Portuguese,
+French, Italian, Japanese, Simplified Chinese, Hindi and German. To add a
+language, copy one of these files to a new BCP 47 filename such as `nl.json`.
+Translate all values, keeping the IDs and each `|` break in the same order.
+Use `node tests/locales.mjs` to check coverage and `?tour=wide&sub=nl` to
+preview it. Run `npm run video -- --srt-only --cut=all` to export subtitles
+using the existing narration. This skips voice generation and video encoding.
+For embedded MP4 tracks, also add the ISO 639-2 language code to
+[SubtitleExporter](src/presentation/SubtitleExporter.mjs).
+
+### Voice, audio and timing
+
+The [bilingual script](src/tour/script.json) defines whole-second take
+lengths. A vertical bar marks the preferred caption break. The player finds
+a nearby quiet interval in each recording. After changing spoken words, use the
+[Kokoro setup](../scripts/README-voices.md) and run the first command from
+the repository root. The second command needs the [local Voice Isolator](#local-voice-isolator)
+environment and rebuilds the listening examples when the sample, model
+weights or noise changes.
+
+```sh
+.cache/kokoro/env/bin/python -B scripts/generate_tour.py
+.cache/voice-isolator/venv/bin/python -B scripts/tour_examples.py
+```
+
+To regenerate a single line, add e.g. `--lang es --only room` to the first
+command. Alex narrates in Spanish. Heart narrates in English and George
+reads the English listening sample. The studio mixes the recorded desk fan at
++6 dB active-speech SNR with seed 731. The nine streaming graphs flush their
+delayed tails. The teacher uses the local FP16 ONNX export. A single gain
+applies to the whole listening reel. Music and transitions are silent during
+the examples. These samples illustrate the sound. The published benchmark
+and local timing use different inputs documented in [the comparison guide](../docs/comparison.md).
+
+Run `npm run audio:design` in `web/` to rebuild the music and the four
+one-second [recorded backgrounds](../docs/noise-scenes.md). The offline
+[Tone.js](https://tonejs.github.io/) sampler uses a piano, vibraphone,
+frame drum and shaker from [Versilian](https://github.com/sgossner/VCSL).
+The [manifest](scripts/score-sources.json) pins the CC0 samples and their
+checksums. The first run downloads them into `.cache/tour-score/`. Chromium
+and FFmpeg render the music to FLAC. The player uses the bundled audio,
+lowers the score during speech and excludes it from listening examples.
+
+### Reuse
+
+[Edit lists](src/tour/editions.ts) select scenes. The [timeline](src/presentation/Timeline.ts)
+uses seconds for captions, playback and seeking. [FilmFrame](src/tour/FilmFrame.vue)
+composes the [presentation components](src/presentation/) and drives the same
+[FrontierPlot](src/comparison/FrontierPlot.vue) as the dashboard.
+[VideoExporter](src/presentation/VideoExporter.mjs) reuses unchanged frames
+and repeated scenes within each layout and language. When adding an animation,
+update `frameKey` to cover its last moving frame and check both orientations.
 
 ## Requirements
 

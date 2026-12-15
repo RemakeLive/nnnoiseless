@@ -15,7 +15,7 @@
     "kicker": "The denoising lab",
     "first": "Less noise.",
     "second": "More signal.",
-    "description": "Compare what RNNoise, Hush and FastEnhancer keep, what they remove, and how much CPU they need.",
+    "description": "Compare nine FastEnhancer models with Inworld. Hear how they handle speech and see how much CPU time they need.",
     "tour": "Watch tour",
     "explore": "Explore the benchmark",
     "how": "How we tested"
@@ -25,14 +25,14 @@
     "original": "Original",
     "before": "English speech with fan noise during pauses",
     "denoised": "Denoised",
-    "after": "RNNoise output with quieter spaces between words",
+    "after": "tono9 output with quieter spaces between words",
     "caption": "English · Fan · +6 dB SNR",
     "openDemo": "Open the audio demo to listen",
     "listen": "Listen"
   },
   "summary": {
     "label": "Comparison at a glance",
-    "engines": "Demo engines",
+    "engines": "Trained models",
     "runtimes": "Runtimes",
     "recordings": "Paired recordings"
   },
@@ -100,7 +100,7 @@
   "published": {
     "kicker": "External benchmarks",
     "title": "Published evidence",
-    "description": "Two separate FastEnhancer evaluations. Neither includes RNNoise, so don’t compare these values with the local test bench.",
+    "description": "These two published evaluations use different conditions from the local test bench.",
     "input": "Noisy input",
     "voiceIsolator": "Voice Isolator (streaming)",
     "speechTitle": "Noisy speech fidelity",

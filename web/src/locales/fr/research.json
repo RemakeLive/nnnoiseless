@@ -15,7 +15,7 @@
     "kicker": "Le laboratoire de débruitage",
     "first": "Moins de bruit.",
     "second": "Plus de signal.",
-    "description": "Comparez ce que RNNoise, Hush et FastEnhancer conservent et suppriment, ainsi que le temps CPU nécessaire à chacun.",
+    "description": "Comparez les neuf modèles FastEnhancer à Inworld. Écoutez le résultat et comparez les temps de traitement.",
     "tour": "Voir la visite",
     "explore": "Explorer le test de performance",
     "how": "Comment nous avons testé"
@@ -25,14 +25,14 @@
     "original": "Original",
     "before": "Parole en anglais avec bruit de ventilateur pendant les pauses",
     "denoised": "Débruité",
-    "after": "Sortie de RNNoise avec moins de bruit entre les mots",
+    "after": "Sortie de tono9 avec moins de bruit entre les mots",
     "caption": "Anglais · Ventilateur · +6 dB de RSB",
     "openDemo": "Ouvrir la démo audio pour écouter",
     "listen": "Écouter"
   },
   "summary": {
     "label": "La comparaison en bref",
-    "engines": "Moteurs de la démo",
+    "engines": "Modèles entraînés",
     "runtimes": "Environnements d’exécution",
     "recordings": "Enregistrements appariés"
   },
@@ -100,7 +100,7 @@
   "published": {
     "kicker": "Tests externes",
     "title": "Résultats publiés",
-    "description": "Deux évaluations distinctes de FastEnhancer. Aucune n’inclut RNNoise, évitez donc de comparer ces valeurs à celles du banc d’essai local.",
+    "description": "Les conditions de ces deux évaluations publiées diffèrent de celles des tests locaux.",
     "input": "Entrée bruitée",
     "voiceIsolator": "Voice Isolator (en flux continu)",
     "speechTitle": "Fidélité de la parole bruitée",

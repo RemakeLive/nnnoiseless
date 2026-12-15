@@ -1,6 +1,6 @@
 // Keep all language catalogs complete, including messages behind error paths.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { createI18n } from 'vue-i18n';
 
 async function load(locale) {
@@ -47,3 +47,23 @@ for (const [locale, catalog] of Object.entries(messages)) {
   }
 }
 console.log('Checked ' + english.size + ' Vue I18n messages in ' + Object.keys(messages).length + ' languages.');
+
+// A caption locale does not require UI messages or a new voice.
+const tour = new URL('../src/tour/', import.meta.url);
+const script = JSON.parse(await readFile(new URL('script.json', tour)));
+const captions = Object.fromEntries(script.map(({ id, en }) => [id, en]));
+for (const id of ['fan', 'typing', 'rain', 'traffic']) captions[id] = messages.en.studio.library.scenes[id];
+const files = (await readdir(new URL('subtitles/', tour))).filter(name => name.endsWith('.json'));
+for (const file of files) {
+  const code = file.slice(0, -5);
+  assert.equal(Intl.getCanonicalLocales(code)[0], code);
+  assert.ok(!['en', 'es', 'off', 'all', 'voice'].includes(code));
+  const lines = JSON.parse(await readFile(new URL('subtitles/' + file, tour)));
+  assert.deepEqual(Object.keys(lines).sort(), Object.keys(captions).sort(), file);
+  for (const [id, source] of Object.entries(captions)) {
+    const parts = lines[id].split('|');
+    assert.ok(parts.every(part => part.trim()), file + ' ' + id);
+    assert.equal(parts.length, source.split('|').length, file + ' ' + id);
+  }
+}
+console.log('Checked subtitle coverage and cue breaks in ' + files.length + ' additional languages.');

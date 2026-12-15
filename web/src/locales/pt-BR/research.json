@@ -15,7 +15,7 @@
     "kicker": "Laboratório de redução de ruído",
     "first": "Menos ruído.",
     "second": "Mais sinal.",
-    "description": "Compare o que RNNoise, Hush e FastEnhancer preservam e removem, e quanta CPU cada um usa.",
+    "description": "Compare os nove modelos FastEnhancer com o Inworld. Ouça o resultado e veja quanto tempo de CPU cada um usa.",
     "tour": "Assistir ao tour",
     "explore": "Explorar os testes",
     "how": "Como testamos"
@@ -25,14 +25,14 @@
     "original": "Original",
     "before": "Fala em inglês com ruído de ventilador nas pausas",
     "denoised": "Com redução de ruído",
-    "after": "Saída do RNNoise com pausas mais silenciosas entre as palavras",
+    "after": "Saída do tono9 com pausas mais silenciosas entre as palavras",
     "caption": "Inglês · Ventilador · +6 dB de SNR",
     "openDemo": "Abra a demonstração de áudio para ouvir",
     "listen": "Ouvir"
   },
   "summary": {
     "label": "Resumo da comparação",
-    "engines": "Mecanismos da demonstração",
+    "engines": "Modelos treinados",
     "runtimes": "Ambientes de execução",
     "recordings": "Gravações pareadas"
   },
@@ -100,7 +100,7 @@
   "published": {
     "kicker": "Testes externos",
     "title": "Resultados publicados",
-    "description": "Duas avaliações independentes do FastEnhancer. Nenhuma inclui o RNNoise, portanto evite comparar esses valores com os da bancada de testes local.",
+    "description": "As condições destas duas avaliações publicadas diferem das condições dos testes locais.",
     "input": "Entrada com ruído",
     "voiceIsolator": "Voice Isolator (em fluxo contínuo)",
     "speechTitle": "Fidelidade da fala com ruído",

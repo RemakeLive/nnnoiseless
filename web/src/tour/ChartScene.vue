@@ -1,42 +1,45 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import FrontierPlot from '../comparison/FrontierPlot.vue';
-import { scoreModels } from '../comparison/frontier';
-import { color, datasets, speed } from '../comparison/platforms';
-import { clamp } from '../reveal';
-import type { SceneId } from './soundtrack';
+import { scoreModels, layout } from '../comparison/frontier';
+import { color } from '../comparison/platforms';
+import { clamp, easeOut } from '../reveal';
+import ChartCamera from '../presentation/ChartCamera.vue';
+import { reference, pairedTono, clips } from './results';
 
-const props = defineProps<{ id: SceneId; seconds: number; enter: number; vertical: boolean; reduced: boolean }>();
-const points = scoreModels(datasets.reference.filter(m => m.name !== 'RNNoise'), 'quality');
-const names: Partial<Record<SceneId, string>> = { small: 'small', tono9: 'tono9', isolator: 'Voice Isolator' };
-const focus = computed(() => points.find(p => p.model.name === names[props.id]));
-const draw = computed(() => props.reduced || props.id !== 'map' ? 1 : clamp(props.seconds / 1.85));
+const props = defineProps<{ seconds: number; vertical: boolean; es: boolean; map: boolean; reduced: boolean }>();
+const points = scoreModels(reference, 'quality');
+const tono = points.find(p => p.model.name === 'tono9')!;
+const width = computed(() => props.vertical ? 560 : 915);
+const dot = computed(() => layout(points, width.value, true).dots.find(d => d.names.includes('tono9'))!);
+const zoom = computed(() => props.map || props.reduced ? 1 : 1 + .29 * easeOut((props.seconds-.12)/.68) * (1-easeOut((props.seconds-1.24)/.62)));
+const n = (x: number, d: number) => x.toLocaleString(props.es ? 'es' : 'en', { minimumFractionDigits: d, maximumFractionDigits: d });
 </script>
 
 <template>
   <div class="chart-scene">
-    <h2>Speech fidelity <em>vs.</em> CPU time</h2>
+    <h2>{{ es ? 'Fidelidad' : 'Speech fidelity' }} <em>×</em> {{ vertical ? 'CPU' : es ? 'tiempo de CPU' : 'CPU time' }}</h2>
     <div class="map-body">
-      <div class="graphic">
-        <FrontierPlot :width="vertical ? 560 : 915" :progress="draw" :points="points"
-          :guides="reduced ? 1 : clamp(seconds / 2.4)" metric="quality" :selected="focus?.model.name ?? ''"/>
-      </div>
-      <aside :style="{ '--color': focus ? color(focus.model) : '#e85530', opacity: enter, transform: 'translateY(' + (1-enter)*18 + 'px)' }">
-        <template v-if="focus">
-          <h3>{{ focus.model.name }}</h3>
-          <div><strong>{{ focus.score.toFixed(2) }}</strong><span>SI-SDR · dB</span></div>
-          <div><strong>{{ speed(focus.model) }}</strong><span>real time</span></div>
-          <small>{{ focus.cost.toFixed(focus.cost < .1 ? 3 : 2) }} s per second of audio</small>
+      <ChartCamera :x="dot.x/width" :y="dot.y/429" :zoom="zoom" class="graphic">
+        <FrontierPlot :width="width" :progress="map ? clamp(seconds / 1.2) : 1" :points="points"
+          :guides="clamp(seconds / 1.2)" metric="quality" :selected="map ? '' : 'tono9'"/>
+      </ChartCamera>
+      <aside :style="{ '--color': color(tono.model) }">
+        <template v-if="!map">
+          <h3>tono9</h3>
+          <div><strong>{{ n(tono.score, 2) }}</strong><span>SI-SDR · dB</span></div>
+          <div><strong>+{{ n(pairedTono.mean, 3) }}</strong><span>dB vs. Inworld</span></div>
+          <small>{{ pairedTono.wins }} / {{ clips }} {{ es ? 'victorias' : 'wins' }}</small>
         </template>
         <template v-else>
-          <h3>How to read it</h3>
-          <div :style="{ opacity: reduced || seconds >= 1.8 ? 1 : .45 }"><strong>↑</strong><span>Higher fidelity</span></div>
-          <div :style="{ opacity: reduced || seconds >= 4.5 ? 1 : .45 }"><strong>←</strong><span>Less CPU time</span></div>
-          <small>Green · High score within real time</small>
+          <h3>{{ es ? 'Cómo leerlo' : 'How to read it' }}</h3>
+          <div><strong>↑</strong><span>{{ es ? 'Más fidelidad' : 'Higher fidelity' }}</span></div>
+          <div><strong>←</strong><span>{{ es ? 'Menos tiempo' : 'Less CPU time' }}</span></div>
+          <small>{{ es ? 'Verde · Tiempo real y alta fidelidad' : 'Green · High score within real time' }}</small>
         </template>
       </aside>
     </div>
-    <footer>Xeon 8259CL · VoiceBank–DEMAND p257 · 48 kHz</footer>
+    <footer>Xeon · p257 · Inworld = Voice Isolator</footer>
   </div>
 </template>
 
@@ -60,7 +63,7 @@ span { display: block; font-size: 21px; font-weight: 600; }
 small { font: 17px/1.4 var(--mono); color: #f1edf5; }
 footer { margin-top: 11px; color: #5b5753; font: 16px var(--mono); }
 .vertical h2 { font-size: 43px; }
-.vertical .map-body { grid-template-columns: 1fr; }
+.vertical .map-body { grid-template-columns: 1fr; margin-top: 12px; gap: 10px; }
 .vertical .graphic { padding: 16px 13px 6px; }
 .vertical .graphic :deep(.point-name) { font-size: 15px; }
 .vertical aside { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 20px 26px; }

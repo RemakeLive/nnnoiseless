@@ -329,7 +329,24 @@ try {
   await checkA11y(desktop);
   assert.ok(await desktop.locator('.trace-band img').evaluateAll(images =>
     images.length === 2 && images.every(image => image.naturalWidth > 500)));
-  assert.ok(observed.every(url => url.startsWith(base) && !/\.(wav|wasm|onnx)$/.test(url)), 'comparison downloads only its own static assets');
+  assert.ok(observed.every(url => url.startsWith(base) && !/\.(wav|flac|wasm|onnx)$/.test(url)), 'comparison downloads only its own static assets');
+  const audition = desktop.locator('.audition');
+  assert.equal(await audition.locator('button[data-track]').count(), 11);
+  assert.equal(await desktop.locator('#summary strong').first().innerText(), '9');
+  assert.match(await desktop.innerText('.scope-stamp'), /tono9/);
+  assert.doesNotMatch(await desktop.innerText('.hero'), /RNNoise/);
+  const hear = id => audition.locator('[data-track="' + id + '"]');
+  await hear('original').click();
+  await audition.locator('canvas').waitFor({ timeout: 5000 });
+  for (const name of ['tono9', 'inworld', 'dry']) {
+    await hear(name).click();
+    assert.equal(await audition.locator('[aria-pressed=true]').getAttribute('data-track'), name);
+  }
+  await hear('dry').click();
+  assert.equal(await audition.locator('[aria-pressed=true]').count(), 0);
+  assert.equal(observed.filter(u => u.endsWith('/tour/en/listening.flac')).length, 1);
+  assert.equal(new URL(await audition.locator('a').getAttribute('href')).searchParams.get('chapter'), 'listen');
+  await checkA11y(desktop);
   await desktop.getByRole('link', { name: 'Open the audio demo to listen' }).click();
   await desktop.waitForSelector('#download:enabled');
   assert.equal(await desktop.locator('#ctl-backend-list [data-value="voice-isolator"]').count(), 0);
@@ -425,6 +442,7 @@ try {
   const demoLink = spanish.getByRole('link', { name: 'Abrir la demostración de audio para escuchar' });
   const demoParams = new URL(await demoLink.getAttribute('href')).searchParams;
   assert.equal(demoParams.get('voice'), 'demo');
+  assert.equal(demoParams.get('engine'), 'tono9');
   assert.equal(demoParams.get('lang'), 'es');
   await demoLink.click();
   await spanish.getByRole('button', { name: 'Reproducir original' }).waitFor();

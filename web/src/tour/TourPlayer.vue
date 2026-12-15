@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import Picker from '../Picker.vue';
+import { active } from '../presentation/Timeline';
+import { editions, line, rates, sequence, track, type Edition, type Language } from './editions';
+import { label } from './results';
 import { locale } from '../i18n';
+import { subtitleCodes, subtitleFromQuery, subtitleNames } from './subtitles';
 import { useMotion } from '../motion';
 import { prepareFilm, type Film } from './soundtrack';
 import FilmFrame from './FilmFrame.vue';
@@ -8,9 +13,19 @@ import FilmFrame from './FilmFrame.vue';
 const params = new URLSearchParams(location.search);
 const vertical = ref(params.get('tour') === 'vertical');
 const render = params.get('render') === '1';
+const ui = locale.value;
+const es = ui === 'es';
+const voice = ref<Language>(params.get('voice') === 'es' ? 'es' : 'en');
+const subtitle = ref(subtitleFromQuery(params.get('sub'), ui));
+const transcriptLang = computed(() => subtitle.value === 'off' ? voice.value : subtitle.value);
+const edition = ref<Edition>(editions.find(id => id === params.get('cut')) ?? 'main');
+const rate = ref(rates.find(x => String(x) === params.get('rate')) ?? 1);
 const back = new URL(location.href);
-for (const key of ['tour', 'chapter', 'render']) back.searchParams.delete(key);
+for (const key of ['tour', 'chapter', 'render', 'cut', 'rate', 'voice', 'sub', 'music']) back.searchParams.delete(key);
 const film = shallowRef<Film>();
+const captions = computed(() => film.value?.captionTracks[transcriptLang.value]);
+const transcript = computed(() => captions.value?.map(c => c.text).join(' '));
+const renderTracks = computed(() => render && film.value ? JSON.stringify(film.value.captionTracks) : undefined);
 const audio = ref<HTMLAudioElement>();
 const stage = ref<HTMLElement>();
 const scale = ref(1);
@@ -18,25 +33,38 @@ const time = ref(0);
 const playing = ref(false);
 const failed = ref(false);
 const { reduced } = useMotion();
-const controller = new AbortController();
+let controller = new AbortController();
 const observer = new ResizeObserver(([entry]) => {
   const { width, height } = entry.contentRect;
   scale.value = Math.min(width / (vertical.value ? 720 : 1280), height / (vertical.value ? 1280 : 720));
 });
 let url = '';
 let frame = 0;
-const chapters = [
-  ['hook', 'Opening'], ['before', 'Original'], ['after', 'Denoised'], ['question', 'The question'],
-  ['study', 'The recordings'], ['map', 'Reading the chart'], ['small', 'small'], ['tono9', 'tono9'],
-  ['isolator', 'Voice Isolator'], ['end', 'Your turn'],
-];
-const current = computed(() => film.value?.cues.filter(c => c.start <= time.value).at(-1));
+const current = computed(() => film.value && active(film.value.cues, time.value));
+const cuts = computed(() => editions.map((id, i) => ({
+  id, name: (es ? ['Principal', 'Corto', 'Reel', 'Técnico', 'Bucle'] :
+    ['Main', 'Short', 'Reel', 'Technical', 'Loop'])[i] + ' · ' + clock(sequence(id).duration),
+})));
 const clock = (value: number) => Math.floor(value / 60) + ':' + String(Math.floor(value % 60)).padStart(2, '0');
+const chapters = computed(() => (film.value?.cues ?? []).map(({ id, start }) => {
+  const sample = track(id);
+  const group = sample ? (es ? 'Escucha' : 'Listen') : undefined;
+  let title = sample ? label(sample) : '';
+  if (id === 'before') title = 'Original';
+  else if (id === 'noise') title = es ? 'Ambientes' : 'Backgrounds';
+  else if (!sample) title = line(id)[es ? 'es' : 'en'].replace('|', ' ');
+  return { value: id, label: title, group, badge: clock(start), keywords: id };
+}));
 
 function updateUrl() {
   if (render) return;
   const next = new URL(location.href);
   next.searchParams.set('tour', vertical.value ? 'vertical' : 'wide');
+  next.searchParams.set('lang', ui);
+  next.searchParams.set('voice', voice.value);
+  next.searchParams.set('sub', subtitle.value);
+  next.searchParams.set('cut', edition.value);
+  next.searchParams.set('rate', String(rate.value));
   if (current.value) next.searchParams.set('chapter', current.value.id);
   history.replaceState(history.state, '', next);
 }
@@ -76,19 +104,37 @@ function keyboard(e: KeyboardEvent) {
   else return;
   e.preventDefault();
 }
-onMounted(async () => {
-  locale.value = 'en';
-  document.title = 'Hear that fan? · nnnoiseless';
-  window.addEventListener('keydown', keyboard);
-  observer.observe(stage.value!);
+function changeRate() {
+  if (audio.value) audio.value.playbackRate = rate.value;
+  updateUrl();
+}
+async function load(chapter?: string) {
+  controller.abort();
+  controller = new AbortController();
+  const { signal } = controller;
+  audio.value?.pause();
+  stop();
+  film.value = undefined;
+  failed.value = false;
+  locale.value = voice.value;
+  document.title = 'FastEnhancer × Inworld · nnnoiseless';
   try {
-    const result = await prepareFilm(controller.signal);
-    if (controller.signal.aborted) return;
+    const result = await prepareFilm(edition.value, voice.value, signal, params.get('music') !== 'off');
+    if (signal.aborted) return;
+    if (url) URL.revokeObjectURL(url);
     url = URL.createObjectURL(result.audio);
     audio.value!.src = url;
+    audio.value!.playbackRate = rate.value;
     film.value = result;
-    jump(params.get('chapter') ?? 'hook');
-  } catch { failed.value = true; }
+    jump(chapter ?? 'before');
+  } catch (error) {
+    if (!signal.aborted) { console.error(error); failed.value = true; }
+  }
+}
+onMounted(() => {
+  window.addEventListener('keydown', keyboard);
+  observer.observe(stage.value!);
+  void load(params.get('chapter') ?? undefined);
 });
 onBeforeUnmount(() => {
   controller.abort();
@@ -101,33 +147,47 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="player" :class="{ render, portrait: vertical }">
-    <h1 class="sr-only">Hear that fan? A narrated tour of the denoising lab</h1>
+  <main class="player" :lang="es ? 'es' : 'en'" :class="{ render, portrait: vertical }">
+    <h1 class="sr-only">FastEnhancer × Inworld</h1>
     <header v-if="!render">
-      <a :href="back.href">← Back to the lab</a>
-      <select v-if="film" aria-label="Jump to chapter" :value="current?.id"
-        @change="jump(($event.target as HTMLSelectElement).value)">
-        <option v-for="[id, title] in chapters" :value="id" :key="id">{{ title }}</option>
+      <a :href="back.href">← {{ es ? 'Laboratorio' : 'Back to lab' }}</a>
+      <select class="edition" v-model="edition" :aria-label="es ? 'Edición' : 'Edition'" @change="load()">
+        <option v-for="cut in cuts" :value="cut.id" :key="cut.id">{{ cut.name }}</option>
+      </select>
+      <Picker v-if="film" id="chapters" class="jump" :label="es ? 'Capítulo' : 'Jump to chapter'"
+        :options="chapters" :model-value="current?.id" @update:model-value="jump"/>
+      <select id="narration" v-model="voice" :aria-label="es ? 'Idioma de la voz' : 'Narration language'" @change="load(current?.id)">
+        <option value="en">{{ es ? 'Voz · Inglés' : 'Voice · English' }}</option>
+        <option value="es">{{ es ? 'Voz · Español' : 'Voice · Spanish' }}</option>
+      </select>
+      <select id="subtitles" v-model="subtitle" :aria-label="es ? 'Subtítulos' : 'Subtitles'" @change="updateUrl">
+        <option value="off">{{ es ? 'CC · Desactivados' : 'CC · Off' }}</option>
+        <option v-for="code in subtitleCodes" :key="code" :value="code" :lang="code">CC · {{ subtitleNames[code] }}</option>
       </select>
       <button type="button" :aria-pressed="vertical" @click="vertical = !vertical; updateUrl()">
-        {{ vertical ? '9:16 · Vertical' : '16:9 · Wide' }} ⇄
+        {{ vertical ? '9:16 · Vertical' : es ? '16:9 · Horizontal' : '16:9 · Wide' }} ⇄
       </button>
     </header>
     <div ref="stage" class="stage" @click="toggle">
-      <p v-if="failed" role="alert">Couldn’t load the tour. <a href="">Retry</a></p>
-      <FilmFrame v-else-if="film" :film="film" :time="time" :vertical="vertical" :reduced="!render && reduced"
+      <p v-if="failed" role="alert">{{ es ? 'Falló el audio.' : 'Audio unavailable.' }} <a href="">{{ es ? 'Reintentar' : 'Retry' }}</a></p>
+      <FilmFrame v-else-if="film" :film="film" :subtitle="subtitle" :time="time" :vertical="vertical" :reduced="!render && reduced"
         :still="!playing && !render && time === current?.start" :style="{ transform: 'scale(' + scale + ')' }" :inert="true" />
-      <p v-else role="status">Preparing audio…</p>
+      <p v-else role="status">{{ es ? 'Preparando audio…' : 'Preparing audio…' }}</p>
     </div>
-    <p v-if="film && !render" class="sr-only">{{ film.captions.map(c => c.text).join(' ') }}</p>
-    <audio ref="audio" @play="playing = true; tick()" @pause="stop" @ended="stop(); time = film?.duration ?? 0"/>
-    <div v-if="film" class="controls" :data-captions="render ? JSON.stringify(film.captions) : undefined">
-      <button class="play" type="button" @click="toggle">{{ playing ? 'Pause' : time >= film.duration ? 'Replay' : 'Play' }}</button>
-      <input type="range" min="0" :max="film.duration" step="any" :value="time" aria-label="Tour position"
+    <p v-if="film && !render" class="sr-only" dir="auto" :lang="transcriptLang">{{ transcript }}</p>
+    <audio ref="audio" :loop="edition === 'loop'" @play="playing = true; tick()" @pause="stop" @ended="stop(); time = film?.duration ?? 0"/>
+    <div v-if="film" class="controls" :data-voice="voice" :data-sub="subtitle" :data-caption-lang="transcriptLang"
+      :data-cues="render ? JSON.stringify(film.cues) : undefined" :data-captions="render ? JSON.stringify(captions) : undefined"
+      :data-caption-tracks="renderTracks">
+      <button class="play" type="button" @click="toggle">{{ playing ? (es ? 'Pausa' : 'Pause') : time >= film.duration ? (es ? 'Repetir' : 'Replay') : (es ? 'Iniciar' : 'Play') }}</button>
+      <input type="range" min="0" :max="film.duration" step="any" :value="time" :aria-label="es ? 'Posición' : 'Tour position'"
         @input="seek(($event.target as HTMLInputElement).valueAsNumber)"/>
       <span>{{ clock(time) }} / {{ clock(film.duration) }}</span>
-      <button v-if="!render" type="button" @click="seek(0)">Restart</button>
-      <button v-if="!render && stage?.requestFullscreen" type="button" aria-label="Fullscreen"
+      <select v-if="!render" v-model.number="rate" :aria-label="es ? 'Velocidad' : 'Playback speed'" @change="changeRate">
+        <option v-for="r in rates" :key="r" :value="r">{{ r }}×</option>
+      </select>
+      <a v-if="!render" class="try" :href="'./index.html?engine=tono9&amp;lang=' + ui">{{ es ? 'Probar' : 'Try' }} tono9 ↗</a>
+      <button v-if="!render && stage?.requestFullscreen" type="button" :aria-label="es ? 'Pantalla completa' : 'Fullscreen'"
         @click="stage.requestFullscreen()">⛶</button>
     </div>
   </main>
@@ -149,10 +209,40 @@ onBeforeUnmount(() => {
 .controls span { font: 12px var(--mono); }
 .render .controls { display: none; }
 .render .stage { width: 100vw; }
-@media (max-width: 540px) { .controls { gap: 6px; } .player > header { gap: 5px; font-size: 12px; }
-  .player select, .player button { font-size: 12px; padding: 8px 5px; }
-  .player > header a { min-width: 60px; }
-  .controls .play { min-width: 55px; }
-  .controls button:nth-of-type(2) { display: none; }
+.player .jump { flex: 1; width: 0; min-width: 0; }
+.player .jump .picker-trigger { color: white; border-color: #ffffff45; background: #302f32; min-height: 38px; }
+.player .jump .picker-trigger:enabled:is(:hover,[aria-expanded=true]) { background: #444146; }
+.player .jump .picker-trigger .meta { color: var(--acid); }
+.player .try { color: var(--acid); }
+@media (max-width: 1030px) {
+  .player > header {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px;
+    grid-template-areas: "back edition format" "chapters voice subtitles";
+  }
+  .player > header a { grid-area: back; }
+  .player .edition { grid-area: edition; }
+  .player .jump { grid-area: chapters; width: 100%; max-width: none; }
+  .player #narration { grid-area: voice; }
+  .player #subtitles { grid-area: subtitles; }
+  .player > header > button { grid-area: format; }
+  .player .jump .picker-trigger { font-size: 12px; min-height: 34px; }
+  .player select, .player button,.player > header { font-size: 12px; }
+  .player select, .player button { padding: 8px 5px; max-width: 100%; min-width: 0; }
+  .controls { gap: 6px; }
+  .controls .play { min-width: 49px; }
+  .player .try { display: none; }
+  .stage { width: min(100vw, (100dvh - 175px) * 16 / 9); }
+  .portrait .stage { width: min(100vw, (100dvh - 175px) * 9 / 16); }
+  .render .stage { width: 100vw; }
+}
+@media (max-width: 610px) {
+  .player > header {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "back format" "edition voice" "chapters subtitles";
+  }
+  .player .jump .picker-trigger { gap: 4px; padding: 0 6px; }
+  .player .jump .picker-trigger .meta { font-size: 10px; }
+  .player:not(.render) .stage { width: min(100vw, (100dvh - 212px) * 16 / 9); }
+  .player.portrait:not(.render) .stage { width: min(100vw, (100dvh - 212px) * 9 / 16); }
 }
 </style>
