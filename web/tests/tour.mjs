@@ -40,7 +40,7 @@ try {
   assert.ok(await audio.evaluate(a => a.paused));
   const jump = page.locator('#chapters');
   const range = page.getByLabel('Tour position');
-  assert.equal(Number(await range.getAttribute('max')), 90);
+  assert.equal(Number(await range.getAttribute('max')), 75);
   assert.equal(await jump.getAttribute('data-value'), 'before');
   await page.getByLabel('Playback speed').selectOption({ label: '1.25×' });
   assert.equal(await audio.evaluate(a => a.playbackRate), 1.25);
@@ -75,7 +75,15 @@ try {
   await page.getByRole('button', { name: /Wide/ }).click();
   assert.equal(new URL(page.url()).searchParams.get('tour'), 'vertical');
   await page.setViewportSize({ width: 320, height: 740 });
+  await pick(page, '#chapters', 'size');
+  await page.waitForSelector('.film[data-scene=size]');
+  assert.deepEqual(await page.locator('.tiles').evaluateAll(rows => rows.map(row => row.children.length)), [2, 233]);
+  await pick(page, '#chapters', 'local');
+  await page.waitForSelector('.film[data-scene=local]');
+  assert.equal(await page.locator('.lanes .done').count(), 3);
   await pick(page, '#chapters', 'tono9');
+  assert.equal(await page.locator('.matrix rect').count(), 431);
+  assert.equal(await page.locator('.matrix rect[fill="#e1f49f"]').count(), 278);
   await page.waitForSelector('.film[data-scene=tono9]');
   assert.match(await page.locator('.chart-scene aside').innerText(), /18\.32/);
   assert.equal(await page.locator('.frontier-plot .selected').getAttribute('data-model'), 'tono9');
@@ -85,7 +93,7 @@ try {
     runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
   })).violations.map(issue => [issue.id, issue.nodes.map(node => node.target)]));
   assert.deepEqual(issues, []);
-  for (const [cut, duration] of [['loop', 90], ['short', 55], ['reel', 30], ['tech', 194]]) {
+  for (const [cut, duration] of [['loop', 75], ['short', 56], ['reel', 30], ['tech', 194]]) {
     await page.getByLabel('Edition').selectOption(cut);
     await page.waitForSelector('.film[data-scene=before]');
     assert.equal(Number(await range.getAttribute('max')), duration);
@@ -124,6 +132,7 @@ try {
     }
     assert.ok(captions.every((c, i) => c.text && (!i || c.start > captions[i - 1].start)));
     assert.doesNotMatch(JSON.stringify(captions), /rnnoise/i);
+    assert.deepEqual(cues.slice(0,4).map(c => [c.id,c.start]), [['before',0],['after',2],['size',4],['hook',10]]);
     const listening = cues.filter(c => c.id.startsWith('hear-'));
     assert.equal(listening.length, 10);
     const clips = await audio.evaluate(async (a, starts) => {

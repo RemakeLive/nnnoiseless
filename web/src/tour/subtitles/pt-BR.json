@@ -1,5 +1,5 @@
 {
-  "sample": "Dá para ouvir minha voz?",
+  "sample": "Dá pra me ouvir com todo esse barulho?",
   "hook": "Nove modelos aprenderam com o Inworld.|Quando eles superam o mestre?",
   "study": "Em 431 gravações com ruído,|quatro têm média mais alta.",
   "tono9": "tono9 supera o Inworld em 278 gravações.|A vantagem média é pequena.",
@@ -23,7 +23,7 @@
   "sala": "mix90 e sala75 deixam menos eco tardio que o Inworld.|Com tono9, sobra ainda menos.",
   "clean": "Na fala sem ruído, mix90 preserva melhor o sinal.|Aqui o Inworld perde fidelidade.",
   "quality": "Reduzir mais o eco pode alterar a voz.|As notas são estimadas sem um painel de ouvintes.",
-  "size": "A versão pública do Inworld ocupa 233 MB.|tono9 ocupa só 2 MB.",
+  "size": "Um modelo de 2 MB pode|superar um de 233 MB?",
   "latency": "O atraso do modelo exclui o microfone,|os buffers de áudio e os alto-falantes.",
   "memory": "A memória inclui o ambiente de execução.|Medimos o pico de cada processo.",
   "speed": "Por velocidade, tiny passa à frente.|No navegador, chega a 5 vezes o tempo real.",

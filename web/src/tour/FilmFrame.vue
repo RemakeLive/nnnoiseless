@@ -10,9 +10,11 @@ import AutoDemo from '../presentation/AutoDemo.vue';
 import CaptionTrack from '../presentation/CaptionTrack.vue';
 import SceneTransition from '../presentation/SceneTransition.vue';
 import ChartScene from './ChartScene.vue';
+import ScaleDuel from '../presentation/ScaleDuel.vue';
+import ProcessingRace from '../presentation/ProcessingRace.vue';
 import { backgrounds, track } from './editions';
 import names from './tracks.json';
-import { clips, label, resultCards } from './results';
+import { clips, duel, label, resultCards } from './results';
 import type { Film } from './soundtrack';
 
 const props = defineProps<{ film: Film; subtitle?: string; time: number; still: boolean; reduced: boolean; vertical: boolean }>();
@@ -40,7 +42,7 @@ const chapter = computed(() => {
     <header><LabBrand/><span>FastEnhancer × Inworld</span><b>{{ chapter }}</b></header>
     <SceneTransition :progress="audio ? 1 : easeOut(seconds / .35)">
       <AudioComparison v-if="audio" :original="film.clips.original" :enhanced="film.clips[model]" :model="label(model)"
-        :before="id === 'before'" :fraction="clamp(elapsed / cue.duration)" :reduced="reduced" :es="es"/>
+        :opening="id === 'before' || id === 'after'" :before="id === 'before'" :fraction="clamp(elapsed / cue.duration)" :reduced="reduced" :es="es"/>
       <ChartScene v-else-if="id === 'map' || id === 'tono9'" :map="id === 'map'" :es="es" :seconds="seconds"
         :vertical="vertical" :reduced="reduced"/>
       <AutoDemo v-else-if="id === 'demo' || id === 'noise'" :es="es" :seconds="id === 'noise' ? elapsed : seconds"
@@ -50,13 +52,16 @@ const chapter = computed(() => {
         <div class="roster">
           <div class="pills">
             <b v-for="(name, i) in names.slice(1,-1)" :key="name"
-              :style="{ transform: 'scale(' + (.8+.2*easeOut((seconds-i*.064)/.32)) + ')', opacity: easeOut((seconds-i*.064)/.32) }">{{ name }}</b>
+              :style="{ transform: 'scale(' + (.8+.2*easeOut((seconds-i*.12)/.48)) + ')', opacity: easeOut((seconds-i*.12)/.48) }">{{ name }}</b>
           </div>
           <strong>vs.</strong>
           <div class="teacher"><b>Inworld</b>Voice Isolator</div>
         </div>
         <p>{{ es ? '9 modelos entrenados · 1 maestro' : '9 trained models · 1 teacher' }}</p>
       </div>
+      <ScaleDuel v-else-if="id === 'size'" :seconds="seconds" :es="es" :models="duel"/>
+      <ProcessingRace v-else-if="id === 'local'" :seconds="seconds" :lang="film.lang" :title="card.title"
+        :note="card.note" :source="card.source" :rows="card.rows"/>
       <div v-else-if="card" class="board">
         <h2>{{ card.title }}</h2>
         <div class="spread">

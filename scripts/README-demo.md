@@ -12,6 +12,10 @@ the chosen noise at playback preparation time. The web build never runs TTS.
 | German | Anton | de.wav |
 | English | Default Phonon voice | demo.wav |
 
+The [scenario library](../web/src/app/scenarios.json) adds two Regina takes
+(`es-stream`, `es-street`) and Iker (`es-game`). The Ximena call uses ZONOS3-Mini.
+Import its dry WAV with `scripts/prepare_studio_takes.py /path/to/takes --only es-call`.
+
 ## Regeneration
 
 Use Python 3.12 or later from the repository root. Tested on Linux with Python 3.14.
@@ -22,7 +26,7 @@ python3 -m venv .cache/phonon/env
 .cache/phonon/env/bin/python scripts/generate_demo.py
 ```
 
-The last command replaces all four WAVs. To update only one, edit its
+The last command replaces all seven Phonon WAVs. To update only one, edit its
 sentence in the catalog and pass `--id es-mx`, `--id es-es`, `--id de` or
 `--id demo`. Spell out numbers. Each recording has half a second of silence
 at both ends. Refresh the [dashboard preview](../docs/comparison.md)

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import AnimatedNumber from '../presentation/AnimatedNumber.vue';
 import FrontierPlot from '../comparison/FrontierPlot.vue';
 import { scoreModels, layout } from '../comparison/frontier';
 import { color } from '../comparison/platforms';
@@ -10,6 +11,7 @@ import { reference, pairedTono, clips } from './results';
 const props = defineProps<{ seconds: number; vertical: boolean; es: boolean; map: boolean; reduced: boolean }>();
 const points = scoreModels(reference, 'quality');
 const tono = points.find(p => p.model.name === 'tono9')!;
+const fill = computed(() => easeOut((props.seconds - .32) / 2.08));
 const width = computed(() => props.vertical ? 560 : 915);
 const dot = computed(() => layout(points, width.value, true).dots.find(d => d.names.includes('tono9'))!);
 const zoom = computed(() => props.map || props.reduced ? 1 : 1 + .29 * easeOut((props.seconds-.12)/.68) * (1-easeOut((props.seconds-1.24)/.62)));
@@ -29,7 +31,11 @@ const n = (x: number, d: number) => x.toLocaleString(props.es ? 'es' : 'en', { m
           <h3>tono9</h3>
           <div><strong>{{ n(tono.score, 2) }}</strong><span>SI-SDR · dB</span></div>
           <div><strong>+{{ n(pairedTono.mean, 3) }}</strong><span>dB vs. Inworld</span></div>
-          <small>{{ pairedTono.wins }} / {{ clips }} {{ es ? 'victorias' : 'wins' }}</small>
+          <small><AnimatedNumber :value="pairedTono.wins" :progress="fill" :lang="es ? 'es' : 'en'"/> / {{ clips }} {{ es ? 'victorias' : 'wins' }}</small>
+          <svg class="matrix" viewBox="0 0 264 66" aria-hidden="true">
+            <rect v-for="i in clips" :key="i" :x="(i-1)%44*6" :y="Math.floor((i-1)/44)*6" width="4.5" height="4.5"
+              :fill="i <= Math.round(pairedTono.wins * fill) ? '#e1f49f' : '#645f6d'"/>
+          </svg>
         </template>
         <template v-else>
           <h3>{{ es ? 'Cómo leerlo' : 'How to read it' }}</h3>
@@ -59,14 +65,19 @@ aside { display: flex; flex-direction: column; justify-content: space-between; p
 h3 { font-size: 27px; letter-spacing: -.036em; }
 h3::before { content: ''; display: inline-block; width: 13px; height: 13px; background: var(--color); border: 2px solid #fff9; margin-right: 10px; border-radius: 50%; }
 strong { font-weight: 800; font-size: 55px; color: #e1f49f; letter-spacing: -.05em; line-height: 1.1; }
-span { display: block; font-size: 21px; font-weight: 600; }
+aside div span { display: block; font-size: 21px; font-weight: 600; }
 small { font: 17px/1.4 var(--mono); color: #f1edf5; }
+.matrix { width:100%; }
+.vertical .matrix { grid-column:2; grid-row:3; height:51px; }
 footer { margin-top: 11px; color: #5b5753; font: 16px var(--mono); }
 .vertical h2 { font-size: 43px; }
 .vertical .map-body { grid-template-columns: 1fr; margin-top: 12px; gap: 10px; }
 .vertical .graphic { padding: 16px 13px 6px; }
 .vertical .graphic :deep(.point-name) { font-size: 15px; }
 .vertical aside { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 20px 26px; }
-.vertical h3, .vertical small { grid-column: 1/-1; }
+.vertical h3 { grid-column: 1/-1; }
+.vertical small { align-self:center; }
+.vertical aside:has(.matrix) { padding:12px 24px; gap:5px; }
+.vertical aside:has(.matrix) strong { font-size:46px; }
 .vertical footer { font-size: 19px; }
 </style>

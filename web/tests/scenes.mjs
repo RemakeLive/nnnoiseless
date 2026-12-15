@@ -23,16 +23,22 @@ try {
   if (folder) await page.exposeFunction('save', (name, bytes) => writeFile(join(folder, name), Buffer.from(bytes, 'base64')));
   const { report, voiceCount } = await page.evaluate(async manifest => {
     const { rate, renderScene, measure, scenes, assets } = await import('/src/app/scenes.ts');
-    const { catalog, preferredVoice } = await import('/src/app/voiceCatalog.ts');
+    const { catalog, monitorGain, preferredVoice } = await import('/src/app/voiceCatalog.ts');
     const ctx = new OfflineAudioContext(1, 1, rate);
     const decode = async path => (await ctx.decodeAudioData(await (await fetch(path)).arrayBuffer())).getChannelData(0);
     const bank = {};
     const check = (value, label) => { if (!value) throw new Error(label); };
     check(new Set(catalog.map(v => v.id)).size === catalog.length, "unique recording IDs");
+    const {default: levels} = await import('/src/app/voiceLevels.json');
     for (const v of catalog) {
+      const group = catalog.filter(r => r.script === v.script);
+      if (group.length > 1) {
+        const level = levels[v.id] + 20 * Math.log10(monitorGain(v.id));
+        check(Math.abs(level - Math.min(...group.map(r => levels[r.id]))) < .001, 'matched ' + v.id);
+      }
       check(preferredVoice(v.id, []).id === v.id, v.id);
       check(catalog.filter(r => r.script === v.script && r.primary).length === 1, v.script);
-      if (v.primary && v.script !== "demo") check(preferredVoice(null, [v.lang]).id === v.id, v.lang);
+      if (v.primary && v.script === v.lang) check(preferredVoice(null, [v.lang]).id === v.id, v.lang);
     }
     for (const [name, clip] of Object.entries(manifest.clips)) {
       bank[name] = await decode('noise/' + name + '.flac');

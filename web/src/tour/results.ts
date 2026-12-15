@@ -10,6 +10,7 @@ export const label = (name: string) => name === vi || name === 'inworld' ? 'Inwo
 const ref = (name: string) => reference.find(m => m.name === name)!;
 const local = (name: string, runtime: 'rust' | 'wasm') => datasets[runtime].find(m => m.name === name)!;
 const teacher = ref(vi), tono = ref('tono9');
+export const duel = [tono, teacher].map(m => ({name: label(m.name), mb: Math.round(m.mb)}));
 const { validation, reverberation } = published;
 const paired = validation.pairedV9VsVoiceIsolator;
 const reverb = (id: string) => reverberation.rows.find(row => row.id === id)!;
@@ -42,7 +43,6 @@ export function resultCards(lang: Language) {
     ({ title, stat, note, source, columns, rows });
   const model = t('Modelo', 'Model');
   const speed = t('Tiempo real', 'Real time');
-  const file = t('Archivo', 'File');
   const speech = [model, 'SI-SDR ↑', 'Δ Inworld'];
   const compact = ['small', 'base', 'tiny'];
   const students = ['tono9', 'sala75', 'mix90'];
@@ -107,12 +107,9 @@ export function resultCards(lang: Language) {
     speed: card(t('Velocidad en la web', 'Browser speed'), rt(local('tiny', 'wasm').speed), 'tiny · WebAssembly',
       cpu + ' · p257', [model, 'WASM ↑', 'SI-SDR'], ['tono9', 'small', 'base', 'tiny'].map(id =>
         row(ref(id), run('wasm', 'speed', id), score(local(id, 'wasm'))))),
-    size: card(t('Tamaño del modelo', 'Model size'), mb(teacher), 'Inworld · Voice Isolator',
-      t('Pesos publicados · Versión de referencia', 'Published weights · Reference version'),
-      [model, file, t('Parámetros', 'Parameters')], group(['tiny', 'base', 'small', 'tono9', vi], mb, m => m.params)),
     latency: card(t('Retardo del modelo', 'Model delay'), tono.latency + ' ms', 'FastEnhancer · 48 kHz',
       t('Retardo algorítmico · Sin búferes de audio', 'Algorithmic delay · Excludes audio buffers'),
-      [model, t('Retardo ↓', 'Delay ↓'), file], group(['tiny', 'small', 'tono9', vi], m => m.latency + ' ms', mb)),
+      [model, t('Retardo ↓', 'Delay ↓'), t('Archivo', 'File')], group(['tiny', 'small', 'tono9', vi], m => m.latency + ' ms', mb)),
     memory: card(t('Pico de memoria', 'Peak memory'), n(local('tono9', 'rust').mib!, 1) + ' MiB', 'tono9 · Rust',
       cpu + ' · RSS', [model, 'Rust', 'WASM'], dual('mib')),
     caveat: card(t('Mismo modelo', 'Same model'), 'tono9', t('Distintos equipos y programas', 'Different hardware and runtimes'),

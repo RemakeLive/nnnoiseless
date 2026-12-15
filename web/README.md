@@ -43,10 +43,10 @@ Use `sub=off` to hide captions or `music=off` to mute the backing track.
 | Edit | Length at 1× | Default with `auto` |
 | --- | --- | --- |
 | `reel` | 30 s | 9:16 |
-| `short` | 55 s | 9:16 |
-| `main` | 90 s | 16:9 |
+| `short` | 56 s | 9:16 |
+| `main` | 75 s | 16:9 |
 | `tech` | 3 min 14 s | 16:9 |
-| `loop` | 90 s, repeats after Play | 16:9 |
+| `loop` | 75 s, repeats after Play | 16:9 |
 
 The technical edit includes each of the nine FastEnhancer models and
 Inworld Voice Isolator on the same two-second phrase. The comparison page
@@ -63,6 +63,7 @@ a fixed frame clock, independent of screen refresh and CPU speed. From
 
 ```sh
 npm run test:tour
+npm run video -- auto --lang=es --sub=voice --cut=main,reel --output=exports/impacto
 npm run video -- auto --cut=all --lang=en --sub=all
 npm run video -- vertical --cut=reel,short --lang=en --sub=es
 npm run video -- wide --cut=main --lang=en --sub=voice --no-music
@@ -102,20 +103,31 @@ For embedded MP4 tracks, also add the ISO 639-2 language code to
 
 The [bilingual script](src/tour/script.json) defines whole-second take
 lengths. A vertical bar marks the preferred caption break. The player finds
-a nearby quiet interval in each recording. After changing spoken words, use the
-[Kokoro setup](../scripts/README-voices.md) and run the first command from
-the repository root. The second command needs the [local Voice Isolator](#local-voice-isolator)
-environment and rebuilds the listening examples when the sample, model
-weights or noise changes.
+a nearby quiet interval in each recording. The opening alternates a noisy
+sample and its recorded tono9 output, then compares published model sizes.
+Each square represents one MB. The matrix counts wins out of 431 recordings.
+The CPU race uses the measured median for the same clip in each lane. Its
+clock compresses time after the first two finishes.
+
+Spanish narration uses [Reverb](https://huggingface.co/melser/Reverb-TTS-onnx)
+FP16 (es_male_standard_1), with Ximena for the listening sample. English uses
+[ZONOS3-Mini](https://huggingface.co/melser/ZONOS3-Mini-onnx) FP32 with Savannah
+and Imogen respectively. Check the model terms before reuse, especially
+Reverb's noncommercial license. The older Kokoro generator produces alternate
+readings and will overwrite the corresponding FLACs.
+
+For new readings, export dry WAVs under `<folder>/<es|en>/<cue id>.wav`.
+From the repository root, import them with NumPy and FFmpeg. Rebuild the
+listening reel with the [local Voice Isolator](#local-voice-isolator) environment
+whenever the sample, model weights or background change.
 
 ```sh
-.cache/kokoro/env/bin/python -B scripts/generate_tour.py
+.cache/phonon/env/bin/python -B scripts/import_tour.py /path/to/folder
 .cache/voice-isolator/venv/bin/python -B scripts/tour_examples.py
 ```
 
-To regenerate a single line, add e.g. `--lang es --only room` to the first
-command. Alex narrates in Spanish. Heart narrates in English and George
-reads the English listening sample. The studio mixes the recorded desk fan at
+Use `--lang es --only room` to replace a single narrated cue.
+The studio mixes the recorded desk fan at
 +6 dB active-speech SNR with seed 731. The nine streaming graphs flush their
 delayed tails. The teacher uses the local FP16 ONNX export. A single gain
 applies to the whole listening reel. Music and transitions are silent during
@@ -190,14 +202,18 @@ neither the service nor these weights. After building, run
 
 ## Sample library
 
-Choose from 23 clips in nine languages. The first voice matches a browser
+Choose from 27 clips in nine languages. The first voice matches a browser
 language where available. Use **Next voice**, pick a language directly or
 open a specific sample with `/index.html?voice=es-mx`. The page shows the
 transcript in its original language. It only downloads the selected WAV.
 
 When a sentence has multiple recordings, use **⇄** to cycle through voices
 without changing the text, background seed, SNR target or denoiser. Search
-by model or voice in the picker. Explicit voice links keep their original recording.
+by model, voice or scenario in the picker. Spanish options include a video
+call, gaming, streaming and a street conversation. For the same sentence,
+playback matches the quietest reading using integrated LUFS. The gain applies
+equally to both tracks and leaves inference and WAV exports unchanged.
+After replacing a take, run `python3 scripts/measure_voices.py` from the root. Explicit voice links keep their original recording.
 
 - [ZONOS3-Mini, Reverb TTS and Supertonic 3](../scripts/README-voices.md#alternate-takes) provide ten alternate takes.
 - [Kokoro 82M](../scripts/README-voices.md) provides nine voices, including American and British English.

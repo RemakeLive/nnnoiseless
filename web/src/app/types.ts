@@ -1,6 +1,7 @@
 import type { Preset } from './models';
 
 export type Clip = {
+  monitorGain?: number;
   samples: Float32Array;
   sampleRate: number;
 };

@@ -1,5 +1,7 @@
 import kokoro from './voices.json';
 import phonon from './phonon.json';
+import levels from './voiceLevels.json';
+import scenarios from './scenarios.json';
 import takes from './takes.json';
 
 const engines: Record<string, {model: string; repo: string}> = {
@@ -12,13 +14,28 @@ const engines: Record<string, {model: string; repo: string}> = {
 
 // A sentence owns the locale and transcript. Stable recording IDs keep existing mix links playable.
 const scripts = [...kokoro.map(row => ({...row, engine: 'kokoro'})), ...phonon.map(row => ({...row, engine: 'phonon'}))];
-export const catalog = scripts.flatMap(({id: script, language, text, voice, engine}) => {
+const recordings = scripts.flatMap(({id: script, language, text, voice, engine}) => {
   const variants = takes.filter(take => take.script === script);
   const original = {id: script, voice, engine, primary: !variants.some(take => take.primary)};
   return [original, ...variants].sort((a, b) => Number(b.primary) - Number(a.primary)).map(take => ({
     ...take, ...engines[take.engine], script, language, text, lang: script === 'demo' ? 'en' : script,
   }));
 });
+
+export const catalog = [
+  ...recordings.map(row => ({ ...row, title: '' })),
+  ...scenarios.map(row => ({ ...row, ...engines[row.engine], primary: true, script: row.id })),
+];
+
+// Attenuate to the quietest reading of each sentence. Preserve the original
+// samples and use the same monitor gain for both sides of the denoising test.
+const lufs: Record<string, number> = levels;
+export function monitorGain(id: string) {
+  if (!Object.hasOwn(lufs, id)) return 1;
+  const script = catalog.find(v => v.id === id)?.script;
+  const readings = catalog.filter(v => v.script === script).map(v => lufs[v.id]).filter(Number.isFinite);
+  return 10 ** ((Math.min(...readings) - lufs[id]) / 20);
+}
 
 export function preferredVoice(requested: string | null, languages: readonly string[]) {
   const explicit = catalog.find(voice => voice.id === requested);

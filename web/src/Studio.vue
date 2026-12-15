@@ -55,7 +55,7 @@ const meterLabel = computed(() => t(usesRnnoise.value
   : usesHush.value ? 'studio.mic.signalQuality' : 'studio.mic.outputPeak'));
 const isSample = computed(() => !localFile.value);
 const clipName = computed(() => localFile.value?.name ?? t('studio.clip.sampleName', {
-  language: voice.value.language,
+  language: voice.value.title || voice.value.language,
   scene: t(`studio.library.scenes.${scene.value}`),
 }));
 const clipLabel = computed(() => clipStatus.value === 'ready'

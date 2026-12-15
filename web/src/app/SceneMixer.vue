@@ -8,10 +8,12 @@ import Picker from '../Picker.vue';
 
 const voices = computed(() => {
   const names = new Intl.DisplayNames(locale.value, { type: 'language' });
-  return [...catalog].sort((a, b) => a.language.localeCompare(b.language, locale.value)).map(({ id, language, voice, model, lang }) => ({
-    value: id, label: language + ' · ' + voice, lang,
-    detail: model + ' · ' + lang.toUpperCase(), keywords: names.of(lang),
-  }));
+  return [...catalog]
+    .sort((a, b) => Number(!!a.title) - Number(!!b.title) || a.language.localeCompare(b.language, locale.value))
+    .map(({ id, language, voice, model, lang, title }) => ({
+      value: id, label: (title || language) + ' · ' + voice, lang, group: title ? language.split(' (')[0] : undefined,
+      detail: model + ' · ' + lang.toUpperCase(), keywords: language + ' ' + names.of(lang),
+    }));
 });
 
 const voice = defineModel<string>('voice', { required: true });

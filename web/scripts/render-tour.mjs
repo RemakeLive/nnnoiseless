@@ -1,12 +1,13 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { exportVideo } from '../src/presentation/VideoExporter.mjs';
 
 const { positionals, values } = parseArgs({ allowPositionals: true, options: {
-  cut: { type: 'string', default: 'main' }, lang: { type: 'string', default: 'en' },
+  output: { type: 'string' }, cut: { type: 'string', default: 'main' }, lang: { type: 'string', default: 'en' },
   sub: { type: 'string', default: 'all' }, 'srt-only': { type: 'boolean' }, 'no-music': { type: 'boolean' },
   fps: { type: 'string', default: '30' }, speed: { type: 'string', default: '1' },
 } });
@@ -16,7 +17,7 @@ if (positionals.length > 1 || !['wide', 'vertical', 'auto', 'both'].includes(for
 if (!['es', 'en', 'both'].includes(values.lang)) throw Error('Use --lang=es, en or both');
 if (![30, 60].includes(fps)) throw Error('Use --fps=30 or 60');
 
-const output = fileURLToPath(new URL('../exports/', import.meta.url));
+const output = values.output ? resolve(values.output) + sep : fileURLToPath(new URL('../exports/', import.meta.url));
 await mkdir(output, { recursive: true });
 const tmp = await mkdtemp(output + '.render-');
 const server = await createServer({ server: { host: '127.0.0.1', port: 0, open: false, hmr: false, watch: null } });

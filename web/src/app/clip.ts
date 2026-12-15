@@ -6,7 +6,7 @@ import { enhance, modelBytes } from './models';
 import { usePlayback } from './playback';
 import { assets, defaultSeed, rate as sampleRate, renderScene, scenes, type Renderer, type Scene } from './scenes';
 import type { Backend, Clip, Settings } from './types';
-import { catalog, preferredVoice } from './voiceCatalog';
+import { catalog, monitorGain, preferredVoice } from './voiceCatalog';
 
 type ProcessStatus =
   | { type: 'starting' | 'idle' | 'decodeFailed' | 'sampleUnavailable' }
@@ -109,7 +109,7 @@ export function useClip(settings: Settings) {
         achieved.value = mix.achieved;
         updateLink();
       }
-      clip.value = { samples, sampleRate };
+      clip.value = { samples, sampleRate, monitorGain: file ? 1 : monitorGain(selectedVoice) };
       currentVoice = file ? '' : selectedVoice;
       clipStatus.value = 'ready';
       playback.resetTimeline(samples.length / sampleRate, position);

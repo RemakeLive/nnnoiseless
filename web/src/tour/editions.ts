@@ -11,18 +11,17 @@ export const line = (id: string) => script.find(cue => cue.id === id)!;
 export const track = (id: string) => id === 'before' ? 'original' : id === 'after' ? 'tono9'
   : id.startsWith('hear-') ? id.slice(5) : '';
 export function sequence(edition: Edition) {
-  const open = ['before', 'after', 'hook'];
-  const results = ['tono9', 'mix', 'small', 'compact'];
+  const open = ['before', 'after', 'size', 'hook'];
   const finish = ['noise', 'demo', 'end'];
   const tech = edition === 'tech';
   const extra = (...ids: string[]) => tech ? ids : [];
   const models = tech ? tracks.slice(1) : ['tiny', 'small', 'inworld'];
   let ids: string[];
-  if (edition === 'reel') ids = [...open, 'tono9', 'room', 'isolator', 'shortEnd'];
-  else if (edition === 'short') ids = [...open, 'study', ...results, 'room', 'isolator', 'noise', 'shortEnd'];
-  else ids = [...open, 'study', ...extra('method', 'metric', 'map'), ...results, ...extra('paired', 'listen'),
+  if (edition === 'reel') ids = [...open, 'tono9', 'room', 'shortEnd'];
+  else if (edition === 'short') ids = [...open, 'study', 'tono9', 'mix', 'small', 'room', 'local', 'noise', 'shortEnd'];
+  else ids = [...open, 'study', ...extra('method', 'metric', 'map'), 'tono9', 'mix', ...extra('small', 'compact', 'paired', 'listen'),
     ...models.map(id => 'hear-' + id), ...extra('v9', 'sala', 'clean'), 'echo', 'room', ...extra('quality'),
-    'dry', 'isolator', 'local', 'platform', ...extra('speed', 'size', 'latency', 'memory', 'caveat', 'choice'), ...finish];
+    ...extra('dry', 'isolator'), 'local', 'platform', ...extra('speed', 'latency', 'memory', 'caveat', 'choice'), ...finish];
   return timeline(ids, id => id === 'noise' ? backgrounds.length : line(track(id) ? 'sample' : id).seconds);
 }
 
@@ -31,7 +30,7 @@ export function sequence(edition: Edition) {
 export function frameKey({ id }: { id: string }, time: number) {
   if (track(id)) return time.toFixed(6);
   if (id === 'noise' && time >= .35) return 'bed-' + Math.floor(time);
-  const motion: Record<string, number> = { demo: 2.6, tono9: 1.9, map: 1.2, method: 1.1,
+  const motion: Record<string, number> = { size: 2.3, local: 3.8, hook: 1.45, demo: 2.6, tono9: 2.4, map: 1.2, method: 1.1,
     speed: 1.2, listen: 1.2, end: 1.2, shortEnd: 1.2 };
   return Math.min(time, motion[id] ?? .95).toFixed(6);
 }

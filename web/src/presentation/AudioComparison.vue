@@ -1,15 +1,16 @@
 <script setup lang="ts">
+import { easeOut } from '../reveal';
 import Waveform from '../app/Waveform.vue';
 import SceneIcon from '../app/SceneIcon.vue';
 import Spectrogram from './Spectrogram.vue';
 defineProps<{ original: Float32Array; enhanced: Float32Array; model: string; before: boolean;
-  fraction: number; reduced: boolean; es: boolean }>();
+  opening: boolean; fraction: number; reduced: boolean; es: boolean }>();
 </script>
 
 <template>
   <section>
     <div class="test-title">
-      <h2>{{ before ? (es ? 'Voz con ruido' : 'Noisy speech') : model }}</h2>
+      <h2>{{ opening ? (before ? (es ? '¿Oyes el ruido?' : 'Hear the noise?') : (es ? 'Ahora, la voz.' : 'Now, the voice.')) : model }}</h2>
       <span><SceneIcon scene="fan" /> {{ es ? 'Ventilador' : 'Fan' }} · +6 dB SNR</span>
     </div>
     <div class="scope-pair">
@@ -18,6 +19,11 @@ defineProps<{ original: Float32Array; enhanced: Float32Array; model: string; bef
           <small v-if="before === !i">▶ {{ es ? 'ESCUCHA' : 'LISTEN' }}</small>
         </div>
         <div class="trace">
+          <div v-if="opening && !reduced && i && !before && fraction < .38" class="wipe"
+            :style="{ clipPath: 'inset(0 0 0 ' + (100 * easeOut(fraction / .38)) + '%)' }">
+            <Waveform :samples="original" track="before"/>
+            <Spectrogram :samples="original" :rgb="[255,117,81]"/>
+          </div>
           <Waveform :samples="samples" :track="i ? 'after' : 'before'"/>
           <Spectrogram :samples="samples" :rgb="i ? [220,240,144] : [255,117,81]"/>
           <i v-if="before === !i && !reduced" :style="{ left: fraction * 100 + '%' }"/>
@@ -34,7 +40,8 @@ defineProps<{ original: Float32Array; enhanced: Float32Array; model: string; bef
 h2 { font-size: 61px; letter-spacing: -.06em; line-height: 1.08; }
 .test-title span { font: bold 21px var(--mono); --detail: #f77954; }
 .test-title svg { width: 50px; height: 46px; }
-.scope-pair { background: #211f27; padding: 3px 32px; border-radius: 18px; }
+.wipe { position:absolute; inset:0; background:#211f27; }
+.scope-pair { position:relative; overflow:hidden; background: #211f27; padding: 3px 32px; border-radius: 18px; }
 .take { color: var(--wave-before); opacity: .63; padding-block: 12px; }
 .take + .take { border-top: 1px solid #554e5e; color: var(--wave-after); }
 .live { opacity: 1; }

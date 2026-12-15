@@ -1,5 +1,5 @@
 {
-  "sample": "Vous entendez ma voix ?",
+  "sample": "Vous m’entendez malgré tout ce bruit ?",
   "hook": "Neuf modèles ont appris d’Inworld.|Quand font-ils mieux que leur maître ?",
   "study": "Sur 431 enregistrements bruités,|quatre font mieux en moyenne.",
   "tono9": "tono9 bat Inworld sur 278 extraits.|Son avance moyenne est faible.",
@@ -23,7 +23,7 @@
   "sala": "mix90 et sala75 réduisent plus l’écho tardif qu’Inworld.|tono9 fait encore mieux.",
   "clean": "Sur une voix sans bruit, mix90 est le plus fidèle.|Inworld perd ici en fidélité.",
   "quality": "Atténuer davantage l’écho peut altérer la voix.|Ces notes sont estimées sans jury d’écoute.",
-  "size": "Le modèle publié par Inworld pèse 233 Mo.|tono9 ne pèse que 2 Mo.",
+  "size": "Un modèle de 2 Mo peut-il|battre un modèle de 233 Mo ?",
   "latency": "La latence du modèle exclut le micro,|les tampons audio et les haut-parleurs.",
   "memory": "Le moteur d’exécution compte aussi.|On mesure le pic de mémoire de chaque processus.",
   "speed": "En vitesse, tiny passe en tête.|Dans le navigateur, il atteint 5 fois le temps réel.",

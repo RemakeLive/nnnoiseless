@@ -1,5 +1,5 @@
 [
-  {"id":"sample","seconds":2,"es":"¿Se escucha mi voz?","en":"Can you hear my voice?"},
+  {"id":"sample","seconds":2,"es":"¿Me oyes con todo este ruido?","en":"Can you hear me over this noise?"},
   {"id":"hook","seconds":5,"es":"Nueve modelos aprendieron de Inworld.|¿Cuándo lo superan?","en":"Nine models learned from Inworld.|When can they beat their teacher?"},
   {"id":"study","seconds":5,"es":"En 431 grabaciones con ruido,|cuatro logran mayor fidelidad media.","en":"Across 431 noisy recordings,|four score higher on average."},
   {"id":"tono9","seconds":6,"es":"tono9 supera a Inworld en 278 casos.|La ventaja media es pequeña.","en":"tono9 beats Inworld on 278 clips.|Its average lead is small."},
@@ -23,7 +23,7 @@
   {"id":"sala","seconds":6,"es":"mix90 y sala75 reducen más eco que Inworld.|tono9 deja aún menos.","en":"mix90 and sala75 leave less late echo than Inworld.|tono9 leaves even less."},
   {"id":"clean","seconds":6,"es":"Con voz limpia, mix90 conserva mejor la señal.|Aquí Inworld pierde fidelidad.","en":"With clean speech, mix90 preserves the signal best.|Inworld loses fidelity here."},
   {"id":"quality","seconds":6,"es":"Eliminar más eco no siempre mejora la voz.|Estas notas son predicciones, no votos.","en":"Removing more echo can change the voice.|These scores are predictions, not listener votes."},
-  {"id":"size","seconds":6,"es":"El modelo publicado de Inworld ocupa 233 megas.|tono9 ocupa dos.","en":"The published Inworld model weighs 233 megabytes.|tono9 takes just two."},
+  {"id":"size","seconds":6,"es":"¿Puede un modelo de dos megas|superar a uno de 233?","en":"Can a two-megabyte model|beat one that weighs 233?"},
   {"id":"latency","seconds":6,"es":"El retardo del modelo no incluye|el micrófono, los búferes ni los altavoces.","en":"Model delay leaves out the microphone,|audio buffers and speakers."},
   {"id":"memory","seconds":6,"es":"La memoria también incluye el entorno de ejecución.|Aquí medimos el pico de cada proceso.","en":"Memory includes the runtime too.|We measured each process at its peak."},
   {"id":"speed","seconds":6,"es":"Al ordenar por velocidad, tiny pasa al frente.|En el navegador alcanza cinco veces el tiempo real.","en":"Sort by speed and tiny jumps to the top.|In the browser it runs at five times real time."},

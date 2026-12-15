@@ -18,6 +18,8 @@ REVISION = "9375004a11378f4631b8df4b0f2f6dad79b2981b"
 URL = f"https://huggingface.co/melser/phonon-40m-multilingual-onnx/resolve/{REVISION}"
 MANIFEST_SHA = "780d362806fe440f9ff051fe698c9da4e0e0c0494a4124a64eaa995ac70d0424"
 CATALOG = json.loads((ROOT / "web/src/app/phonon.json").read_text(encoding="utf-8"))
+CATALOG += [row for row in json.loads((ROOT / "web/src/app/scenarios.json").read_text(encoding="utf-8"))
+            if row["engine"] == "phonon"]
 VOICES = "https://huggingface.co/gradium/phonon-voices/resolve/0ee17205f254b5abc43b266c8a0f215565c352f7"
 SPEAKERS = {
     "Regina": ("s58clrg2fe0MO7Y-", "ab923d4fd9ed09954e3a91c61780bcd536f5bb5787e1d0541cb6ff56dd7ff531"),

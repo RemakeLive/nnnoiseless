@@ -13,7 +13,7 @@ try {
     args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
   });
   const catalog = [];
-  for (const file of ['voices', 'phonon']) {
+  for (const file of ['voices', 'phonon', 'scenarios']) {
     catalog.push(...JSON.parse(await readFile(new URL('../src/app/' + file + '.json', import.meta.url), 'utf8')));
   }
   const takes = JSON.parse(await readFile(new URL('../src/app/takes.json', import.meta.url)));
@@ -38,8 +38,11 @@ try {
   assert.equal(await page.locator('#voice-list [role=option]').count(), catalog.length);
   const voiceSearch = await openPicker(page, '#voice');
   await voiceSearch.fill('espanol mexico');
-  assert.equal(await page.locator('#voice-list [role=option]').count(), 1);
+  assert.equal(await page.locator('#voice-list [role=option]').count(), 3);
   assert.match(await page.innerText('#voice-list'), /Regina/);
+  await voiceSearch.fill('videollamada');
+  assert.equal(await page.locator('#voice-list [role=option]').count(), 1);
+  assert.match(await page.innerText('#voice-list'), /Ximena/);
   await voiceSearch.fill('not-a-voice');
   assert.equal(await page.innerText('#voice-panel [role=status]'), 'No matches');
   await voiceSearch.press('Escape');

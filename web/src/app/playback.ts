@@ -66,9 +66,10 @@ export function usePlayback(clip: Ref<Clip | null>, denoised: Ref<Float32Array |
 
     if (!output) {
       output = ctx.createGain();
-      output.gain.value = volume.value;
       output.connect(ctx.destination);
     }
+    output.gain.cancelScheduledValues(ctx.currentTime);
+    output.gain.value = volume.value * (clip.value.monitorGain ?? 1);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(output);
@@ -95,7 +96,7 @@ export function usePlayback(clip: Ref<Clip | null>, denoised: Ref<Float32Array |
 
   function setVolume(value: number) {
     volume.value = Math.max(0, Math.min(1, value));
-    if (output && context) output.gain.setTargetAtTime(volume.value, context.currentTime, .03);
+    if (output && context) output.gain.setTargetAtTime(volume.value * (clip.value?.monitorGain ?? 1), context.currentTime, .03);
   }
 
   onBeforeUnmount(() => {

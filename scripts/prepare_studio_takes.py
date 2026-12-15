@@ -32,6 +32,7 @@ def convert(path):
 
 if __name__ == "__main__":
     takes = json.loads((WEB / "src/app/takes.json").read_text(encoding="utf-8"))
+    takes += [row for row in json.loads((WEB / "src/app/scenarios.json").read_text()) if row["engine"] == "zonos"]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--only", choices=[row["id"] for row in takes])
