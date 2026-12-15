@@ -6,10 +6,7 @@ import { enhance, modelBytes } from './models';
 import { usePlayback } from './playback';
 import { assets, defaultSeed, rate as sampleRate, renderScene, scenes, type Renderer, type Scene } from './scenes';
 import type { Backend, Clip, Settings } from './types';
-import kokoro from './voices.json';
-import phonon from './phonon.json';
-
-export const catalog = [...kokoro, ...phonon.map(voice => ({ ...voice, model: 'Gradium Phonon 40M' }))];
+import { catalog, preferredVoice } from './voiceCatalog';
 
 type ProcessStatus =
   | { type: 'starting' | 'idle' | 'decodeFailed' | 'sampleUnavailable' }
@@ -17,19 +14,6 @@ type ProcessStatus =
   | { type: 'processing'; percent: number }
   | { type: 'processed'; elapsed: number; speed: number }
   | { type: 'processingFailed'; error: unknown };
-
-function preferredVoice() {
-  const requested = new URLSearchParams(location.search).get('voice');
-  const explicit = catalog.find(voice => voice.id === requested);
-  if (explicit) return explicit;
-  for (const lang of navigator.languages) {
-    const locale = lang.toLowerCase();
-    const match = catalog.find(voice => voice.id === locale) ??
-      catalog.find(voice => voice.id.split('-')[0] === locale.split('-')[0]);
-    if (match) return match;
-  }
-  return catalog[0];
-}
 
 async function decode(bytes: ArrayBuffer) {
   const decoded = await new OfflineAudioContext(1, 1, sampleRate).decodeAudioData(bytes);
@@ -42,9 +26,9 @@ async function decode(bytes: ArrayBuffer) {
 }
 
 export function useClip(settings: Settings) {
-  const voiceId = ref(preferredVoice().id);
-  const voice = computed(() => catalog.find(item => item.id === voiceId.value) ?? catalog[0]);
   const params = new URLSearchParams(location.search);
+  const voiceId = ref(preferredVoice(params.get('voice'), navigator.languages).id);
+  const voice = computed(() => catalog.find(item => item.id === voiceId.value) ?? catalog[0]);
   const scene = ref<Scene>(scenes.find(id => id === params.get('scene')) ?? 'fan');
   const snr = Number(params.get('snr') || '6');
   const level = ref(snr >= -6 && snr <= 24 ? Math.round(snr * 2) / 2 : 6);

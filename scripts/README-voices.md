@@ -49,3 +49,28 @@ runtime, machine and pronunciation dictionaries can affect the exact samples.
 - [Misaki](https://github.com/hexgrad/misaki) provides pronunciation
   processing with eSpeak NG, Cutlet for Japanese and its Mandarin frontend.
 - The other recordings have a [separate Phonon generator and credits](README-demo.md).
+
+## Alternate takes
+
+The studio uses [takes.json](../web/src/app/takes.json) to pair each new
+recording with its original sentence. A script can have one preferred take.
+Without a preferred take, the original plays first. The tour has separate narration.
+
+| Generator | Presets | Preferred locales |
+| --- | --- | --- |
+| [ZONOS3-Mini ONNX](https://huggingface.co/melser/ZONOS3-Mini-onnx) FP32 | Savannah, Imogen, Ximena, Meilin, Thiago | en-US, en-GB, es, zh |
+| [Reverb TTS ONNX](https://huggingface.co/melser/Reverb-TTS-onnx) FP16 | it_male_expressive, fr_female_standard, es_male_standard_1, de_male_standard | it |
+| [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) | F1, 8 steps | ja |
+
+These are offline renders with seed 731. The browser downloads only WAVs.
+Check the model terms before generating new material, particularly Reverb's
+CC BY-NC 4.0 license. No generator weights are included.
+
+Export the dry takes as WAV files named by recording ID. With NumPy and
+FFmpeg installed, import one file from the repository root with
+`python3 scripts/prepare_studio_takes.py /path/to/takes --only ximena`.
+Omit the last two arguments to import all alternate takes. The importer
+converts to mono 24 kHz PCM16, trims silence, matches the original peak and
+adds 400 ms at each end. When editing a script, regenerate all its variants.
+Verify the words, then compare clean speech and the same seeded noise mix.
+Automatic transcription alone cannot establish accent or naturalness.

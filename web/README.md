@@ -190,11 +190,16 @@ neither the service nor these weights. After building, run
 
 ## Sample library
 
-Choose from 13 clips in nine languages. The first voice matches a browser
+Choose from 23 clips in nine languages. The first voice matches a browser
 language where available. Use **Next voice**, pick a language directly or
 open a specific sample with `/index.html?voice=es-mx`. The page shows the
 transcript in its original language. It only downloads the selected WAV.
 
+When a sentence has multiple recordings, use **⇄** to cycle through voices
+without changing the text, background seed, SNR target or denoiser. Search
+by model or voice in the picker. Explicit voice links keep their original recording.
+
+- [ZONOS3-Mini, Reverb TTS and Supertonic 3](../scripts/README-voices.md#alternate-takes) provide ten alternate takes.
 - [Kokoro 82M](../scripts/README-voices.md) provides nine voices, including American and British English.
 - [Phonon 40M](../scripts/README-demo.md) provides Mexican and European Spanish, German and an additional English voice.
 

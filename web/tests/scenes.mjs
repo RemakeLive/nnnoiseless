@@ -21,13 +21,19 @@ try {
   const page = await browser.newPage();
   await page.goto(server.resolvedUrls.local[0] + '?scene=clean');
   if (folder) await page.exposeFunction('save', (name, bytes) => writeFile(join(folder, name), Buffer.from(bytes, 'base64')));
-  const report = await page.evaluate(async manifest => {
+  const { report, voiceCount } = await page.evaluate(async manifest => {
     const { rate, renderScene, measure, scenes, assets } = await import('/src/app/scenes.ts');
-    const { catalog } = await import('/src/app/clip.ts');
+    const { catalog, preferredVoice } = await import('/src/app/voiceCatalog.ts');
     const ctx = new OfflineAudioContext(1, 1, rate);
     const decode = async path => (await ctx.decodeAudioData(await (await fetch(path)).arrayBuffer())).getChannelData(0);
     const bank = {};
     const check = (value, label) => { if (!value) throw new Error(label); };
+    check(new Set(catalog.map(v => v.id)).size === catalog.length, "unique recording IDs");
+    for (const v of catalog) {
+      check(preferredVoice(v.id, []).id === v.id, v.id);
+      check(catalog.filter(r => r.script === v.script && r.primary).length === 1, v.script);
+      if (v.primary && v.script !== "demo") check(preferredVoice(null, [v.lang]).id === v.id, v.lang);
+    }
     for (const [name, clip] of Object.entries(manifest.clips)) {
       bank[name] = await decode('noise/' + name + '.flac');
       check(bank[name].length === clip.frames, name);
@@ -141,11 +147,11 @@ try {
       }
       check(voice.every((x,i) => x === original[i]), 'mutated input');
     }
-    return rows;
+    return {report: rows, voiceCount: catalog.length};
   },manifest);
   for (const renderer of ['synthetic','recorded','legacy']) {
     const mixes = report.filter(r => r.renderer === renderer);
-    assert.equal(mixes.length, renderer === 'legacy' ? 156 : 312);
+    assert.equal(mixes.length, voiceCount * 4 * 3 * (renderer === 'legacy' ? 1 : 2));
     console.log(mixes.length, renderer, 'worst active SNR error (dB)',
       Math.max(...mixes.map(row => Math.abs(row.measured - row.snr))), 'peak', Math.max(...mixes.map(row => row.peak)));
   }

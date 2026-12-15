@@ -61,9 +61,7 @@ const clipName = computed(() => localFile.value?.name ?? t('studio.clip.sampleNa
 const clipLabel = computed(() => clipStatus.value === 'ready'
   ? clipName.value
   : t(`studio.clip.status.${clipStatus.value}`));
-const voiceModelUrl = computed(() => voice.value.model.includes('Phonon')
-  ? 'https://huggingface.co/melser/phonon-40m-multilingual-onnx'
-  : 'https://huggingface.co/hexgrad/Kokoro-82M');
+const voiceModelUrl = computed(() => 'https://huggingface.co/' + voice.value.repo);
 const displayPosition = computed(() => clock(position.value));
 const displayDuration = computed(() => clock(clip.value ? duration.value : 0));
 const progress = computed(() => percentOf(position.value, duration.value));
@@ -218,7 +216,7 @@ onMounted(async () => {
           <strong id="clip-info" role="status">{{ clipLabel }}</strong>
           <span id="format">{{ clip ? t('studio.clip.format') : '' }}</span>
         </div>
-        <blockquote id="transcript" :lang="voice.id === 'demo' ? 'en' : voice.id" :hidden="!isSample || !clip">{{ voice.text }}</blockquote>
+        <blockquote id="transcript" :lang="voice.lang" :hidden="!isSample || !clip">{{ voice.text }}</blockquote>
         <div id="waveforms" :style="{ '--progress': progress }">
           <figure v-for="track in tracks" :key="track.id" :class="{ playing: activeTrack === track.id }">
             <figcaption>

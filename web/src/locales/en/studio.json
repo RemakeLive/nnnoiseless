@@ -3,6 +3,7 @@
   "compare": "Compare models",
   "heading": "Hear the difference",
   "intro": "Switch tracks as you listen, or try your own recording. Audio stays on your device.",
+  "sameScript": "Hear the same sentence with {voice}",
   "nextVoice": "Next voice",
   "useSamples": "Use samples",
   "chooseFile": "Choose an audio file",

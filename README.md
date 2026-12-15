@@ -29,7 +29,7 @@ shared 16 kHz band. Switch between native Rust and Chromium WebAssembly
 to see speed and peak memory on the same BC-250.
 Read the [benchmark methodology](docs/comparison.md) or listen to the
 [same recording through different engines](https://nglmercer.github.io/nnnoiseless/).
-The studio includes 13 voices in nine languages, [four recorded backgrounds](docs/noise-scenes.md),
+The studio includes 23 recordings in nine languages, [four recorded backgrounds](docs/noise-scenes.md),
 local file processing and live microphone monitoring. Listen to the noise
 on its own or [share a repeatable mix](https://nglmercer.github.io/nnnoiseless/?voice=es-mx&scene=traffic&mix=recorded&snr=6&seed=732).
 Select Hush or one

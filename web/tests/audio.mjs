@@ -16,6 +16,12 @@ try {
   for (const file of ['voices', 'phonon']) {
     catalog.push(...JSON.parse(await readFile(new URL('../src/app/' + file + '.json', import.meta.url), 'utf8')));
   }
+  const takes = JSON.parse(await readFile(new URL('../src/app/takes.json', import.meta.url)));
+  for (const take of takes) {
+    const source = catalog.find(v => v.id === take.script);
+    assert.ok(source, take.script);
+    catalog.push({ ...source, ...take });
+  }
   const page = await browser.newPage({ locale: 'es-MX' });
   page.setDefaultTimeout(10000);
   const errors = [];
@@ -104,6 +110,21 @@ try {
     assert.ok(Number(await page.getAttribute('#seek', 'max')) > 1);
     assert.equal(requests.filter(url => url.endsWith('/audio/' + id + '.wav')).length, 1);
   }
+  await pick(page, '#voice', 'en-us');
+  await page.waitForSelector('#download:enabled');
+  const beforeSwitch = new URL(page.url());
+  await page.click('#same-script');
+  await page.waitForSelector('#download:enabled');
+  const afterSwitch = new URL(page.url());
+  assert.equal(afterSwitch.searchParams.get('voice'), 'savannah');
+  for (const key of ['scene','seed','mix','snr','engine']) {
+    assert.equal(afterSwitch.searchParams.get(key), beforeSwitch.searchParams.get(key));
+  }
+  assert.equal(await page.textContent('#transcript'), catalog.find(v => v.id === 'en-us').text);
+  assert.match(await page.getAttribute('#voice-model', 'href'), /melser\/ZONOS3-Mini-onnx/);
+  await page.click('#same-script');
+  await page.waitForSelector('#download:enabled');
+  assert.equal(await page.getAttribute('#voice', 'data-value'), 'en-us');
   assert.ok(!requests.some(url => url.includes('/models/') || url.includes('ort-wasm')));
   await page.fill('#ctl-vad', '0.5');
   assert.equal(await page.innerText('#out-vad'), '0.50');

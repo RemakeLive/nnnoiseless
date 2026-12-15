@@ -3,6 +3,7 @@
   "compare": "Comparer les modèles",
   "heading": "Entendez la différence",
   "intro": "Passez d’une piste à l’autre pendant l’écoute ou essayez votre propre enregistrement. L’audio reste sur votre appareil.",
+  "sameScript": "Écouter la même phrase avec {voice}",
   "nextVoice": "Voix suivante",
   "useSamples": "Utiliser les extraits",
   "chooseFile": "Choisir un fichier audio",

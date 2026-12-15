@@ -3,6 +3,7 @@
   "compare": "比较模型",
   "heading": "听听前后的区别",
   "intro": "播放时可以切换音轨，也可以试试自己的录音。音频始终保留在你的设备上。",
+  "sameScript": "用 {voice} 的声音听同一句话",
   "nextVoice": "下一段语音",
   "useSamples": "使用示例",
   "chooseFile": "选择音频文件",

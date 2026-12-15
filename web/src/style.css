@@ -153,6 +153,7 @@ footer { padding: 1.5rem 0 2rem; font: .77rem/1.6 var(--mono); color: var(--mute
 .voice-control #voice, .settings #ctl-backend { background: #f7f5ee; min-height: 2.95rem; }
 .voice-control #btn-demo { padding: .7rem; border-color: var(--line); }
 .source-control input { width: 100%; }
+.voice-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem; }
 #scenes { margin-block: .65rem .42rem; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .48rem; }
 #scenes button {
   --detail: #d94b29;
@@ -216,7 +217,7 @@ footer span { overflow-wrap: anywhere; }
   .library { padding: .9rem; grid-template-columns: minmax(0,1fr); gap: .7rem; margin-bottom: .85rem; }
   .source-control { display: grid; grid-template-columns: 1fr auto; align-items: center; }
   .voice-control { grid-column: 1/-1; grid-row: 2; margin-block: .35rem .1rem; }
-  #share { justify-self: end; }
+  .voice-links { grid-column: 1/-1; grid-row: 3; }
   #scenes { display: flex; flex-wrap: wrap; gap: .4rem; }
   #scenes button { flex: 1 0 auto; padding: .42rem .3rem; font-size: clamp(.69rem,2.9vw,.85rem); }
   #scenes .scene-icon { width: min(90%, 2.8rem); }

@@ -1,23 +1,25 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { formatNumber, locale, localizedHref, t } from '../i18n';
-import { catalog } from './clip';
+import { catalog } from './voiceCatalog';
 import { scenes, type Renderer, type Scene } from './scenes';
 import SceneIcon from './SceneIcon.vue';
 import Picker from '../Picker.vue';
 
 const voices = computed(() => {
   const names = new Intl.DisplayNames(locale.value, { type: 'language' });
-  return catalog.map(({ id, language, voice, model }) => {
-    const lang = id === 'demo' ? 'en' : id;
-    return {
-      value: id, label: language + ' · ' + voice, lang,
-      detail: model + ' · ' + lang.toUpperCase(), keywords: names.of(lang),
-    };
-  }).sort((a, b) => a.label.localeCompare(b.label, locale.value));
+  return [...catalog].sort((a, b) => a.language.localeCompare(b.language, locale.value)).map(({ id, language, voice, model, lang }) => ({
+    value: id, label: language + ' · ' + voice, lang,
+    detail: model + ' · ' + lang.toUpperCase(), keywords: names.of(lang),
+  }));
 });
 
 const voice = defineModel<string>('voice', { required: true });
+const alternate = computed(() => {
+  const current = catalog.find(take => take.id === voice.value);
+  const matches = catalog.filter(take => take.script === current?.script);
+  if (current && matches.length > 1) return matches[(matches.indexOf(current) + 1) % matches.length];
+});
 const scene = defineModel<Scene>('scene', { required: true });
 const level = defineModel<number>('level', { required: true });
 const seed = defineModel<number>('seed', { required: true });
@@ -70,10 +72,15 @@ async function share() {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
         </button>
       </div>
-      <button id="share" class="link-button" type="button" :disabled="!ready" @click="share">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6m-4-3 2-2a5 5 0 0 1 7 7l-3 3M7 10l-3 3a5 5 0 0 0 7 7l3-3"/></svg>
-        <span role="status">{{ t(copied ? 'studio.mixer.copied' : 'studio.mixer.share') }}</span>
-      </button>
+      <div class="voice-links">
+        <button v-if="alternate" id="same-script" class="link-button" type="button" :disabled="!ready"
+          :title="t('studio.sameScript', { voice: alternate.voice })" :aria-label="t('studio.sameScript', { voice: alternate.voice })"
+          @click="voice = alternate.id"><span aria-hidden="true">⇄</span> {{ alternate.voice }}</button>
+        <button id="share" class="link-button" type="button" :disabled="!ready" @click="share">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6m-4-3 2-2a5 5 0 0 1 7 7l-3 3M7 10l-3 3a5 5 0 0 0 7 7l3-3"/></svg>
+          <span role="status">{{ t(copied ? 'studio.mixer.copied' : 'studio.mixer.share') }}</span>
+        </button>
+      </div>
       <input v-if="link" :value="link" readonly :aria-label="t('studio.mixer.share')" @focus="($event.target as HTMLInputElement).select()">
     </div>
     <fieldset class="scene-bank">

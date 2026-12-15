@@ -90,7 +90,7 @@ sample count and noise RMS in pauses. It also contains dry, background and
 mixed WAVs for English (US), Spanish (Mexico) and Japanese at seed 731 and
 +6 dB. Omit the directory for a regression check without writing files.
 
-The Chromium run covered 13 voices × four scenes × three presets. Seeds
+The original Chromium run covered the initial 13 voices × four scenes × three presets. Seeds
 731 and 732 yielded 312 recorded and 312 synthetic mixtures, with another
 156 legacy baselines and 13 bit-identical clean controls. All mixed peaks
 were at or below 0.95 with zero clipped samples. Worst active SNR error
