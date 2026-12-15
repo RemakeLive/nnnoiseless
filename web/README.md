@@ -116,12 +116,21 @@ Each square represents one MB. The matrix counts wins out of 431 recordings.
 The CPU race uses the measured median for the same clip in each lane. Its
 clock compresses time after the first two finishes.
 
-Spanish narration uses [Reverb](https://huggingface.co/melser/Reverb-TTS-onnx)
-FP16 (es_male_standard_1), with Ximena for the separate matched listening panel. English uses
-[ZONOS3-Mini](https://huggingface.co/melser/ZONOS3-Mini-onnx) FP32 with Savannah
-for narration and Imogen for that panel. Check the model terms before reuse, especially
-Reverb's noncommercial license. The older Kokoro generator produces alternate
-readings and will overwrite the corresponding FLACs.
+English and Spanish narration use F5 from [Supertonic 3](https://huggingface.co/Supertone/supertonic-3/tree/3cadd1ee6394adea1bd021217a0e650ede09a323).
+Download the linked revision's `onnx` and `voice_styles` directories into
+one folder. Install FFmpeg, NumPy, ONNX Runtime, SoundFile and
+`supertonic==1.3.1`. From the repository root, run
+
+```sh
+python -B scripts/supertonic_narration.py /path/to/supertonic-3 /path/to/wavs
+python -B scripts/import_tour.py /path/to/wavs --narration --studio
+```
+
+Both commands accept `--lang es --only room` to regenerate one take.
+The studio import runs tono9 offline at 48 kHz, softens noise in pauses
+and fits the audio to the existing cue durations. The opening, model demos
+and matched listening reel bypass this processing. Use `music=off` to
+review the narration without the score.
 
 For new readings, export dry WAVs under `<folder>/<es|en>/<cue id>.wav`.
 From the repository root, import them with NumPy and FFmpeg. Rebuild the
@@ -150,7 +159,6 @@ Each FLAC contains the original followed by the aligned filtered output
 (4 seconds per side for the opening and 2.5 seconds for each model).
 The renderer calibrates speech against a fixed fan at −35.5 dBFS RMS.
 
-Use `--lang es --only room` to replace a single narrated cue.
 The studio mixes the recorded desk fan at
 +6 dB active-speech SNR with seed 731. The nine streaming graphs flush their
 delayed tails. The teacher uses the local FP16 ONNX export. A single gain

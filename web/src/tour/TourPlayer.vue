@@ -34,6 +34,7 @@ const playing = ref(false);
 const failed = ref(false);
 const { reduced } = useMotion();
 let controller = new AbortController();
+let pointerSelect = false;
 const observer = new ResizeObserver(([entry]) => {
   const { width, height } = entry.contentRect;
   scale.value = Math.min(width / (vertical.value ? 720 : 1280), height / (vertical.value ? 1280 : 720));
@@ -96,6 +97,7 @@ function toggle() {
   }
 }
 function keyboard(e: KeyboardEvent) {
+  pointerSelect = false;
   if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement ||
     e.altKey || e.metaKey || e.ctrlKey) return;
   if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) toggle();
@@ -103,6 +105,15 @@ function keyboard(e: KeyboardEvent) {
   else if (e.key === 'ArrowLeft') seek(time.value - 5);
   else return;
   e.preventDefault();
+}
+function pointerDown(e: PointerEvent) {
+  pointerSelect = e.target instanceof HTMLSelectElement;
+}
+function releaseSelect(e: Event) {
+  if (!pointerSelect) return;
+  pointerSelect = false;
+  if (e.target instanceof HTMLElement) e.target.blur();
+  stage.value?.focus({ preventScroll: true });
 }
 function changeRate() {
   if (audio.value) audio.value.playbackRate = rate.value;
@@ -133,6 +144,7 @@ async function load(chapter?: string) {
 }
 onMounted(() => {
   window.addEventListener('keydown', keyboard);
+  window.addEventListener('pointerdown', pointerDown, true);
   observer.observe(stage.value!);
   void load(params.get('chapter') ?? undefined);
 });
@@ -140,6 +152,7 @@ onBeforeUnmount(() => {
   controller.abort();
   observer.disconnect();
   window.removeEventListener('keydown', keyboard);
+  window.removeEventListener('pointerdown', pointerDown, true);
   stop();
   audio.value?.pause();
   if (url) URL.revokeObjectURL(url);
@@ -151,16 +164,16 @@ onBeforeUnmount(() => {
     <h1 class="sr-only">FastEnhancer × Inworld</h1>
     <header v-if="!render">
       <a :href="back.href">← {{ es ? 'Laboratorio' : 'Back to lab' }}</a>
-      <select class="edition" v-model="edition" :aria-label="es ? 'Edición' : 'Edition'" @change="load()">
+      <select class="edition" v-model="edition" :aria-label="es ? 'Edición' : 'Edition'" @change="releaseSelect($event); load()">
         <option v-for="cut in cuts" :value="cut.id" :key="cut.id">{{ cut.name }}</option>
       </select>
       <Picker v-if="film" id="chapters" class="jump" :label="es ? 'Capítulo' : 'Jump to chapter'"
         :options="chapters" :model-value="current?.id" @update:model-value="jump"/>
-      <select id="narration" v-model="voice" :aria-label="es ? 'Idioma de la voz' : 'Narration language'" @change="load(current?.id)">
+      <select id="narration" v-model="voice" :aria-label="es ? 'Idioma de la voz' : 'Narration language'" @change="releaseSelect($event); load(current?.id)">
         <option value="en">{{ es ? 'Voz · Inglés' : 'Voice · English' }}</option>
         <option value="es">{{ es ? 'Voz · Español' : 'Voice · Spanish' }}</option>
       </select>
-      <select id="subtitles" v-model="subtitle" :aria-label="es ? 'Subtítulos' : 'Subtitles'" @change="updateUrl">
+      <select id="subtitles" v-model="subtitle" :aria-label="es ? 'Subtítulos' : 'Subtitles'" @change="releaseSelect($event); updateUrl()">
         <option value="off">{{ es ? 'CC · Desactivados' : 'CC · Off' }}</option>
         <option v-for="code in subtitleCodes" :key="code" :value="code" :lang="code">CC · {{ subtitleNames[code] }}</option>
       </select>
@@ -168,7 +181,7 @@ onBeforeUnmount(() => {
         {{ vertical ? '9:16 · Vertical' : es ? '16:9 · Horizontal' : '16:9 · Wide' }} ⇄
       </button>
     </header>
-    <div ref="stage" class="stage" @click="toggle">
+    <div ref="stage" class="stage" tabindex="-1" @click="toggle">
       <p v-if="failed" role="alert">{{ es ? 'Falló el audio.' : 'Audio unavailable.' }} <a href="">{{ es ? 'Reintentar' : 'Retry' }}</a></p>
       <FilmFrame v-else-if="film" :film="film" :subtitle="subtitle" :time="time" :vertical="vertical" :reduced="!render && reduced"
         :still="!playing && !render && time === current?.start" :style="{ transform: 'scale(' + scale + ')' }" :inert="true" />
@@ -183,7 +196,7 @@ onBeforeUnmount(() => {
       <input type="range" min="0" :max="film.duration" step="any" :value="time" :aria-label="es ? 'Posición' : 'Tour position'"
         @input="seek(($event.target as HTMLInputElement).valueAsNumber)"/>
       <span>{{ clock(time) }} / {{ clock(film.duration) }}</span>
-      <select v-if="!render" v-model.number="rate" :aria-label="es ? 'Velocidad' : 'Playback speed'" @change="changeRate">
+      <select v-if="!render" v-model.number="rate" :aria-label="es ? 'Velocidad' : 'Playback speed'" @change="releaseSelect($event); changeRate()">
         <option v-for="r in rates" :key="r" :value="r">{{ r }}×</option>
       </select>
       <a v-if="!render" class="try" :href="'./index.html?engine=tono9&amp;lang=' + ui">{{ es ? 'Probar' : 'Try' }} tono9 ↗</a>
@@ -195,14 +208,17 @@ onBeforeUnmount(() => {
 
 <style>
 :root { --wave-before: #ff8866; --wave-after: #e6f6a4; --grid: #ffffff2c; }
-.player { min-height: 100dvh; background: #171619; color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+.player { min-height: 100dvh; background: #171619; color: white; color-scheme: dark; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
 .player > header, .controls { display: flex; align-items: center; gap: 16px; width: min(94vw, 1160px); justify-content: space-between; font-size: 14px; }
+.player :is(button, select, input, a):focus-visible { outline-color: var(--acid); outline-offset: 3px; }
 .player button, .player select { padding: 9px 13px; border: 1px solid #ffffff45; background: #302f32; color: inherit; cursor: pointer; border-radius: 6px; font: inherit; font-weight: 750; }
 .player select { width: auto; max-width: 38vw; font-size: 14px; }
 .player select:hover { background: #444146; }
+.player select option { background: #302f32; color: white; }
 .stage:fullscreen { background: #171619; }
 .stage:fullscreen .film { top: 50%; left: 50%; translate: -50% -50%; transform-origin: center; }
 .stage { position: relative; overflow: hidden; aspect-ratio: 16 / 9; width: min(100vw, (100dvh - 144px) * 16 / 9); cursor: pointer; display: grid; place-items: center; }
+.stage:focus { outline: none; }
 .portrait .stage { aspect-ratio: 9 / 16; width: min(100vw, (100dvh - 144px) * 9 / 16); }
 .player .play { background: var(--acid); color: #222; min-width: 82px; }
 .controls input { min-width: 0; flex: 1; accent-color: var(--accent); }
@@ -244,5 +260,8 @@ onBeforeUnmount(() => {
   .player .jump .picker-trigger .meta { font-size: 10px; }
   .player:not(.render) .stage { width: min(100vw, (100dvh - 212px) * 16 / 9); }
   .player.portrait:not(.render) .stage { width: min(100vw, (100dvh - 212px) * 9 / 16); }
+}
+@media (pointer: coarse) {
+  .player select { font-size: 16px; }
 }
 </style>
