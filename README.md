@@ -37,6 +37,8 @@ of the nine FastEnhancer presets to load the model automatically.
 Both pages support [all nine interface languages](docs/i18n.md).
 For file processing on a local CPU, [set up Voice Isolator](web/README.md#local-voice-isolator).
 
+See the [Tiny and Tono9 results on the Krisp Voice Isolation Benchmark](docs/benchmarks/krisp.md) for transcription accuracy across 265 recordings.
+
 Download [tono9, sala75 and mix90 on Hugging Face](https://huggingface.co/melser/fastenhancer-students-onnx)
 for the [optional native ONNX backend](docs/fastenhancer.md). These 48 kHz
 FastEnhancer students use Inworld Voice Isolator as their distillation teacher.

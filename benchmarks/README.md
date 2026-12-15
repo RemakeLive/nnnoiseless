@@ -44,3 +44,61 @@ comparison, see the [studio runner and results](../docs/benchmarks/README.md).
 See the [commands](../docs/comparison.md#reproduce-the-local-report) to
 regenerate the JSON. Use `python -m unittest discover -s benchmarks` for
 the lightweight fixture and metric tests.
+
+## Krisp Voice Isolation comparison on CPU
+
+The runner compares the original recordings, one local FastEnhancer ONNX
+preset, and the published Krisp VI 2.5 Default WAVs on the same recordings.
+It uses Faster Whisper Tiny.en INT8 locally, with one inference thread per worker. The default runs
+one recording at a time. Downloads are public and cached by revision.
+The [source recordings][krisp-raw] and [processed WAVs][krisp-processed]
+are licensed CC BY-NC 4.0.
+
+From the repository root on Linux, with Rust, Python, FFmpeg and curl installed:
+
+```sh
+python -m venv ~/.cache/nnnoiseless-krisp/venv
+~/.cache/nnnoiseless-krisp/venv/bin/pip install -r benchmarks/requirements-krisp.txt
+CARGO_BUILD_JOBS=2 nice -n 10 cargo build --release --locked --features hush,fastenhancer --example platform_probe
+nice -n 10 env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+  ~/.cache/nnnoiseless-krisp/venv/bin/python benchmarks/krisp.py \
+  --model tiny --report ~/.cache/nnnoiseless-krisp/tiny-pilot.json
+```
+
+The default pilot samples two recordings per scenario spread across the
+dataset listing. Increase coverage with `--per-scenario 6`, or pass
+`--full` for all 265 recordings and choose a separate report path. The
+time estimate scales each scenario's mean measured processing time to
+that scenario's file count. Use `--workers 2` to process two independent
+recordings at once. The option accepts one through ten workers. Workers
+take recordings from a shared queue, starting with the longest annotated
+recordings. Each worker has its own Rust ONNX session and resets state for
+each recording. The local ASR allows the same number of simultaneous
+transcriptions, with one compute thread each. This preserves the same
+decoding settings as the serial run. Whisper's sampling fallback can
+produce different transcripts across runs, so keep the worker count fixed
+when comparing reports.
+
+Run the pilot once to populate the cache and repeat it with the desired
+worker count to measure wall-clock speedup. A cached pilot uses the
+observed ratio of wall time to summed job time for the full-corpus
+estimate. A run with downloads uses the requested worker count for an
+idealized estimate instead. The estimate excludes downloads, setup and
+the initial build. Pass `--checkpoint-dir` with a dedicated path to save
+one result per completed recording. Rerun with the same directory and
+configuration to resume after an interruption. Use a larger cached pilot if the estimate drives a
+scheduling decision.
+
+The runner denoises whole recordings at 48 kHz and passes mono 16 kHz
+audio to the same transcriber for every variant. The report contains
+corpus WER, WER for labeled overlapping speech, recognized words per minute
+during secondary-only speech, and per-recording transcripts and timings.
+Words are assigned to annotated segments by timestamp midpoint. WER uses
+lowercase text with punctuation removed except apostrophes. Secondary
+words can include ASR hallucinations. The denoiser RTF measures the local
+Rust processing call. Krisp timings cover local ASR of the published WAVs.
+These scores use a local ASR configuration distinct from the published
+leaderboard.
+
+[krisp-raw]: https://huggingface.co/datasets/Krisp-AI/VoiceIsolation-Benchmark-Dataset
+[krisp-processed]: https://huggingface.co/datasets/Krisp-AI/VoiceIsolation-Benchmark-Dataset-Processed

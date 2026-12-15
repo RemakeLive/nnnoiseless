@@ -32,7 +32,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         reader.read_exact(&mut size[1..])?;
         let n = u32::from_le_bytes(size) as usize;
-        if n == 0 || n > 48000 * 60 {
+        if n == 0 || n > 48000 * 10 * 60 {
             return Err("invalid clip length".into());
         }
         let mut bytes = vec![0; n * 4];
