@@ -30,9 +30,11 @@ preserves hidden models in `hide` and test bench choices in `condition` and
 **Watch tour** opens the comparison with English narration and subtitles
 in the interface language. Choose a separate voice or subtitle track in
 the player. Open `comparison.html?tour=wide&cut=tech&voice=en&sub=es&chapter=listen`
-to hear all nine FastEnhancer students and Inworld on one recorded fan mix
-with Spanish subtitles. The **FastEnhancer × Inworld** panel also plays individual
-examples on demand. Its SI-SDR labels refer to the 431 p257 pairs, separately
+to hear nine FastEnhancer models and Inworld with Spanish subtitles.
+Each sentence changes from noisy to filtered at the same point. The fan
+recording and voice stay fixed within each language while the sentence changes. Use `cut=samples`
+for just the ten examples. The **FastEnhancer × Inworld** panel uses the
+same utterance for each model so you can compare them directly. Its SI-SDR labels refer to the 431 p257 pairs, separately
 from the two-second listening sample. The three compact scores are local.
 The dry score comes from the older published validation. No Xeon time was
 reported for dry. See the [video instructions](../web/README.md#narrated-tour-and-video-export)

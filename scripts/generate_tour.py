@@ -65,6 +65,8 @@ def main():
         dest = WEB / "public/tour" / lang
         dest.mkdir(exist_ok=True, parents=True)
         for cue in script:
+            if cue["id"] == "before":  # Rendered as an aligned pair by render_wave_examples.py.
+                continue
             if args.only and cue["id"] != args.only:
                 continue
             x = phrase(session, vocab, cue, lang)

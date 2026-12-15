@@ -41,8 +41,14 @@ try {
     const bytes = await buffer(process.stdin);
     const clean = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
     load('fan');
-    const { samples, achieved } = renderScene(clean, options('fan'), bank);
+    const { samples, achieved, noise, noiseGain } = renderScene(clean, options('fan'), bank);
     if (Math.abs(achieved - 6) > .001) throw Error('Unexpected fan level');
+    if (process.argv.includes('--fixed-fan')) {
+      // Calibrate each voice against the same recorded fan at -35.5 dBFS RMS.
+      const rms = Math.sqrt(noise.reduce((sum, v) => sum + v*v, 0) / noise.length);
+      const gain = 10 ** (-35.5 / 20) / rms;
+      for (let i = 0; i < clean.length; i++) samples[i] = (clean[i] / noiseGain + noise[i]) * gain;
+    }
     process.stdout.write(Buffer.from(samples.buffer));
   }
 } finally {

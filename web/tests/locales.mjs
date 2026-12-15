@@ -52,6 +52,13 @@ console.log('Checked ' + english.size + ' Vue I18n messages in ' + Object.keys(m
 const tour = new URL('../src/tour/', import.meta.url);
 const script = JSON.parse(await readFile(new URL('script.json', tour)));
 const captions = Object.fromEntries(script.map(({ id, en }) => [id, en]));
+const examples = JSON.parse(await readFile(new URL('examples.json', tour)));
+const models = JSON.parse(await readFile(new URL('tracks.json', tour))).slice(1);
+assert.deepEqual(Object.keys(examples), models);
+for (const name of models) {
+  assert.ok(examples[name].length === 2 && examples[name].every(text => text.trim()));
+  captions['hear-' + name] = examples[name][1];
+}
 for (const id of ['fan', 'typing', 'rain', 'traffic']) captions[id] = messages.en.studio.library.scenes[id];
 const files = (await readdir(new URL('subtitles/', tour))).filter(name => name.endsWith('.json'));
 for (const file of files) {

@@ -40,7 +40,7 @@ try {
   assert.ok(await audio.evaluate(a => a.paused));
   const jump = page.locator('#chapters');
   const range = page.getByLabel('Tour position');
-  assert.equal(Number(await range.getAttribute('max')), 75);
+  assert.equal(Number(await range.getAttribute('max')), 72.5);
   assert.equal(await jump.getAttribute('data-value'), 'before');
   await page.getByLabel('Playback speed').selectOption({ label: '1.25×' });
   assert.equal(await audio.evaluate(a => a.playbackRate), 1.25);
@@ -66,12 +66,14 @@ try {
   await page.selectOption('#subtitles', 'en');
   await page.click('.play');
   assert.ok(await audio.evaluate(a => a.paused));
-  await pick(page, '#chapters', 'after');
-  await page.waitForSelector('.film[data-scene=after] .take:nth-child(2).live');
-  assert.equal(await page.locator('.trace i, .cursor').count(), 0);
+  await range.evaluate(el => {
+    el.valueAsNumber = 2.6;
+    el.dispatchEvent(new Event('input'));
+  });
+  await page.waitForSelector('.film[data-scene=before] [data-enabled=true]');
   await page.reload();
-  await page.waitForSelector('.film[data-scene=after]');
-  assert.equal(await jump.getAttribute('data-value'), 'after');
+  await page.waitForSelector('.film[data-scene=before] [data-enabled=false]');
+  assert.equal(await jump.getAttribute('data-value'), 'before');
   await page.getByRole('button', { name: /Wide/ }).click();
   assert.equal(new URL(page.url()).searchParams.get('tour'), 'vertical');
   await page.setViewportSize({ width: 320, height: 740 });
@@ -93,7 +95,7 @@ try {
     runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
   })).violations.map(issue => [issue.id, issue.nodes.map(node => node.target)]));
   assert.deepEqual(issues, []);
-  for (const [cut, duration] of [['loop', 75], ['short', 56], ['reel', 30], ['tech', 194]]) {
+  for (const [cut, duration] of [['loop', 72.5], ['short', 52], ['reel', 30], ['tech', 190]]) {
     await page.getByLabel('Edition').selectOption(cut);
     await page.waitForSelector('.film[data-scene=before]');
     assert.equal(Number(await range.getAttribute('max')), duration);
@@ -109,6 +111,26 @@ try {
   assert.equal(await page.locator('.film > footer').getAttribute('lang'), 'en');
   assert.equal(await page.locator('.film h2').innerText(), 'Inworld');
   assert.equal(await audio.evaluate(a => a.playbackRate), 1.25);
+
+  const priorRequests = assets.length;
+  await page.goto(base + 'comparison.html?tour=vertical&lang=en&cut=samples&voice=es&sub=es');
+  await page.waitForSelector('.film[data-scene=hear-tono9]');
+  assert.equal(Number(await range.getAttribute('max')), 25);
+  assert.equal(assets.slice(priorRequests).filter(url => url.endsWith('.flac')).length, 10);
+  assert.equal(await page.locator('.film .meta span:last-child').innerText(), '01 / 10');
+  for (const [time, enabled] of [[.75, false], [.96, true], [2.5, false], [24, true]]) {
+    await range.evaluate((el, t) => {
+      el.valueAsNumber = t;
+      el.dispatchEvent(new Event('input'));
+    }, time);
+    await page.waitForSelector('.film [data-enabled=' + enabled + ']');
+  }
+  assert.equal(await page.locator('.film .meta span:last-child').innerText(), '10 / 10');
+  assert.equal(await page.locator('.film h2').innerText(), 'Inworld');
+  await page.goto(base + 'comparison.html?tour=wide&cut=tech&chapter=listen');
+  await page.waitForSelector('.film[data-scene=hear-tono9]');
+  await page.goto(base + 'comparison.html?tour=wide&cut=main&chapter=after');
+  await page.waitForSelector('.film[data-scene=before]');
 
   const beforeDry = assets.length;
   await page.goto(base + 'comparison.html?tour=wide&cut=reel&lang=es&music=off');
@@ -132,19 +154,43 @@ try {
     }
     assert.ok(captions.every((c, i) => c.text && (!i || c.start > captions[i - 1].start)));
     assert.doesNotMatch(JSON.stringify(captions), /rnnoise/i);
-    assert.deepEqual(cues.slice(0,4).map(c => [c.id,c.start]), [['before',0],['after',2],['size',4],['hook',10]]);
+    assert.deepEqual(cues.slice(0,3).map(c => [c.id,c.start]), [['before',0],['size',4],['hook',10]]);
+    assert.deepEqual(captions.slice(0, 3).map(c => c.start), [0, 2.16, 4]);
+    assert.ok(!cues.some(c => c.id === 'after' || c.id === 'listen' || c.id === 'noise'));
     const listening = cues.filter(c => c.id.startsWith('hear-'));
     assert.equal(listening.length, 10);
-    const clips = await audio.evaluate(async (a, starts) => {
-      const samples = new Int16Array(await (await fetch(a.src)).arrayBuffer(), 44);
-      return starts.map(t => {
-        const data = samples.subarray(t*48000, (t+2)*48000);
-        return [data.reduce((sum, x) => sum + x*x, 0), data.reduce((h, x) => (Math.imul(h, 31) + x) | 0, 0)];
-      });
-    }, [0, 2, ...listening.map(c => c.start)]);
-    assert.ok(clips.every(([energy]) => energy > 0));
-    assert.deepEqual(clips[1], clips[2], 'same tono9 audio in opening and long comparison');
-    assert.equal(new Set(clips.map(c => c[1])).size, 11);
+    for (const track of Object.values(tracks)) {
+      const lines = listening.map(c => track.find(caption => caption.start === c.start).text);
+      assert.equal(new Set(lines).size, 10);
+    }
+    // Check the exported PCM against the raw and processed versions at
+    // the SAME sample indices, including the transition and edge fades.
+    const verified = await audio.evaluate(async (a, { lang, demos }) => {
+      const pcm = new Int16Array(await (await fetch(a.src)).arrayBuffer(), 44);
+      const context = new OfflineAudioContext(1, 1, 48000);
+      const read = async name => (await context.decodeAudioData(
+        await (await fetch('tour/' + lang + '/' + name + '.flac')).arrayBuffer())).getChannelData(0);
+      let fan;
+      for (const { id, start, duration } of demos) {
+        const opening = id === 'before';
+        const pair = await read(opening ? 'examples/before' : 'examples/' + id.slice(5));
+        const count = duration * 48000;
+        if (!opening) {
+          const bed = pair.slice(0, 4800);
+          if (fan && !fan.every((s,i) => s === bed[i])) return 'fan mismatch ' + id;
+          fan = bed;
+        }
+        for (let i = 0; i < count; i++) {
+          const x = Math.min(1, Math.max(0, (opening ? (i - 92160) / 23040 : (i - 36480) / 8640)));
+          const mix = .5 - .5 * Math.cos(Math.PI * x);
+          const fade = Math.min(1, i/(opening ? 4800 : 480), (count-i-1)/480);
+          const expected = ((1-mix)*pair[i] + mix*pair[count+i]) * fade * 32768;
+          if (Math.abs(pcm[start*48000+i] - expected) > 1) return id + ' at ' + i;
+        }
+      }
+      return 'ok';
+    }, { lang, demos: [cues[0], ...listening] });
+    assert.equal(verified, 'ok');
     for (const { start, text } of captions) {
       const state = await page.locator('.controls input').evaluate(async (el, t) => {
         el.valueAsNumber = t;

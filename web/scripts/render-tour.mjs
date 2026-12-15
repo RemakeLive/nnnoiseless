@@ -29,7 +29,7 @@ try {
   const { subtitleCodes, subtitleNames: names } = await server.ssrLoadModule('/src/tour/subtitles.ts');
   if (!['all', 'off', 'voice', ...subtitleCodes].includes(values.sub)) throw Error('Unknown subtitle language');
   const srtOnly = values['srt-only'] ?? false;
-  const cuts = values.cut === 'all' ? ['main', 'reel', 'short', 'tech'] : values.cut.split(',');
+  const cuts = values.cut === 'all' ? ['main', 'reel', 'short', 'tech', 'samples'] : values.cut.split(',');
   if (!cuts.every(id => editions.includes(id))) throw Error('Unknown cut');
   browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
   for (const lang of values.lang === 'both' ? ['es', 'en'] : [values.lang]) {
@@ -37,7 +37,7 @@ try {
       const viewport = tour === 'vertical' ? { width: 720, height: 1280 } : { width: 1280, height: 720 };
       const cache = new Map();
       for (const cut of cuts) {
-        if (!srtOnly && format === 'auto' && (tour === 'vertical') !== ['short', 'reel'].includes(cut)) continue;
+        if (!srtOnly && format === 'auto' && (tour === 'vertical') !== ['short', 'reel', 'samples'].includes(cut)) continue;
         const subs = values.sub === 'voice' ? lang : values.sub;
         const search = new URLSearchParams({ tour, cut, lang, voice: lang, sub: subs === 'all' ? 'off' : subs, render: '1' });
         if (values['no-music'] || srtOnly) search.set('music', 'off');
@@ -45,7 +45,9 @@ try {
         const name = ['nnnoiseless', lang, cut, !srtOnly && tour,
           !srtOnly && subs !== lang && 'cc-' + subs, !srtOnly && values['no-music'] && 'dry',
           !srtOnly && fps === 60 && '60fps', rate !== 1 && rate + 'x'].filter(Boolean).join('-');
-        await exportVideo({ browser, url, viewport, fps, rate, tmp, output: output + name, cache, frameKey, subs, names, srtOnly });
+        await exportVideo({ browser, url, viewport, fps, rate, tmp, output: output + name, cache, subs, names, srtOnly,
+          // The model counter in the short selection differs from the ten-model set.
+          frameKey: (cue, t) => (cue.id.startsWith('hear-') && ['main', 'loop'].includes(cut) ? 'three-' : '') + frameKey(cue, t) });
       }
     }
   }

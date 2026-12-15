@@ -1,4 +1,5 @@
 [
+  {"id":"before","seconds":4,"es":"¿Me escuchas con tanto ruido?|¿Así se oye mejor?","en":"Can you hear me over this noise?|How about now?"},
   {"id":"sample","seconds":2,"es":"¿Me oyes con todo este ruido?","en":"Can you hear me over this noise?"},
   {"id":"hook","seconds":5,"es":"Nueve modelos aprendieron de Inworld.|¿Cuándo lo superan?","en":"Nine models learned from Inworld.|When can they beat their teacher?"},
   {"id":"study","seconds":5,"es":"En 431 grabaciones con ruido,|cuatro logran mayor fidelidad media.","en":"Across 431 noisy recordings,|four score higher on average."},

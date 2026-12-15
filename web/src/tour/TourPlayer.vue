@@ -42,16 +42,15 @@ let url = '';
 let frame = 0;
 const current = computed(() => film.value && active(film.value.cues, time.value));
 const cuts = computed(() => editions.map((id, i) => ({
-  id, name: (es ? ['Principal', 'Corto', 'Reel', 'Técnico', 'Bucle'] :
-    ['Main', 'Short', 'Reel', 'Technical', 'Loop'])[i] + ' · ' + clock(sequence(id).duration),
+  id, name: (es ? ['Principal', 'Corto', 'Reel', 'Técnico', 'Bucle', '10 modelos'] :
+    ['Main', 'Short', 'Reel', 'Technical', 'Loop', '10 models'])[i] + ' · ' + clock(sequence(id).duration),
 })));
 const clock = (value: number) => Math.floor(value / 60) + ':' + String(Math.floor(value % 60)).padStart(2, '0');
 const chapters = computed(() => (film.value?.cues ?? []).map(({ id, start }) => {
   const sample = track(id);
   const group = sample ? (es ? 'Escucha' : 'Listen') : undefined;
   let title = sample ? label(sample) : '';
-  if (id === 'before') title = 'Original';
-  else if (id === 'noise') title = es ? 'Ambientes' : 'Backgrounds';
+  if (id === 'before') title = 'Original → tono9';
   else if (!sample) title = line(id)[es ? 'es' : 'en'].replace('|', ' ');
   return { value: id, label: title, group, badge: clock(start), keywords: id };
 }));
@@ -74,7 +73,8 @@ function seek(value: number) {
   updateUrl();
 }
 function jump(id: string) {
-  seek(film.value?.cues.find(cue => cue.id === id)?.start ?? 0);
+  const target = id === 'listen' ? 'hear-tono9' : id === 'after' ? 'before' : id;
+  seek(film.value?.cues.find(cue => cue.id === target)?.start ?? 0);
 }
 function tick() {
   if (!audio.value) return;

@@ -42,17 +42,21 @@ Use `sub=off` to hide captions or `music=off` to mute the backing track.
 
 | Edit | Length at 1× | Default with `auto` |
 | --- | --- | --- |
+| `samples` | 25 s | 9:16 |
 | `reel` | 30 s | 9:16 |
-| `short` | 56 s | 9:16 |
-| `main` | 75 s | 16:9 |
-| `tech` | 3 min 14 s | 16:9 |
-| `loop` | 75 s, repeats after Play | 16:9 |
+| `short` | 52 s | 9:16 |
+| `main` | 72.5 s | 16:9 |
+| `tech` | 3 min 10 s | 16:9 |
+| `loop` | 72.5 s, repeats after Play | 16:9 |
 
-The technical edit includes each of the nine FastEnhancer models and
-Inworld Voice Isolator on the same two-second phrase. The comparison page
-also lets you audition them individually. It fetches one FLAC reel only
-when you first press a sample button. It needs no model download or local
-inference server for these previews.
+The [25-second listening edit](comparison.html?tour=vertical&cut=samples)
+plays ten different sentences, one per model. The technical edit includes
+the same sequence. Each example starts with the same desk fan recording at
++6 dB SNR. A 180 ms crossfade centered at 850 ms brings in the model output
+without restarting the sentence. The waveform and switch follow the audio
+clock. The comparison page lets you audition all models on **one identical
+utterance** for a controlled comparison. It fetches one FLAC reel only
+when you first press a sample button. No model download is needed.
 
 ### Export
 
@@ -63,6 +67,7 @@ a fixed frame clock, independent of screen refresh and CPU speed. From
 
 ```sh
 npm run test:tour
+npm run video -- vertical --cut=samples --lang=both --sub=voice
 npm run video -- auto --lang=es --sub=voice --cut=main,reel --output=exports/impacto
 npm run video -- auto --cut=all --lang=en --sub=all
 npm run video -- vertical --cut=reel,short --lang=en --sub=es
@@ -73,7 +78,7 @@ npm run video -- --cut=all --srt-only
 With no arguments, export the English main cut in both layouts at 30 fps.
 Use `wide` for 1920×1080, `vertical` for 1080×1920, or `both` to force
 both layouts. Choose `es`, `en`, or `both` for the language. Provide a
-comma-separated list of cuts or `all` for the four distinct edits.
+comma-separated list of cuts or `all` for the five distinct edits.
 Exporting `loop` yields one cycle. Available speeds are 0.85, 1, 1.15, 1.25
 and 1.5. Use 1× for listening comparisons. The other speeds change speech
 timing with FFmpeg's pitch-preserving tempo filter.
@@ -103,16 +108,18 @@ For embedded MP4 tracks, also add the ISO 639-2 language code to
 
 The [bilingual script](src/tour/script.json) defines whole-second take
 lengths. A vertical bar marks the preferred caption break. The player finds
-a nearby quiet interval in each recording. The opening alternates a noisy
-sample and its recorded tono9 output, then compares published model sizes.
+a nearby quiet interval in each narration recording. The four-second opening
+uses a 480 ms crossfade to tono9 centered at 2.16 s in the pause between
+questions. The second caption and the switch share that clock. The film then
+compares published model sizes.
 Each square represents one MB. The matrix counts wins out of 431 recordings.
 The CPU race uses the measured median for the same clip in each lane. Its
 clock compresses time after the first two finishes.
 
 Spanish narration uses [Reverb](https://huggingface.co/melser/Reverb-TTS-onnx)
-FP16 (es_male_standard_1), with Ximena for the listening sample. English uses
+FP16 (es_male_standard_1), with Ximena for the separate matched listening panel. English uses
 [ZONOS3-Mini](https://huggingface.co/melser/ZONOS3-Mini-onnx) FP32 with Savannah
-and Imogen respectively. Check the model terms before reuse, especially
+for narration and Imogen for that panel. Check the model terms before reuse, especially
 Reverb's noncommercial license. The older Kokoro generator produces alternate
 readings and will overwrite the corresponding FLACs.
 
@@ -126,6 +133,23 @@ whenever the sample, model weights or background change.
 .cache/voice-isolator/venv/bin/python -B scripts/tour_examples.py
 ```
 
+The opening and [ten model examples](src/tour/examples.json) use Kokoro
+82M v1.0 with Dora (Spanish, 0.95×) and Heart (US English, 1×). Run the
+first command with [voice dependencies](../scripts/requirements-voices.txt)
+and the second in the local Voice Isolator environment. Both need FFmpeg.
+
+```sh
+python -B scripts/kokoro_wave.py /path/to/wavs
+.cache/voice-isolator/venv/bin/python -B scripts/render_wave_examples.py /path/to/wavs
+```
+
+For custom recordings, provide mono WAVs named `es-before-0.wav`,
+`es-before-1.wav`, `es-tono9.wav`, etc. and the corresponding `en-` files.
+Pass IDs such as `before tono9` after the folder to render just those pairs.
+Each FLAC contains the original followed by the aligned filtered output
+(4 seconds per side for the opening and 2.5 seconds for each model).
+The renderer calibrates speech against a fixed fan at −35.5 dBFS RMS.
+
 Use `--lang es --only room` to replace a single narrated cue.
 The studio mixes the recorded desk fan at
 +6 dB active-speech SNR with seed 731. The nine streaming graphs flush their
@@ -134,8 +158,8 @@ applies to the whole listening reel. Music and transitions are silent during
 the examples. These samples illustrate the sound. The published benchmark
 and local timing use different inputs documented in [the comparison guide](../docs/comparison.md).
 
-Run `npm run audio:design` in `web/` to rebuild the music and the four
-one-second [recorded backgrounds](../docs/noise-scenes.md). The offline
+Run `npm run audio:design` in `web/` to rebuild the music. The script also
+exports a separate background reel that is unused by the player. The offline
 [Tone.js](https://tonejs.github.io/) sampler uses a piano, vibraphone,
 frame drum and shaker from [Versilian](https://github.com/sgossner/VCSL).
 The [manifest](scripts/score-sources.json) pins the CC0 samples and their

@@ -3,14 +3,19 @@ import languages from '../locales/languages.json';
 import en from '../locales/en/studio.json';
 import es from '../locales/es/studio.json';
 import script from './script.json';
+import examples from './examples.json';
+
+const phrases = (index: number) => Object.fromEntries(
+  Object.entries(examples).map(([name, pair]) => ['hear-' + name, pair[index]]),
+);
 
 export type CaptionSlot = { start: number; id: string; part: 0 | 1 };
 export type CaptionTracks = Record<string, Caption[]>;
 
 const sources = import.meta.glob<Record<string, string>>('./subtitles/*.json', { import: 'default', eager: true });
 const catalog: Record<string, Record<string, string>> = {
-  en: { ...en.library.scenes, ...Object.fromEntries(script.map(c => [c.id, c.en])) },
-  es: { ...es.library.scenes, ...Object.fromEntries(script.map(c => [c.id, c.es])) },
+  en: { ...phrases(1), ...en.library.scenes, ...Object.fromEntries(script.map(c => [c.id, c.en])) },
+  es: { ...phrases(0), ...es.library.scenes, ...Object.fromEntries(script.map(c => [c.id, c.es])) },
 };
 for (const [path, lines] of Object.entries(sources)) {
   const code = path.slice('./subtitles/'.length, -'.json'.length);
@@ -34,7 +39,7 @@ export function subtitleFromQuery(value: string | null, fallback: string): strin
 }
 
 // Timing belongs to the spoken take. Every translation uses its same cue
-// boundaries, including repeated listening examples and one-second noises.
+// boundaries, including the opening and listening examples.
 export function captionTracks(slots: CaptionSlot[]): CaptionTracks {
   return Object.fromEntries(subtitleCodes.map(code => [code, slots.map(({ start, id, part }) => {
     const text = catalog[code][id]?.split('|')[part] || catalog.en[id].split('|')[part];

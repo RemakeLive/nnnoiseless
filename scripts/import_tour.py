@@ -46,7 +46,7 @@ if __name__ == '__main__':
     parser.add_argument('--only')
     args = parser.parse_args()
     script = json.loads((WEB / 'src/tour/script.json').read_text())
-    cues = [c for c in script if not args.only or c['id'] == args.only]
+    cues = [c for c in script if c['id'] != 'before' and (not args.only or c['id'] == args.only)]
     if not cues:
         parser.error('Unknown cue')
     for lang in [args.lang] if args.lang else ['es', 'en']:

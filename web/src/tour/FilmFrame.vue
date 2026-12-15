@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import LabBrand from '../LabBrand.vue';
-import { clamp, easeOut } from '../reveal';
+import { easeOut } from '../reveal';
 import { active } from '../presentation/Timeline';
 import AnimatedNumber from '../presentation/AnimatedNumber.vue';
 import AnimatedRanking from '../presentation/AnimatedRanking.vue';
@@ -12,7 +12,7 @@ import SceneTransition from '../presentation/SceneTransition.vue';
 import ChartScene from './ChartScene.vue';
 import ScaleDuel from '../presentation/ScaleDuel.vue';
 import ProcessingRace from '../presentation/ProcessingRace.vue';
-import { backgrounds, track } from './editions';
+import { track } from './editions';
 import names from './tracks.json';
 import { clips, duel, label, resultCards } from './results';
 import type { Film } from './soundtrack';
@@ -24,13 +24,13 @@ const es = computed(() => props.film.lang === 'es');
 const cards = computed(() => resultCards(props.film.lang));
 const card = computed(() => cards.value[id.value as keyof typeof cards.value]);
 const audio = computed(() => track(id.value));
-const model = computed(() => id.value === 'before' ? 'tono9' : audio.value);
+const examples = computed(() => props.film.cues.filter(c => c.id.startsWith('hear-')));
 const end = computed(() => ['end', 'shortEnd'].includes(id.value));
 const elapsed = computed(() => props.time - cue.value.start);
 const seconds = computed(() => props.reduced || props.still ? cue.value.duration : elapsed.value);
 const chapter = computed(() => {
-  if (audio.value || id.value === 'listen') return es.value ? 'ESCUCHA' : 'LISTEN';
-  if (end.value || ['noise','demo'].includes(id.value)) return es.value ? 'TU TURNO' : 'YOUR TURN';
+  if (audio.value) return es.value ? 'ESCUCHA' : 'LISTEN';
+  if (end.value || id.value === 'demo') return es.value ? 'TU TURNO' : 'YOUR TURN';
   if (['v9','room','echo','sala','dry','quality'].includes(id.value)) return es.value ? 'ACÚSTICA' : 'ACOUSTICS';
   if (['isolator','local','platform','speed','memory','latency','size','caveat'].includes(id.value)) return 'CPU / 48 kHz';
   return es.value ? 'PRUEBAS' : 'BENCHMARKS';
@@ -38,15 +38,16 @@ const chapter = computed(() => {
 </script>
 
 <template>
-  <article class="film" :class="{ vertical, finale: end }" :data-scene="id" :lang="film.lang">
+  <article class="film" :class="{ vertical, finale: end, listening: audio }" :data-scene="id" :lang="film.lang">
     <header><LabBrand/><span>FastEnhancer × Inworld</span><b>{{ chapter }}</b></header>
     <SceneTransition :progress="audio ? 1 : easeOut(seconds / .35)">
-      <AudioComparison v-if="audio" :original="film.clips.original" :enhanced="film.clips[model]" :model="label(model)"
-        :opening="id === 'before' || id === 'after'" :before="id === 'before'" :fraction="clamp(elapsed / cue.duration)" :reduced="reduced" :es="es"/>
+      <AudioComparison v-if="audio" :model="label(audio)" :samples="film.clips[id]"
+        :position="examples.indexOf(cue) + 1" :total="examples.length" :seconds="elapsed"
+        :reduced="reduced" :es="es" :vertical="vertical"/>
       <ChartScene v-else-if="id === 'map' || id === 'tono9'" :map="id === 'map'" :es="es" :seconds="seconds"
         :vertical="vertical" :reduced="reduced"/>
-      <AutoDemo v-else-if="id === 'demo' || id === 'noise'" :es="es" :seconds="id === 'noise' ? elapsed : seconds"
-        :clips="film.clips" :scenes="backgrounds" :noise="id === 'noise'" :reduced="reduced"/>
+      <AutoDemo v-else-if="id === 'demo'" :es="es" :seconds="seconds"
+        :clips="film.clips" :reduced="reduced"/>
       <div v-else-if="id === 'hook'" class="hook">
         <h2>FastEnhancer <em>×</em> Inworld</h2>
         <div class="roster">
@@ -81,9 +82,9 @@ const chapter = computed(() => {
         </div>
       </div>
       <div v-else class="outro">
-        <div><h2>{{ end ? (es ? 'Tu voz.' : 'Your voice.') : (es ? 'Una frase.' : 'One line.') }}<br/>
-          <em>{{ end ? (es ? 'Tú eliges.' : 'Your call.') : (es ? '10 modelos.' : '10 models.') }}</em></h2>
-          <p>{{ end ? 'nglmercer.github.io/nnnoiseless' : (es ? 'Misma entrada · Misma ganancia' : 'Same input · Same gain') }}</p>
+        <div><h2>{{ es ? 'Tu voz.' : 'Your voice.' }}<br/>
+          <em>{{ es ? 'Tú eliges.' : 'Your call.' }}</em></h2>
+          <p>nglmercer.github.io/nnnoiseless</p>
         </div>
         <svg viewBox="-220 -220 440 440" aria-hidden="true">
           <circle r="215" fill="#23212a"/>
@@ -99,10 +100,13 @@ const chapter = computed(() => {
     </SceneTransition>
     <CaptionTrack v-if="subtitle !== 'off'" :lang="subtitle ?? film.lang" :time="time"
       :captions="film.captionTracks[subtitle ?? film.lang]"/>
+    <div v-if="id === 'before' && !reduced && !still" class="handoff"
+      :style="{ opacity: easeOut(Math.max(0, 1 - (cue.duration - elapsed) / .24)) }"/>
   </article>
 </template>
 
 <style scoped>
+.handoff { position: absolute; inset: 0; background: #f6f3e9; }
 .film {
   position: absolute; top: 0; left: 0; width: 1280px; height: 720px; padding: 0 57px;
   display: grid; grid-template-rows: 80px 1fr 87px; transform-origin: 0 0; overflow: hidden;
@@ -139,6 +143,10 @@ p { font: bold 19px/1.4 var(--mono); color: #534e49; }
 .outro { grid-template-columns: 1fr 420px; }
 .outro h2 { font-size: 104px; line-height: 1; letter-spacing: -.075em; }
 em { color: #a33821; font-style: normal; }
+.listening { background:#18171e; color:#fff9ee; }
+.listening header { border-color:#ffffff32; }
+.listening .lab-brand { color:inherit; }
+.listening :deep(footer span) { background:none; font-size:32px; }
 .finale { background: #e2f199; }
 .vertical header { gap: 15px; }
 .vertical header b { display: none; }
