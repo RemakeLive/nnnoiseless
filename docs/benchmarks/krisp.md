@@ -21,6 +21,23 @@ Bold marks the local model's result. Across the full corpus, Krisp recorded the 
 
 On overlapping speech in call center, Tono9 scored 18.77% and Krisp scored 18.89% in the same run. The 0.12 percentage-point gap is small, and we did not test whether it persists across repeated transcriptions.
 
+## Speaker-isolation models (i10, rb50): 30-recording sample
+
+The duo models target competing-speaker isolation rather than general denoise. Because re-running the full corpus for every candidate would couple model selection to the benchmark, the duo iterations were validated on a fixed sample of 30 recordings (10 per scenario), one single pass per finalist, with candidates frozen before the pass. The benchmark data was never used for training. These numbers are **not comparable to the full-corpus table above** — the raw-audio baseline differs between the sample and the full corpus (41.29% vs 39.59% overall WER) — but comparisons within each row are valid, and Krisp Default was transcribed on the same 30 clips as a control.
+
+| Scenario sample | Model | Overall WER (%) | Deletions | Background words/min |
+|---|---|---:|---:|---:|
+| All 30 | Unprocessed | 41.29 | 63 | 69.04 |
+| All 30 | duo2 (over-suppressing) | 50.30 | 588 | 2.75 |
+| All 30 | rt15 | 35.11 | 134 | 6.45 |
+| All 30 | **i10** | **29.81** | **79** | **8.72** |
+| All 30 | rb50 | 29.12 | 84 | 7.41 |
+| All 30 | Krisp Default | 23.54 | 65 | 3.34 |
+
+i10 (interpolated 90% rt15 + 10% tono9, no additional training) improves over unprocessed audio by 11.5 WER points while cutting background speech by 87%, with deletions close to the raw-audio level. iter9 verified this is a stopping point: three further finalists (office-targeted and telephony-targeted fine-tunes, plus a 15% interpolation) failed to beat i10 on the same sample. The remaining gaps versus Krisp are office background speech (17.8 words/min there) and telephony (+1.3 points versus raw, confidence interval includes zero). A key methodological finding: the synthetic dev set did not predict real-world ordering — duo2 "won" on dev yet was worse than unprocessed audio on real recordings (588 deletions from over-suppression).
+
+Model weights and full iteration reports: [fastenhancer-students v1.5.0](https://github.com/hernan-lc/fastenhancer-students/releases/tag/v1.5.0). Raw per-recording JSONs of these runs are in `docs/benchmarks/duo/`. The benchmark dataset is CC BY-NC 4.0 and was used for validation only.
+
 ## Method
 
 Both runs used the same [265 original recordings and human transcripts][raw] and [published Krisp VI 2.5 Default outputs][processed]. Tiny and Tono9 ran locally in Rust with ONNX Runtime 1.32.0 on an AMD BC-250. All audio variants were transcribed locally with Faster Whisper Tiny.en INT8 using faster-whisper 1.2.1 and CTranslate2 4.9.3. Each run used six workers with one inference thread per worker. Corpus WER pools word counts. For segment metrics, each recognized word is assigned using the midpoint of its timestamps.
