@@ -38,6 +38,16 @@ i10 (interpolated 90% rt15 + 10% tono9, no additional training) improves over un
 
 Model weights and full iteration reports: [fastenhancer-students v1.5.0](https://github.com/hernan-lc/fastenhancer-students/releases/tag/v1.5.0). Raw per-recording JSONs of these runs are in `docs/benchmarks/duo/`. The benchmark dataset is CC BY-NC 4.0 and was used for validation only.
 
+### iter10/iter11 — confirmation of the stopping point
+
+Two long multi-interferer office trainings (2 h 31 min T4, 24,000 fresh mixtures) plus a ten-point interpolation sweep between rc05 and i10/tono9 produced six more finalists, each validated with a single real-benchmark pass. **None displaced i10.** rc05 achieved the best WER (28.36%) and background (7.17/min) but with 87 deletions (limit 79), and all its confidence intervals versus i10 include zero. The interpolation sweep (ir30/ir40/ir50) confirmed the deletions↔isolation frontier is closed in this region for this architecture and data. Closing the remaining gap to Krisp requires structural changes — real call data, more capacity, or explicit two-voice separation — not further iteration of this line. rc05 is published as a documented alternative (lower WER at the cost of more deletions). Full reports: [iter10](https://github.com/hernan-lc/fastenhancer-students/blob/main/docs/informe-iter10.md) and [iter11](https://github.com/hernan-lc/fastenhancer-students/blob/main/docs/informe-iter11.md).
+
+| iter10/11 finalist | WER (%) | Deletions | Background words/min |
+|---|---:|---:|---:|
+| rc05 | 28.36 | 87 | 7.17 |
+| if35 | 30.07 | 96 | 5.61 |
+| ir40 | 29.44 | 94 | 9.44 |
+
 ## Method
 
 Both runs used the same [265 original recordings and human transcripts][raw] and [published Krisp VI 2.5 Default outputs][processed]. Tiny and Tono9 ran locally in Rust with ONNX Runtime 1.32.0 on an AMD BC-250. All audio variants were transcribed locally with Faster Whisper Tiny.en INT8 using faster-whisper 1.2.1 and CTranslate2 4.9.3. Each run used six workers with one inference thread per worker. Corpus WER pools word counts. For segment metrics, each recognized word is assigned using the midpoint of its timestamps.
