@@ -462,6 +462,11 @@ try {
   await spanish.waitForSelector('#ctl-backend');
   assert.equal(await spanish.getAttribute('#ctl-backend', 'data-value'), 'tiny');
   assert.equal(await spanish.locator('html').getAttribute('lang'), 'es');
+  await pick(spanish, '#ctl-backend', 'i10');
+  await spanish.getByRole('link', { name: 'Comparar modelos' }).click();
+  await spanish.locator('.frontier-readout').waitFor();
+  assert.equal(await spanish.inputValue('#platform'), 'reference');
+  assert.match(await spanish.locator('.frontier-readout').innerText(), /^i10 ·/);
   await spanish.close();
 
   const unsupported = await browser.newPage({ locale: 'pl-PL', reducedMotion: 'reduce' });

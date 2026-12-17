@@ -54,7 +54,7 @@ try {
     nodes.map(n => parseFloat(n.innerText) * (n.innerText.endsWith('MB') ? 1000 : 1)));
   assert.ok(sizes.length >= 11 && sizes.every((size, i) => size > 0 && (!i || size >= sizes[i-1])));
   await engineSearch.fill('fastenhancer');
-  assert.equal(await page.locator('#ctl-backend-list [role=option]').count(), 9);
+  assert.equal(await page.locator('#ctl-backend-list [role=option]').count(), 10);
   await engineSearch.fill('16 khz');
   assert.match(await page.innerText('#ctl-backend-list'), /Hush/);
   await page.click('h1');
@@ -161,7 +161,8 @@ try {
 
   const presets = await page.locator('#ctl-backend-list [role=option]').evaluateAll(list =>
     list.map(o => o.dataset.value).filter(name => !['rnnoise', 'hush', 'voice-isolator'].includes(name)));
-  assert.equal(presets.length, 9);
+  assert.ok(presets.includes('i10'));
+  assert.equal(presets.length, 10);
   const results = new Set();
   for (const name of presets) {
     await choose(name);
@@ -220,7 +221,7 @@ try {
   assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'hush');
   assert.equal(await page.inputValue('#seek'), seek);
   assert.ok(await page.isEnabled('#download'));
-  assert.match(await page.innerText('#process-time'), /^Processed in .* [0-9]+\.[0-9]×/);
+  assert.match(await page.innerText('#process-time'), /^Processed in .* [0-9]+\.[0-9]{1,2}×/);
   assert.equal(new URL(page.url()).searchParams.get('voice'), 'es-es');
   assert.equal(new URL(page.url()).hash, '#ui-language');
   assert.equal(await page.evaluate(() => localStorage.getItem('nnnoiseless.ui-language')), 'en');
