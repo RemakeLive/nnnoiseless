@@ -8,10 +8,10 @@ pub struct I10Denoiser(Engine);
 
 #[wasm_bindgen]
 impl I10Denoiser {
-    /// Load a trusted i10 ONNX model from a Uint8Array.
+    /// Load the pinned i10 ONNX model from a Uint8Array; the SHA-256 is verified.
     #[wasm_bindgen(constructor)]
     pub fn new(model: &[u8]) -> Result<Self, JsError> {
-        Ok(Self(Engine::from_bytes(model)?))
+        Ok(Self(Engine::from_bytes_verified(model)?))
     }
 
     /// Accept any number of samples and return the aligned output available now.

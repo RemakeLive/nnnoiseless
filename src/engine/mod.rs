@@ -142,3 +142,54 @@ impl Engine {
         Ok(())
     }
 }
+
+/// SHA-256 of the published i10 export this plan was verified against.
+pub const I10_SHA256: &str = "1eefebfee4f1f2ce1c8227649d2f4b2873e61323b7c03128cf44762cad828000";
+
+impl Engine {
+    /// Load an i10 export pinned to the published SHA-256 digest.
+    ///
+    /// The plan is fixed to one graph, so a corrupted or substituted model is
+    /// not a trusted-model problem but a bug in the supply chain; reject it
+    /// before allocating any inference state.
+    pub fn from_bytes_verified(bytes: &[u8]) -> io::Result<Self> {
+        use sha2::{Digest, Sha256};
+        let digest = format!("{:x}", Sha256::digest(bytes));
+        if digest != I10_SHA256 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("SHA-256 mismatch: the i10 export pins {I10_SHA256}, got {digest}"),
+            ));
+        }
+        Self::from_bytes(bytes)
+    }
+
+    /// Load a pinned i10 export from a file.
+    pub fn from_path_verified(path: impl AsRef<Path>) -> io::Result<Self> {
+        Self::from_bytes_verified(&std::fs::read(path)?)
+    }
+}
+
+impl crate::Stream for Engine {
+    type Error = io::Error;
+
+    fn sample_rate(&self) -> usize {
+        SAMPLE_RATE as usize
+    }
+
+    fn latency_samples(&self) -> usize {
+        DELAY_SAMPLES
+    }
+
+    fn process(&mut self, input: &[f32], output: &mut Vec<f32>) -> io::Result<()> {
+        Engine::process(self, input, output)
+    }
+
+    fn finish(&mut self, output: &mut Vec<f32>) -> io::Result<()> {
+        Engine::finish(self, output)
+    }
+
+    fn reset(&mut self) {
+        Engine::reset(self)
+    }
+}

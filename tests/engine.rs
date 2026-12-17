@@ -262,3 +262,25 @@ fn explicit_state_is_sufficient_and_process_does_not_allocate() {
     e.process_frame(&input, &mut out);
     assert_eq!(out, frames[0]);
 }
+
+#[test]
+#[ignore = "requires i10.onnx, see docs/engine.md"]
+fn stream_trait_matches_inherent_api_and_pin_is_enforced() {
+    use nnnoiseless::Stream;
+    let bytes = fs::read(model()).unwrap();
+    assert!(Engine::from_bytes_verified(&bytes[..bytes.len() - 8]).is_err());
+    let mut stream = Engine::from_bytes_verified(&bytes).unwrap();
+    assert_eq!(Stream::sample_rate(&stream), 48_000);
+    assert_eq!(Stream::latency_samples(&stream), DELAY_SAMPLES);
+    let input = vec![0.01f32; 3 * HOP + 17];
+    let mut via_trait = Vec::new();
+    Stream::process(&mut stream, &input, &mut via_trait).unwrap();
+    let mut direct = Engine::from_bytes_verified(&bytes).unwrap();
+    let mut via_inherent = Vec::new();
+    direct.process(&input, &mut via_inherent).unwrap();
+    assert_eq!(via_trait, via_inherent);
+    Stream::reset(&mut stream);
+    let mut again = Vec::new();
+    Stream::process(&mut stream, &input, &mut again).unwrap();
+    assert_eq!(again, via_inherent);
+}
