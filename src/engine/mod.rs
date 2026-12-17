@@ -16,6 +16,8 @@
 
 mod graph;
 mod kernels;
+#[cfg(all(feature = "wasm", target_arch = "wasm32"))]
+mod wasm;
 
 pub use graph::{FrameEngine, State};
 use std::{io, path::Path};

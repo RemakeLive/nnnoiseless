@@ -1,5 +1,6 @@
 //! SGEMM for the fixed row-major shapes in i10. Each SIMD lane accumulates
 //! one output in increasing K order. No horizontal reduction or temporary C.
+
 /// Convolution weights occupy the left operand. On wasm, group six output
 /// channels per tap so each inner iteration broadcasts six adjacent floats.
 pub struct ConvWeights {
@@ -8,6 +9,7 @@ pub struct ConvWeights {
 }
 
 impl ConvWeights {
+    /// Pack the left matrix once at load time when SIMD convolution needs it.
     pub fn new(data: Vec<f32>, k: usize) -> Self {
         #[cfg(all(
             target_arch = "wasm32",
@@ -54,6 +56,7 @@ impl ConvWeights {
     }
 }
 
+/// Multiply row-major M×K and K×N matrices, overwriting all M×N outputs.
 pub fn gemm(a: &[f32], b: &[f32], c: &mut [f32], k: usize) {
     let (m, n) = (a.len() / k, b.len() / k);
     assert!(a.len() == m * k && b.len() == k * n && c.len() == m.checked_mul(n).unwrap());
@@ -93,8 +96,9 @@ pub fn gemm(a: &[f32], b: &[f32], c: &mut [f32], k: usize) {
 pub(super) mod wasm {
     use std::arch::wasm32::*;
 
+    /// Use relaxed multiply-add when available, otherwise round each operation.
     #[inline(always)]
-    pub(super) fn madd(a: v128, b: v128, sum: v128) -> v128 {
+    pub fn madd(a: v128, b: v128, sum: v128) -> v128 {
         #[cfg(target_feature = "relaxed-simd")]
         return f32x4_relaxed_madd(a, b, sum);
         #[cfg(not(target_feature = "relaxed-simd"))]
