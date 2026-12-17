@@ -177,6 +177,8 @@
     "overallWer": "Overall WER (raw / model / Krisp)",
     "overlapWer": "Overlap WER (raw / model / Krisp)",
     "corpusNote": "Each cell is unprocessed / local model / Krisp from the same run, faster-whisper 1.2.1.",
-    "source": "Detalhes e método do benchmark ↗"
+    "source": "Detalhes e método do benchmark ↗",
+    "arrow": "↓",
+    "legend": "↓ menor é melhor em todas as métricas deste cartão"
   }
 }

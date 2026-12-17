@@ -12,6 +12,7 @@ const toneFor = (id: string) => id === 'krisp' ? 'reference' : id === 'input' ? 
 const pauseBars = computed(() => evidence.pauseRms.rows.map(row => ({
   label: row.label, value: row.median, display: format(row.median, 1), tone: toneFor(row.id),
 })));
+const low = computed(() => ' ' + t('research.krisp.arrow'));
 const pauseRows = computed(() => evidence.pauseRms.rows.map(row => [
   row.label, format(row.median, 1), format(row.callCenter, 1), format(row.phone, 1), format(row.work, 1),
 ]));
@@ -32,24 +33,25 @@ const corpusRows = computed(() => evidence.fullCorpus.rows.map(row => [
       <p class="kicker evidence-kicker">C / Krisp Voice Isolation</p>
       <h3 id="krisp-title">{{ t('research.krisp.title') }}</h3>
       <p class="evidence-meta">{{ t('research.krisp.meta', { count: evidence.pauseRms.clips }) }}</p>
+      <p class="evidence-note">{{ t('research.krisp.legend') }}</p>
     </header>
     <BarChart :rows="pauseBars" :label="t('research.krisp.pauseChart')" :minimum-scale="100" unit="" />
     <p class="evidence-note">{{ t('research.krisp.pauseNote') }}</p>
     <DataTable
-      :headers="[t('research.krisp.model'), t('research.krisp.median'), 'call center', 'phone', 'work']"
+      :headers="[t('research.krisp.model'), t('research.krisp.median') + low, 'call center' + low, 'phone' + low, 'work' + low]"
       :rows="pauseRows"
       :label="t('research.krisp.pauseTable')"
     />
     <h4 class="evidence-subhead">{{ t('research.krisp.duoTitle') }}</h4>
     <DataTable
-      :headers="[t('research.krisp.model'), t('research.krisp.wer'), t('research.krisp.deletions'), t('research.krisp.background')]"
+      :headers="[t('research.krisp.model'), t('research.krisp.wer') + low, t('research.krisp.deletions') + low, t('research.krisp.background') + low]"
       :rows="duoRows"
       :label="t('research.krisp.duoTable')"
     />
     <p class="evidence-note">{{ t('research.krisp.duoNote') }}</p>
     <h4 class="evidence-subhead">{{ t('research.krisp.corpusTitle') }}</h4>
     <DataTable
-      :headers="[t('research.krisp.model'), t('research.krisp.overallWer'), t('research.krisp.overlapWer'), t('research.krisp.background')]"
+      :headers="[t('research.krisp.model'), t('research.krisp.overallWer') + low, t('research.krisp.overlapWer') + low, t('research.krisp.background') + low]"
       :rows="corpusRows"
       :label="t('research.krisp.corpusTable')"
     />

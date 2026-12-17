@@ -177,6 +177,8 @@
     "overallWer": "总体WER(原始/模型/Krisp)",
     "overlapWer": "重叠WER(原始/模型/Krisp)",
     "corpusNote": "每格为同一次运行的原始/本地模型/Krisp,faster-whisper 1.2.1。",
-    "source": "基准详情与方法 ↗"
+    "source": "基准详情与方法 ↗",
+    "arrow": "↓",
+    "legend": "↓ 此卡所有指标越低越好"
   }
 }

@@ -177,6 +177,8 @@
     "overallWer": "Overall WER (raw / model / Krisp)",
     "overlapWer": "Overlap WER (raw / model / Krisp)",
     "corpusNote": "Each cell is unprocessed / local model / Krisp from the same run, faster-whisper 1.2.1.",
-    "source": "बेंचमार्क विवरण और विधि ↗"
+    "source": "बेंचमार्क विवरण और विधि ↗",
+    "arrow": "↓",
+    "legend": "↓ इस कार्ड की सभी मेट्रिक्स में कम बेहतर है"
   }
 }

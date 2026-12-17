@@ -177,6 +177,8 @@
     "overallWer": "全体WER(未処理/モデル/Krisp)",
     "overlapWer": "重複WER(未処理/モデル/Krisp)",
     "corpusNote": "各セルは同一実行の未処理/ローカルモデル/Krisp、faster-whisper 1.2.1。",
-    "source": "ベンチマークの詳細と方法 ↗"
+    "source": "ベンチマークの詳細と方法 ↗",
+    "arrow": "↓",
+    "legend": "↓ このカードの全指標で低いほど良好"
   }
 }

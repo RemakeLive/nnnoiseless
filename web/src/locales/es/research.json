@@ -177,6 +177,8 @@
     "overallWer": "WER global (raw / modelo / Krisp)",
     "overlapWer": "WER en solape (raw / modelo / Krisp)",
     "corpusNote": "Cada celda es sin procesar / modelo local / Krisp de la misma corrida, faster-whisper 1.2.1.",
-    "source": "Detalles y método del benchmark ↗"
+    "source": "Detalles y método del benchmark ↗",
+    "arrow": "↓",
+    "legend": "↓ menor es mejor en todas las métricas de esta tarjeta"
   }
 }
