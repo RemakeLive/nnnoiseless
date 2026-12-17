@@ -19,6 +19,7 @@ import init, {
   denoiseHushBuffer,
   version,
 } from './src/pkg/nnnoiseless.js';
+import initEngine, { I10Denoiser } from './src/pkg-engine/nnnoiseless.js';
 
 const wasmPath = fileURLToPath(new URL('./src/pkg/nnnoiseless_bg.wasm', import.meta.url));
 await init({ module_or_path: await readFile(wasmPath) });
@@ -265,6 +266,51 @@ const hushModelPath = process.env.HUSH_MODEL || new URL('hush.bin', models);
 check('empty input is handled', denoiseBuffer(new Float32Array(0), SAMPLE_RATE, 0, 0, 0).length === 0);
 const silence = denoiseBuffer(new Float32Array(48_000), SAMPLE_RATE, 0, 0, 0);
 check('silence stays silent', silence.every((x) => x === 0));
+
+// --- hand-written i10 engine -----------------------------------------------
+// The engine replaces ONNX Runtime Web for the pinned i10 graph. Verify the
+// module actually denoises in this runtime, preserves the exact duration
+// through the streaming API, and rejects a corrupted model by its SHA-256 pin.
+
+{
+  const engineWasm = fileURLToPath(new URL('./src/pkg-engine/nnnoiseless_bg.wasm', import.meta.url));
+  await initEngine({ module_or_path: await readFile(engineWasm) });
+  const model = new Uint8Array(await readFile(new URL('i10.onnx', models)));
+  let rejected = false;
+  try {
+    new I10Denoiser(model.subarray(0, model.length - 8));
+  } catch {
+    rejected = true;
+  }
+  check('engine rejects a corrupted model by its SHA-256 pin', rejected);
+
+  const denoiser = new I10Denoiser(model);
+  const input = makeSignal(4).mixed;
+  const parts = [];
+  // Odd chunks exercise the internal buffering, like the offline worker path.
+  for (let i = 0; i < input.length; i += 113) parts.push(denoiser.push(input.subarray(i, i + 113)));
+  parts.push(denoiser.finish());
+  const total = parts.reduce((n, part) => n + part.length, 0);
+  const out = new Float32Array(total);
+  let at = 0;
+  for (const part of parts) { out.set(part, at); at += part.length; }
+  check('engine streaming preserves the exact duration', out.length === input.length, String(out.length));
+  check('engine output is finite', out.every(Number.isFinite));
+  const noisyRms = rms(input);
+  const outRms = rms(out);
+  check('engine removes a useful amount of noise', db(noisyRms / Math.max(outRms, 1e-12)) > 1, db(noisyRms / Math.max(outRms, 1e-12)).toFixed(1) + ' dB');
+
+  const timed = new I10Denoiser(model);
+  const frame = new Float32Array(320).fill(0.01);
+  for (let i = 0; i < 50; i++) timed.push(frame);
+  const started = performance.now();
+  for (let i = 0; i < 1000; i++) timed.push(frame);
+  const perHop = (performance.now() - started) / 1000;
+  console.log(`     engine speed: ${perHop.toFixed(2)} ms/hop — ${(6.667 / perHop).toFixed(1)}x realtime`);
+  check('engine keeps up with realtime in this runtime', perHop < 6.667, perHop.toFixed(2) + ' ms/hop');
+  denoiser.free();
+  timed.free();
+}
 
 console.log(`\n${failures === 0 ? 'all checks passed' : `${failures} check(s) failed`}`);
 process.exit(failures === 0 ? 0 : 1);

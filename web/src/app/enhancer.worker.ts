@@ -1,6 +1,7 @@
 import { env, InferenceSession, Tensor } from 'onnxruntime-web/wasm';
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 import { errorMessage } from './errors';
+import initEngine, { I10Denoiser } from '../pkg-engine/nnnoiseless.js';
 
 // Pages does not supply cross-origin isolation headers. One thread per stream
 // also keeps inference off both the UI thread and the audio rendering thread.
@@ -12,7 +13,79 @@ function fail(error: unknown) {
   worker.postMessage({ error: errorMessage(error) });
 }
 
-async function createStream(bytes: Uint8Array) {
+// The hand-written engine only covers the pinned i10 graph, but it is much
+// faster than ONNX Runtime Web. Browsers without relaxed-simd fail at module
+// instantiation; any failure here transparently falls back to the ONNX path.
+const engineReady: Promise<unknown> = initEngine();
+
+// i10 runs at 48 kHz with a 320-sample hop and 704 samples of algorithmic
+// delay, exactly like the ONNX graph it replaces bit-for-bit.
+const ENGINE_HOP = 320;
+const ENGINE_DELAY = 704;
+
+function createEngineStream(bytes: Uint8Array) {
+  const denoiser = new I10Denoiser(bytes);
+  // The worklet contract is one output frame per input frame. The engine
+  // holds its 704-sample delay internally, so pre-seed the queue with the
+  // delay in zeros: from then on every hop drains in order, and the startup
+  // transient (0, 0, 256, then 320 samples per hop) aligns exactly.
+  const queue = new Float32Array(ENGINE_HOP * 4);
+  queue.fill(0);
+  let length = ENGINE_DELAY;
+  let read = 0;
+  function produced(samples: Float32Array) {
+    for (const sample of samples) {
+      queue[(read + length++) % queue.length] = sample;
+    }
+  }
+  async function run(frame: Float32Array) {
+    produced(denoiser.push(frame));
+    const output = new Float32Array(ENGINE_HOP);
+    for (let i = 0; i < ENGINE_HOP && length > 0; i++) {
+      output[i] = queue[read];
+      read = (read + 1) % queue.length;
+      length--;
+    }
+    if (!output.every(Number.isFinite)) throw new Error('Invalid model output');
+    return output;
+  }
+  return { hop: ENGINE_HOP, delay: ENGINE_DELAY, run };
+}
+
+function renderOffline(
+  bytes: Uint8Array, samples: Float32Array,
+  progress: (percent: number) => void,
+) {
+  const denoiser = new I10Denoiser(bytes);
+  const parts: Float32Array[] = [];
+  const started = performance.now();
+  let last = started;
+  let done = 0;
+  // The engine buffers and delay-compensates internally, so chunk boundaries
+  // do not matter and finish() preserves the exact input duration.
+  const chunk = 64 * ENGINE_HOP;
+  for (let i = 0; i < samples.length; i += chunk) {
+    parts.push(denoiser.push(samples.subarray(i, i + chunk)));
+    done = i + chunk;
+    if (performance.now() - last > 150) {
+      progress(Math.floor(100 * done / samples.length));
+      last = performance.now();
+    }
+  }
+  parts.push(denoiser.finish());
+  const output = new Float32Array(samples.length);
+  let offset = 0;
+  for (const part of parts) {
+    output.set(part.subarray(0, output.length - offset), offset);
+    offset += part.length;
+  }
+  if (offset !== output.length || !output.every(Number.isFinite)) {
+    throw new Error('Invalid model output');
+  }
+  return { output, elapsed: performance.now() - started };
+}
+
+async function createOrtStream(bytes: Uint8Array) {
   const session = await InferenceSession.create(bytes, { executionProviders: ['wasm'] });
   // The nine pinned graphs expose one waveform followed by the cache tensors.
   const [wave, ...states] = session.inputMetadata.map(input => {
@@ -40,9 +113,36 @@ async function createStream(bytes: Uint8Array) {
   return { hop, delay, run };
 }
 
+async function createStream(bytes: Uint8Array, name: string | undefined) {
+  if (name === 'i10') {
+    try {
+      await engineReady;
+      return createEngineStream(bytes);
+    } catch (error) {
+      console.warn('i10 engine unavailable, using the ONNX Runtime fallback:', error);
+    }
+  }
+  return createOrtStream(bytes);
+}
+
 worker.onmessage = async ({ data }) => {
   try {
-    const { hop, delay, run } = await createStream(data.bytes);
+    if (!data.port && data.name === 'i10') {
+      // Offline rendering goes through the engine in one pass; the fallback
+      // below reproduces the cache-fed loop when the engine cannot start.
+      try {
+        await engineReady;
+        const { output, elapsed } = renderOffline(data.bytes, data.samples, percent => {
+          worker.postMessage({ progress: percent });
+        });
+        worker.postMessage({ output, elapsed }, [output.buffer]);
+        return;
+      } catch (error) {
+        console.warn('i10 engine unavailable, using the ONNX Runtime fallback:', error);
+      }
+    }
+
+    const { hop, delay, run } = await createStream(data.bytes, data.name);
     if (data.port) {
       const port: MessagePort = data.port;
       // A frame depends on the caches from the previous frame. The worklet

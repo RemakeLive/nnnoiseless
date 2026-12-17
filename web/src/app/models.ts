@@ -46,7 +46,7 @@ export async function enhance(
         else if (data.output) resolve(data);
         else progress(data.progress);
       };
-      worker.postMessage({ bytes, samples });
+      worker.postMessage({ bytes, samples, name });
     });
   } finally {
     if (abort) signal.removeEventListener('abort', abort);

@@ -183,7 +183,7 @@ export function useMicrophone(settings: Settings) {
         worker.onmessage = ({ data }) => fail(data.error);
         const { port1, port2 } = new MessageChannel();
         node.port.postMessage({ type: 'enhancer', port: port1 }, [port1]);
-        worker.postMessage({ bytes, port: port2 }, [port2]);
+        worker.postMessage({ bytes, port: port2, name: backend }, [port2]);
       }
 
       const source = active.source = ctx.createMediaStreamSource(stream);
