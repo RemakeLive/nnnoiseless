@@ -100,7 +100,8 @@
       "base": "Eine ressourcenschonende Option für den dauerhaften Mikrofoneinsatz.",
       "small": "Eine größere Alternative zu Base mit geringer CPU-Last.",
       "rts": "Ein experimenteller Kompromiss zwischen Sprachdetails und Hallunterdrückung.",
-      "dry": "Starke Hallunterdrückung. Laute Spitzen können beim Export übersteuern."
+      "dry": "Starke Hallunterdrückung. Laute Spitzen können beim Export übersteuern.",
+      "i10": "Stimmisolierung: entfernt Hintergrundstimmen mit geringen Verlusten."
     },
     "isolatorDescription": "Läuft auf der CPU dieses Computers. Die Verarbeitung kann ein Vielfaches der Aufnahmedauer beanspruchen."
   },

@@ -100,7 +100,8 @@
       "base": "Uma opção leve para usar o microfone continuamente.",
       "small": "Uma alternativa ao Base com um modelo maior e baixo consumo de CPU.",
       "rts": "Um equilíbrio experimental entre o detalhamento da fala e a redução de eco.",
-      "dry": "Redução intensa de eco. Picos fortes podem saturar na exportação."
+      "dry": "Redução intensa de eco. Picos fortes podem saturar na exportação.",
+      "i10": "Isolamento de voz: remove vozes de fundo com poucas perdas."
     },
     "isolatorDescription": "Usa a CPU deste computador. O processamento pode levar várias vezes a duração da gravação."
   },

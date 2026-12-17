@@ -100,7 +100,8 @@
       "base": "Une option légère pour utiliser le micro en continu.",
       "small": "Une variante de Base, plus volumineuse mais peu gourmande en CPU.",
       "rts": "Un compromis expérimental entre la précision de la parole et la réduction de l’écho.",
-      "dry": "Forte réduction de l’écho. Les crêtes fortes peuvent être écrêtées à l’export."
+      "dry": "Forte réduction de l’écho. Les crêtes fortes peuvent être écrêtées à l’export.",
+      "i10": "Isolation de la voix : supprime les voix de fond avec peu de pertes."
     },
     "isolatorDescription": "Utilise le processeur de cet ordinateur. Le traitement peut prendre plusieurs fois la durée de l’enregistrement."
   },
