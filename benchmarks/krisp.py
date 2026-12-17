@@ -11,6 +11,7 @@ import platform
 import resource
 from queue import Empty, SimpleQueue
 import subprocess
+import sys
 from time import perf_counter
 
 import numpy as np
@@ -18,7 +19,7 @@ import onnxruntime as ort
 from faster_whisper import WhisperModel
 from jiwer import process_words, transforms
 
-from probe import ROOT, probe
+from probe import ROOT
 
 RAW = ("Krisp-AI/VoiceIsolation-Benchmark-Dataset", "626bac8ca07fb9b4846d4f62d27c321753160b36")
 PROCESSED = ("Krisp-AI/VoiceIsolation-Benchmark-Dataset-Processed", "8759715197e39e0356125e3f3197a9854c38fa60")
@@ -138,10 +139,30 @@ def main():
     sample.add_argument("--per-scenario", type=int, default=2)
     sample.add_argument("--full", action="store_true")
     parser.add_argument("--model", default="tiny", choices=("tiny", "base", "small",
-                        "tono9", "sala75", "mix90", "medium-speech-v9", "rts", "dry"))
+                        "tono9", "sala75", "mix90", "medium-speech-v9", "rts", "dry",
+                        "i10", "rb50", "rc05"))
+    parser.add_argument("--probe", default="rust", choices=("rust", "python"),
+                        help="rust uses the compiled platform_probe example; python uses "
+                             "onnxruntime with the fastenhancer-students streaming module")
+    parser.add_argument("--students", type=Path,
+                        help="fastenhancer-students checkout, required with --probe python")
     args = parser.parse_args()
     if args.per_scenario < 1:
         parser.error("--per-scenario must be positive")
+    if args.probe == "python":
+        if args.students is None:
+            parser.error("--probe python requires --students")
+        streaming = args.students / "scripts/streaming.py"
+        digest = hashlib.sha256(streaming.read_bytes()).hexdigest()
+        pinned = "78d82361bcac74991e089cd572a08e49cbebcea76df9b7f5381bd7c6d87744d2"
+        if digest != pinned:
+            parser.error(f"streaming.py sha256 {digest} differs from pinned {pinned}")
+        sys.path.insert(0, str(args.students.resolve() / "scripts"))
+        from probe_py import probe
+        probe_file = ROOT / "benchmarks/probe_py.py"
+    else:
+        from probe import probe
+        probe_file = ROOT / "target/release/examples/platform_probe"
     graph = ROOT / "web/public/models" / f"{args.model}.onnx"
     checksum = hashlib.sha256(graph.read_bytes()).hexdigest()
     if "ORT_DYLIB_PATH" not in os.environ:
@@ -170,7 +191,7 @@ def main():
         config = json.dumps(dict(raw=RAW, processed=PROCESSED, asr=ASR, graph=checksum,
                                  model=args.model,
                                  runner=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
-                                 probe=hashlib.sha256((ROOT / "target/release/examples/platform_probe").read_bytes()).hexdigest(),
+                                 probe=hashlib.sha256(probe_file.read_bytes()).hexdigest(),
                                  versions={name: version(name) for name in
                                            ("ctranslate2", "faster-whisper", "jiwer", "onnxruntime")}),
                             sort_keys=True)

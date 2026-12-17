@@ -34,9 +34,19 @@ The duo models target competing-speaker isolation rather than general denoise. B
 | All 30 | rb50 | 29.12 | 84 | 7.41 |
 | All 30 | Krisp Default | 23.54 | 65 | 3.34 |
 
-i10 (interpolated 90% rt15 + 10% tono9, no additional training) improves over unprocessed audio by 11.5 WER points while cutting background speech by 87%, with deletions close to the raw-audio level. iter9 verified this is a stopping point: three further finalists (office-targeted and telephony-targeted fine-tunes, plus a 15% interpolation) failed to beat i10 on the same sample. The remaining gaps versus Krisp are office background speech (17.8 words/min there) and telephony (+1.3 points versus raw, confidence interval includes zero). A key methodological finding: the synthetic dev set did not predict real-world ordering — duo2 "won" on dev yet was worse than unprocessed audio on real recordings (588 deletions from over-suppression).
+The unprocessed and Krisp rows above are the controls from the rt15 run. Because every run re-transcribes the controls, they vary slightly across the ten committed JSONs on identical recordings: unprocessed overall WER ranges 40.37-42.07%, deletions 61-65, background 66.65-72.27 words/min; Krisp Default ranges 23.16-23.64% WER, 64-81 deletions, 3.11-3.46 words/min. Treat single-run control values as having this noise floor — the rc05-vs-i10 WER gap below is the same order as that noise. The duo runs used faster-whisper 1.1.1, while the full-corpus table above used 1.2.1.
 
-Model weights and full iteration reports: [fastenhancer-students v1.5.0](https://github.com/hernan-lc/fastenhancer-students/releases/tag/v1.5.0). Raw per-recording JSONs of these runs are in `docs/benchmarks/duo/`. The benchmark dataset is CC BY-NC 4.0 and was used for validation only.
+i10 (interpolated 90% rt15 + 10% tono9, no additional training) improves over unprocessed audio by 11.5 WER points while cutting background speech by 87%, with deletions close to the raw-audio level. iter9 verified this is a stopping point: three further finalists failed to beat i10 on the same sample (raw JSONs in `docs/benchmarks/duo/`):
+
+| iter9 finalist | WER (%) | Deletions | Background words/min |
+|---|---:|---:|---:|
+| of300 | 30.85 | 65 | 23.17 |
+| tel300 | 30.13 | 79 | 12.42 |
+| i15 | 30.57 | 79 | 12.90 |
+
+of300 matched the raw-audio deletion count but tripled background speech versus i10; the other two are strictly dominated. The remaining gaps versus Krisp are office background speech (17.8 words/min there) and telephony (+1.3 points versus raw, confidence interval includes zero). A key methodological finding: the synthetic dev set did not predict real-world ordering — duo2 "won" on dev yet was worse than unprocessed audio on real recordings (588 deletions from over-suppression).
+
+Model weights and full iteration reports: [fastenhancer-students v1.5.0](https://github.com/hernan-lc/fastenhancer-students/releases/tag/v1.5.0). Raw per-recording JSONs of these runs are in `docs/benchmarks/duo/`. Only the three published models (i10, rb50, rc05) ship in `web/public/models/` and the web presets; the experimental finalist weights (duo2, rt15, of300, tel300, i15, if25, if35, ir30, ir40, ir50) are not retained in the repository, since each was validated in a single pass and the committed JSONs are the record — reproducing those rows additionally requires regenerating the weights per the iteration reports. The benchmark dataset is CC BY-NC 4.0 and was used for validation only.
 
 ### iter10/iter11 — confirmation of the stopping point
 
@@ -45,8 +55,11 @@ Two long multi-interferer office trainings (2 h 31 min T4, 24,000 fresh mixtures
 | iter10/11 finalist | WER (%) | Deletions | Background words/min |
 |---|---:|---:|---:|
 | rc05 | 28.36 | 87 | 7.17 |
+| if25 | 31.39 | 132 | 9.32 |
 | if35 | 30.07 | 96 | 5.61 |
+| ir30 | 30.00 | 91 | 9.68 |
 | ir40 | 29.44 | 94 | 9.44 |
+| ir50 | 30.41 | 96 | 11.11 |
 
 ## Method
 

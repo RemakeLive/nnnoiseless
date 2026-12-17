@@ -7,7 +7,8 @@ import time
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, '/home/ubuntu/artifacts/iter2/scripts')
+# streaming.py lives in the fastenhancer-students repository. The caller
+# verifies it by sha256 and adds it to sys.path before importing this module.
 
 
 @contextmanager
