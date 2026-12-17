@@ -29,6 +29,21 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Cache the Forge store
+        if: runner.os == 'Linux'
+        uses: actions/cache@v4
+        with:
+          path: ~/.forge/store
+          key: forge-store-${{ runner.os }}-${{ hashFiles('Cargo.lock', '.github/workflows/hush.yml') }}
+          restore-keys: forge-store-${{ runner.os }}-
+
+      - name: Install Forge
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/0xtlt/forge/main/install.sh | sh -s -- --version v0.2.2
+          echo "$HOME/.forge/bin" >> "$GITHUB_PATH"
+
       - name: Download and verify Hush model
         shell: bash
         run: |
@@ -42,10 +57,16 @@ jobs:
         run: cargo fmt --check
 
       - name: Check clippy
-        run: cargo clippy --features hush -- -D warnings
+        shell: bash
+        run: |
+          BUILDER=cargo; command -v forge >/dev/null 2>&1 && BUILDER=forge
+          $BUILDER clippy --features hush -- -D warnings
 
       - name: Run Hush tests
-        run: cargo test --features hush
+        shell: bash
+        run: |
+          BUILDER=cargo; command -v forge >/dev/null 2>&1 && BUILDER=forge
+          $BUILDER test --features hush
 
   wasm:
     name: WASM and TypeScript build
@@ -60,8 +81,26 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
 
+      - name: Cache the Forge store
+        if: runner.os == 'Linux'
+        uses: actions/cache@v4
+        with:
+          path: ~/.forge/store
+          key: forge-store-${{ runner.os }}-${{ hashFiles('Cargo.lock', '.github/workflows/hush.yml') }}
+          restore-keys: forge-store-${{ runner.os }}-
+
+      - name: Install Forge
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/0xtlt/forge/main/install.sh | sh -s -- --version v0.2.2
+          echo "$HOME/.forge/bin" >> "$GITHUB_PATH"
+
       - name: Install wasm-pack
-        run: cargo install wasm-pack --locked
+        shell: bash
+        run: |
+          BUILDER=cargo; command -v forge >/dev/null 2>&1 && BUILDER=forge
+          $BUILDER install wasm-pack --locked
 
       - name: Install Node.js
         uses: actions/setup-node@v4
@@ -85,4 +124,7 @@ jobs:
 
       - name: Build WASM, TypeScript, and run smoke tests
         working-directory: web
-        run: npm run build
+        shell: bash
+        run: |
+          if command -v forge >/dev/null 2>&1; then echo "CARGO=$(command -v forge)" >> "$GITHUB_ENV"; fi
+          npm run build
