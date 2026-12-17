@@ -12,9 +12,10 @@ import MatchedAudition from './MatchedAudition.vue';
 import ModelPicker from './ModelPicker.vue';
 
 const requested = new URLSearchParams(location.search).get('engine');
-const linkedModel = requested === 'voice-isolator' ? localIsolator :
-  datasets.wasm.find(model => studioEngine(model) === requested);
-const initialPlatform = linkedModel?.comparisonOnly ? 'rust' : linkedModel ? 'wasm' : 'reference';
+const measuredModel = datasets.wasm.find(model => studioEngine(model) === requested);
+const linkedModel = requested === 'voice-isolator' ? localIsolator : measuredModel ??
+  (requested ? datasets.reference.find(model => studioEngine(model) === requested) : undefined);
+const initialPlatform = linkedModel?.comparisonOnly ? 'rust' : measuredModel ? 'wasm' : 'reference';
 const platform = ref<Platform>(initialPlatform);
 const initialHidden = linkedModel?.name === 'RNNoise' ? [] : ['RNNoise'];
 const hidden = ref(new Set(initialHidden));

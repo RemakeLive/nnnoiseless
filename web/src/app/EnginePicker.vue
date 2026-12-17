@@ -4,13 +4,19 @@ import { color, datasets, localIsolator, modelSize, studioEngine } from '../comp
 import { t } from '../i18n';
 import Picker from '../Picker.vue';
 import { hasIsolator } from './isolator';
+import { presets } from './models';
 import type { Backend } from './types';
 
 const backend = defineModel<Backend>({ required: true });
 defineProps<{ disabled: boolean }>();
 const bySize = ref(false);
+// Browser availability comes from shipped presets, not benchmark coverage.
+const studioModels = [...datasets.wasm, ...datasets.reference.filter(model =>
+  presets.some(preset => preset === studioEngine(model)) &&
+  !datasets.wasm.some(measured => measured.name === model.name)
+)];
 const options = computed(() => {
-  const models = hasIsolator ? [...datasets.wasm, localIsolator] : [...datasets.wasm];
+  const models = hasIsolator ? [...studioModels, localIsolator] : studioModels;
   const engines = models.map(model => {
     const value = studioEngine(model) as Backend;
     const wasm = value === 'rnnoise' || value === 'hush';
