@@ -33,6 +33,21 @@ jobs:
           path: upstream-students
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache the Forge store
+        if: runner.os == 'Linux'
+        uses: actions/cache@v4
+        with:
+          path: ~/.forge/store
+          key: forge-store-${{ runner.os }}-${{ hashFiles('Cargo.lock', '.github/workflows/fastenhancer.yml') }}
+          restore-keys: forge-store-${{ runner.os }}-
+
+      - name: Install Forge
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/0xtlt/forge/main/install.sh | sh -s -- --version v0.2.2
+          echo "$HOME/.forge/bin" >> "$GITHUB_PATH"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
@@ -61,4 +76,7 @@ jobs:
                   env.write(f"{key}={value}\n")
           PY
       - name: Verify the CPU backend and CLI
-        run: cargo test --locked --release --features fastenhancer --test fastenhancer -- --include-ignored --nocapture
+        shell: bash
+        run: |
+          BUILDER=cargo; command -v forge >/dev/null 2>&1 && BUILDER=forge
+          $BUILDER test --locked --release --features fastenhancer --test fastenhancer -- --include-ignored --nocapture
