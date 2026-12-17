@@ -23,7 +23,7 @@ assert.equal(viTiming.medianMs, [...viTiming.ms].sort((a, b) => a - b)[1]);
 const isolator = students.find(m => m.name === 'Voice Isolator');
 const engines = [...students.filter(m => m.name !== 'Voice Isolator'),
   { name: 'Hush', latency: 20 }, { name: 'dry', latency: 21 }];
-const measured = runtime => engines.map(m => ({
+const measured = runtime => engines.filter(m => studio.rooms[m.name] && studio[runtime][m.name]).map(m => ({
   ...m, mb: studio.mb[m.name], ...studio.rooms[m.name], ...studio[runtime][m.name],
   quality: studio.quality[m.name], narrow: studio.narrow[m.name],
 }));
@@ -33,9 +33,13 @@ const views = ['wasm', 'reference', 'rust'].flatMap(runtime =>
     .map(score => [runtime, score]));
 const original = sourceModels.filter(m => m.sig !== null);
 assert.equal(rooms.length, 11);
-assert.equal(students.filter(m => Number.isFinite(m.quality)).length, 10);
+assert.equal(students.filter(m => Number.isFinite(m.quality)).length, 11);
 const baseline = JSON.parse(await readFile(new URL('../../docs/benchmarks/bands/RNNoise.json', import.meta.url), 'utf8'));
-for (const m of rooms) {
+const allrows = engines.map(m => ({
+  ...m, mb: studio.mb[m.name], ...studio.rooms[m.name],
+  quality: studio.quality[m.name], narrow: studio.narrow[m.name],
+}));
+for (const m of allrows) {
   const engine = m.name === 'v9' ? 'medium-speech-v9' : m.name;
   const data = async suffix => Object.values(JSON.parse(await readFile(
     new URL('../../docs/benchmarks/' + engine + suffix + '.json', import.meta.url), 'utf8')));
@@ -55,6 +59,7 @@ for (const m of rooms) {
     assert.equal(wins.length, studio.wins[m.name][index]);
     assert.equal(+(scores.reduce((a, x) => a + x[index], 0) / scores.length).toFixed(2), m[metric]);
   }
+  if (!timing.models[engine]) continue; // i10: measured on the Xeon, no BC-250 timings
   for (const runtime of ['rust', 'wasm']) {
     const run = timing.models[engine][runtime];
     const median = [...run.ms].sort((a, b) => a - b)[1];
@@ -212,12 +217,12 @@ try {
     assert.ok(result.includes(sourceModels[i].quality === null ? 'Local score' : 'Published score'));
     assert.ok((await selected.getAttribute('data-model')).split('|').includes(model.name));
   }
-  assert.deepEqual(onFrontier, ['tono9', 'mix90', 'v9', 'small', 'base', 'tiny', 'RNNoise']);
+  assert.deepEqual(onFrontier, ['small', 'base', 'tiny', 'i10', 'RNNoise']);
   assert.ok(await desktop.locator('.pareto').evaluate(path => path.getTotalLength() > 0));
   const coords = await desktop.locator('.frontier-plot circle[data-model]').evaluateAll(nodes =>
     nodes.map(node => [node.getAttribute('data-model'), node.cx.baseVal.value, node.cy.baseVal.value]));
-  assert.equal(coords.length, 9);
-  assert.equal(await desktop.locator('.frontier-ring').count(), 6);
+  assert.equal(coords.length, 10);
+  assert.equal(await desktop.locator('.frontier-ring').count(), 5);
   await desktop.locator('[data-model="Voice Isolator"]').hover();
   assert.match(await desktop.locator('.frontier-readout').innerText(), /^Voice Isolator .*Off frontier/);
   const [vi, tono, mix] = ['Voice Isolator', 'tono9', 'mix90|v9'].map(id => coords.find(row => row[0] === id));
@@ -257,7 +262,7 @@ try {
   }
   await desktop.getByText('All reported values').click();
   const table = desktop.locator('.score-tables table');
-  for (const [i, rows] of [11, 11, 10, 11, 6].entries()) {
+  for (const [i, rows] of [11, 11, 11, 11, 7].entries()) {
     await desktop.locator('.table-views button').nth(i).click();
     assert.equal(await table.count(), 1);
     assert.equal(await table.locator('tbody tr').count(), rows);
@@ -331,8 +336,8 @@ try {
     images.length === 2 && images.every(image => image.naturalWidth > 500)));
   assert.ok(observed.every(url => url.startsWith(base) && !/\.(wav|flac|wasm|onnx)$/.test(url)), 'comparison downloads only its own static assets');
   const audition = desktop.locator('.audition');
-  assert.equal(await audition.locator('button[data-track]').count(), 11);
-  assert.equal(await desktop.locator('#summary strong').first().innerText(), '9');
+  assert.equal(await audition.locator('button[data-track]').count(), 12);
+  assert.equal(await desktop.locator('#summary strong').first().innerText(), '12');
   assert.match(await desktop.innerText('.scope-stamp'), /tono9/);
   assert.doesNotMatch(await desktop.innerText('.hero'), /RNNoise/);
   const hear = id => audition.locator('[data-track="' + id + '"]');

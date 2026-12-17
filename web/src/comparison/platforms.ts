@@ -31,10 +31,12 @@ const rooms = new Map(Object.entries(studio.rooms));
 
 function measured(platform: 'rust' | 'wasm'): Model[] {
   const timings = new Map(Object.entries(studio[platform]));
-  return metadata.filter(m => m.name !== 'Voice Isolator').map(m => ({
-    ...m, ...rooms.get(m.name)!, ...timings.get(m.name)!,
-    wins: wins.get(m.name), mb: sizes.get(m.name)!, quality: quality.get(m.name)!, narrow: narrow.get(m.name)!,
-  }));
+  return metadata
+    .filter(m => m.name !== 'Voice Isolator' && rooms.has(m.name) && timings.has(m.name))
+    .map(m => ({
+      ...m, ...rooms.get(m.name)!, ...timings.get(m.name)!,
+      wins: wins.get(m.name), mb: sizes.get(m.name)!, quality: quality.get(m.name)!, narrow: narrow.get(m.name)!,
+    }));
 }
 
 export const datasets: Record<Platform, Model[]> = {

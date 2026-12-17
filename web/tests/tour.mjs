@@ -95,7 +95,7 @@ try {
     runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
   })).violations.map(issue => [issue.id, issue.nodes.map(node => node.target)]));
   assert.deepEqual(issues, []);
-  for (const [cut, duration] of [['loop', 72.5], ['short', 52], ['reel', 30], ['tech', 190]]) {
+  for (const [cut, duration] of [['loop', 72.5], ['short', 52], ['reel', 30], ['tech', 192.5]]) {
     await page.getByLabel('Edition').selectOption(cut);
     await page.waitForSelector('.film[data-scene=before]');
     assert.equal(Number(await range.getAttribute('max')), duration);
@@ -115,17 +115,17 @@ try {
   const priorRequests = assets.length;
   await page.goto(base + 'comparison.html?tour=vertical&lang=en&cut=samples&voice=es&sub=es');
   await page.waitForSelector('.film[data-scene=hear-tono9]');
-  assert.equal(Number(await range.getAttribute('max')), 25);
-  assert.equal(assets.slice(priorRequests).filter(url => url.endsWith('.flac')).length, 10);
-  assert.equal(await page.locator('.film .meta span:last-child').innerText(), '01 / 10');
-  for (const [time, enabled] of [[.75, false], [.96, true], [2.5, false], [24, true]]) {
+  assert.equal(Number(await range.getAttribute('max')), 27.5);
+  assert.equal(assets.slice(priorRequests).filter(url => url.endsWith('.flac')).length, 11);
+  assert.equal(await page.locator('.film .meta span:last-child').innerText(), '01 / 11');
+  for (const [time, enabled] of [[.75, false], [.96, true], [2.5, false], [26.5, true]]) {
     await range.evaluate((el, t) => {
       el.valueAsNumber = t;
       el.dispatchEvent(new Event('input'));
     }, time);
     await page.waitForSelector('.film [data-enabled=' + enabled + ']');
   }
-  assert.equal(await page.locator('.film .meta span:last-child').innerText(), '10 / 10');
+  assert.equal(await page.locator('.film .meta span:last-child').innerText(), '11 / 11');
   assert.equal(await page.locator('.film h2').innerText(), 'Inworld');
   await page.goto(base + 'comparison.html?tour=wide&cut=tech&chapter=listen');
   await page.waitForSelector('.film[data-scene=hear-tono9]');
@@ -158,10 +158,10 @@ try {
     assert.deepEqual(captions.slice(0, 3).map(c => c.start), [0, 2.16, 4]);
     assert.ok(!cues.some(c => c.id === 'after' || c.id === 'listen' || c.id === 'noise'));
     const listening = cues.filter(c => c.id.startsWith('hear-'));
-    assert.equal(listening.length, 10);
+    assert.equal(listening.length, 11);
     for (const track of Object.values(tracks)) {
       const lines = listening.map(c => track.find(caption => caption.start === c.start).text);
-      assert.equal(new Set(lines).size, 10);
+      assert.equal(new Set(lines).size, 11);
     }
     // Check the exported PCM against the raw and processed versions at
     // the SAME sample indices, including the transition and edge fades.

@@ -100,7 +100,8 @@
       "base": "Un’opzione leggera per usare il microfono in modo continuo.",
       "small": "Un’alternativa più grande a Base, con un uso contenuto della CPU.",
       "rts": "Un compromesso sperimentale tra nitidezza del parlato e riduzione dell’eco.",
-      "dry": "Forte riduzione dell’eco. I picchi elevati possono causare clipping durante l’esportazione."
+      "dry": "Forte riduzione dell’eco. I picchi elevati possono causare clipping durante l’esportazione.",
+      "i10": "Isolamento della voce: rimuove le voci di fondo con poche perdite."
     },
     "isolatorDescription": "Usa la CPU di questo computer. Il tempo di elaborazione può superare di diverse volte la durata della registrazione."
   },

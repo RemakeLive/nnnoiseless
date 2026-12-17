@@ -35,7 +35,13 @@ upstream report mentions per-file cross-correlation. We apply no extra
 delay search. As a cross-check, every 43rd recording starting at index
 zero (11 files) reproduced the published tono9 score to 0.01 dB.
 The Xeon reference retains the six published means and four earlier local
-scores. The default RNNoise file contains 87,521 bytes including six
+scores. The i10 paired scores and room measurements come instead from an
+Intel Xeon Platinum 8259CL at 2.50 GHz running ONNX Runtime 1.32.0 with one
+thread per stream; its ONNX weights are byte-identical to the
+[fastenhancer-students v1.5.0 release](https://github.com/hernan-lc/fastenhancer-students/releases/tag/v1.5.0),
+with the streaming helper pinned at commit ce43457df4972d99a1b379c1e97b5c6000712c89.
+The same procedure reproduced the published tono9 mean on that machine
+before measuring i10. The default RNNoise file contains 87,521 bytes including six
 three-byte layer headers. Local model sizes use decimal MB.
 
 ## Native Rust and WebAssembly

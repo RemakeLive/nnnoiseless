@@ -30,10 +30,10 @@ preserves hidden models in `hide` and test bench choices in `condition` and
 **Watch tour** opens the comparison with English narration and subtitles
 in the interface language. Choose a separate voice or subtitle track in
 the player. Open `comparison.html?tour=wide&cut=tech&voice=en&sub=es&chapter=listen`
-to hear nine FastEnhancer models and Inworld with Spanish subtitles.
+to hear ten FastEnhancer models and Inworld with Spanish subtitles.
 Each sentence changes from noisy to filtered at the same point. The fan
 recording and voice stay fixed within each language while the sentence changes. Use `cut=samples`
-for just the ten examples. The **FastEnhancer × Inworld** panel uses the
+for just the eleven examples. The **FastEnhancer × Inworld** panel uses the
 same utterance for each model so you can compare them directly. Its SI-SDR labels refer to the 431 p257 pairs, separately
 from the two-second listening sample. The three compact scores are local.
 The dry score comes from the older published validation. No Xeon time was
@@ -107,7 +107,7 @@ browser-guide commands.
   The latter's late-tail RMS and full-scale sample counts describe only
   those test signals. Neither set provides a native RNNoise baseline.
 - **Local speech and rooms** cover 431 p257 pairs and 12 synthetic room cases
-  per engine across RNNoise, Hush and the nine FastEnhancer presets.
+  per engine across RNNoise, Hush and the ten FastEnhancer presets.
 - **Test bench quality:** The same four licensed speech excerpts and deterministic
   corruptions are passed to all four models. The recorded speech is real;
   the added fan/keyboard noise and reverberation are simulated. A small

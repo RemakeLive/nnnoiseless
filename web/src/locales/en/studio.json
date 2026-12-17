@@ -100,7 +100,8 @@
       "base": "A lightweight option for continuous microphone use.",
       "small": "A larger alternative to Base for low CPU use.",
       "rts": "An experimental balance between speech detail and echo reduction.",
-      "dry": "Strong echo reduction. Loud peaks can clip on export."
+      "dry": "Strong echo reduction. Loud peaks can clip on export.",
+      "i10": "Voice isolation: removes background voices with little loss."
     },
     "isolatorDescription": "Runs on this computer’s CPU. Processing can take several times the length of the recording."
   },

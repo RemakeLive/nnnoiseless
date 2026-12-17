@@ -4,7 +4,7 @@
 
 This Vue 3 and Vite demo compares an original recording with its denoised output
 and supports a live microphone through an AudioWorklet. RNNoise runs at
-48 kHz. [Hush](../docs/hush.md) runs at 16 kHz. The nine
+48 kHz. [Hush](../docs/hush.md) runs at 16 kHz. The ten
 [FastEnhancer students](../docs/models.md) run at 48 kHz through ONNX Runtime Web.
 All audio processing happens on the device.
 
@@ -142,7 +142,7 @@ whenever the sample, model weights or background change.
 .cache/voice-isolator/venv/bin/python -B scripts/tour_examples.py
 ```
 
-The opening and [ten model examples](src/tour/examples.json) use Kokoro
+The opening and [eleven model examples](src/tour/examples.json) use Kokoro
 82M v1.0 with Dora (Spanish, 0.95×) and Heart (US English, 1×). Run the
 first command with [voice dependencies](../scripts/requirements-voices.txt)
 and the second in the local Voice Isolator environment. Both need FFmpeg.
@@ -160,7 +160,7 @@ Each FLAC contains the original followed by the aligned filtered output
 The renderer calibrates speech against a fixed fan at −35.5 dBFS RMS.
 
 The studio mixes the recorded desk fan at
-+6 dB active-speech SNR with seed 731. The nine streaming graphs flush their
++6 dB active-speech SNR with seed 731. The ten streaming graphs flush their
 delayed tails. The teacher uses the local FP16 ONNX export. A single gain
 applies to the whole listening reel. Music and transitions are silent during
 the examples. These samples illustrate the sound. The published benchmark
