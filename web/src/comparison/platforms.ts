@@ -6,7 +6,10 @@ import timing from './isolator.json';
 
 export type Platform = 'rust' | 'wasm' | 'reference';
 type Row = typeof published[number];
-export type Model = { [K in keyof Row]: Row[K] } & {
+// Rooms measurements may be unreported for comparison-only entries even when
+// every published row happens to have them, so nullability stays explicit.
+type RoomsKeys = 'tail' | 'pause' | 'sig' | 'ovrl' | 'clean' | 'clip';
+export type Model = Omit<Row, RoomsKeys> & Record<RoomsKeys, number | null> & {
   comparisonOnly?: boolean;
   narrow?: number;
   wins?: number[];

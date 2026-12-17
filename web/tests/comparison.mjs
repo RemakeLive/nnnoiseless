@@ -262,7 +262,7 @@ try {
   }
   await desktop.getByText('All reported values').click();
   const table = desktop.locator('.score-tables table');
-  for (const [i, rows] of [11, 11, 11, 11, 7].entries()) {
+  for (const [i, rows] of [11, 11, 11, 11, 11].entries()) {
     await desktop.locator('.table-views button').nth(i).click();
     assert.equal(await table.count(), 1);
     assert.equal(await table.locator('tbody tr').count(), rows);
