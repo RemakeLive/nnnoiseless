@@ -407,7 +407,7 @@ mod tests {
         let mut st = DenoiseState::with_params(params);
         let mut o = vec![0.0; FRAME_SIZE];
         let mut out = Vec::with_capacity(input.len());
-        for f in input.chunks_exact(FRAME_SIZE) {
+        for f in input.as_chunks::<FRAME_SIZE>().0 {
             st.process_frame(&mut o, f);
             out.extend_from_slice(&o);
         }
@@ -431,7 +431,7 @@ mod tests {
             let mut st = DenoiseState::new();
             let mut o = vec![0.0; FRAME_SIZE];
             let mut out = Vec::new();
-            for f in input.chunks_exact(FRAME_SIZE) {
+            for f in input.as_chunks::<FRAME_SIZE>().0 {
                 st.process_frame(&mut o, f);
                 out.extend_from_slice(&o);
             }
@@ -455,7 +455,7 @@ mod tests {
             let mut x = [0.; FRAME_SIZE];
             let mut y = x;
             let mut different = false;
-            for f in input.chunks_exact(FRAME_SIZE) {
+            for f in input.as_chunks::<FRAME_SIZE>().0 {
                 assert_eq!(a.process_frame(&mut x, f), b.process_frame(&mut y, f));
                 assert_eq!(a.gains, b.gains);
                 assert!(y.iter().all(|v| v.is_finite()));
@@ -593,14 +593,14 @@ mod tests {
         let mut o = vec![0.0; FRAME_SIZE];
 
         let mut first = Vec::new();
-        for f in input.chunks_exact(FRAME_SIZE) {
+        for f in input.as_chunks::<FRAME_SIZE>().0 {
             st.process_frame(&mut o, f);
             first.extend_from_slice(&o);
         }
 
         st.reset();
         let mut second = Vec::new();
-        for f in input.chunks_exact(FRAME_SIZE) {
+        for f in input.as_chunks::<FRAME_SIZE>().0 {
             st.process_frame(&mut o, f);
             second.extend_from_slice(&o);
         }

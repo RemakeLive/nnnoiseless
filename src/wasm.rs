@@ -424,7 +424,7 @@ impl HushDenoiser {
             self.ready.truncate(ready_len - padding_len);
         }
 
-        let output = self.ready.drain(..).collect();
+        let output = std::mem::take(&mut self.ready);
         self.reset()?;
         Ok(output)
     }
