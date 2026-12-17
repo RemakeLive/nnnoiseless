@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { t } from '../i18n';
 import BarChart from './BarChart.vue';
+import KrispBenchmark from './KrispBenchmark.vue';
 import DataPanel from './DataPanel.vue';
 import DataTable from './DataTable.vue';
 import { tones } from './chart';
@@ -77,6 +78,7 @@ const echoSource = httpsSource(reverberation.source);
         </DataPanel>
         <a class="text-link" :href="echoSource">{{ t('research.published.echoSource') }}</a>
       </article>
+      <KrispBenchmark />
     </div>
   </section>
 </template>

@@ -1,0 +1,31 @@
+{
+  "pauseRms": {
+    "note": "Median residual RMS x1e-6 during pause windows, same 30 recordings for every system. Lower is better. Measured locally on CPU with pause windows detected on the unprocessed audio; identical windows applied to every system.",
+    "clips": 30,
+    "rows": [
+      { "id": "input", "label": "Unprocessed", "median": 1484.4, "callCenter": 1387.5, "phone": 1379.1, "work": 1684.1 },
+      { "id": "tiny", "label": "tiny", "median": 560.2, "callCenter": 288.8, "phone": 1062.5, "work": 200.9 },
+      { "id": "i10", "label": "i10", "median": 122.6, "callCenter": 52.6, "phone": 462.3, "work": 26.7 },
+      { "id": "krisp", "label": "Krisp VI 2.5 Default", "median": 282.3, "callCenter": 143.0, "phone": 717.8, "work": 100.2 }
+    ]
+  },
+  "fullCorpus": {
+    "note": "Full 265-recording corpus runs, faster-whisper 1.2.1. Each triple is unprocessed / local model / Krisp from the same run.",
+    "clips": 265,
+    "rows": [
+      { "model": "tiny", "overallWer": [39.73, 34.58, 19.95], "overlapWer": [22.90, 23.56, 20.85], "backgroundWpm": [69.64, 48.47, 2.80] },
+      { "model": "tono9", "overallWer": [39.59, 31.83, 20.01], "overlapWer": [22.85, 21.53, 20.89], "backgroundWpm": [69.15, 43.57, 2.88] }
+    ]
+  },
+  "duoSample": {
+    "note": "Fixed 30-recording speaker-isolation sample, faster-whisper 1.1.1, one pass per finalist. Not comparable to the full-corpus rows: the unprocessed baseline differs.",
+    "clips": 30,
+    "rows": [
+      { "model": "Unprocessed", "wer": 41.29, "deletions": 63, "backgroundWpm": 69.04 },
+      { "model": "i10", "wer": 29.81, "deletions": 79, "backgroundWpm": 8.72 },
+      { "model": "rb50", "wer": 29.12, "deletions": 84, "backgroundWpm": 7.41 },
+      { "model": "Krisp Default", "wer": 23.54, "deletions": 65, "backgroundWpm": 3.34 }
+    ]
+  },
+  "source": "https://github.com/nglmercer/nnnoiseless/blob/main/docs/benchmarks/krisp.md"
+}

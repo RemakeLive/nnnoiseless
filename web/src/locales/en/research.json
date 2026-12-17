@@ -157,5 +157,26 @@
     "brand": "Denoising Lab",
     "tryTono9": "Try tono9",
     "models": "Download models"
+  },
+  "krisp": {
+    "title": "Krisp Voice Isolation benchmark",
+    "meta": "{count} recordings · median pause residual · lower is better",
+    "pauseChart": "Median pause residual by system",
+    "pauseNote": "Residual noise RMS during pause windows (x1e-6), identical windows for every system, measured locally on the same 30 benchmark recordings. Lower is better.",
+    "model": "System",
+    "median": "Median",
+    "pauseTable": "Pause residual by scenario",
+    "duoTitle": "Speaker isolation · 30-recording sample",
+    "wer": "Overall WER",
+    "deletions": "Deletions",
+    "background": "Background words/min",
+    "duoTable": "Speaker isolation transcription results",
+    "duoNote": "One transcription pass per finalist, faster-whisper 1.1.1. Not comparable to the full-corpus rows below: the unprocessed baseline differs.",
+    "corpusTitle": "Full corpus · 265 recordings",
+    "corpusTable": "Full-corpus transcription results",
+    "overallWer": "Overall WER (raw / model / Krisp)",
+    "overlapWer": "Overlap WER (raw / model / Krisp)",
+    "corpusNote": "Each cell is unprocessed / local model / Krisp from the same run, faster-whisper 1.2.1.",
+    "source": "Benchmark details and method ↗"
   }
 }

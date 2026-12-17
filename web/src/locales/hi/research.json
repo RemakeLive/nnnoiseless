@@ -157,5 +157,26 @@
     "brand": "शोर कम करने की प्रयोगशाला",
     "tryTono9": "tono9 आज़माएँ",
     "models": "मॉडल डाउनलोड करें"
+  },
+  "krisp": {
+    "title": "Krisp Voice Isolation बेंचमार्क",
+    "meta": "{count} रिकॉर्डिंग · पॉज़ अवशेष माध्यिका · कम बेहतर",
+    "pauseChart": "Median pause residual by system",
+    "pauseNote": "Residual noise RMS during pause windows (x1e-6), identical windows for every system, measured locally on the same 30 benchmark recordings. Lower is better.",
+    "model": "सिस्टम",
+    "median": "माध्यिका",
+    "pauseTable": "Pause residual by scenario",
+    "duoTitle": "Speaker isolation · 30-recording sample",
+    "wer": "कुल WER",
+    "deletions": "विलोपन",
+    "background": "पृष्ठभूमि शब्द/मिनट",
+    "duoTable": "Speaker isolation transcription results",
+    "duoNote": "One transcription pass per finalist, faster-whisper 1.1.1. Not comparable to the full-corpus rows below: the unprocessed baseline differs.",
+    "corpusTitle": "Full corpus · 265 recordings",
+    "corpusTable": "Full-corpus transcription results",
+    "overallWer": "Overall WER (raw / model / Krisp)",
+    "overlapWer": "Overlap WER (raw / model / Krisp)",
+    "corpusNote": "Each cell is unprocessed / local model / Krisp from the same run, faster-whisper 1.2.1.",
+    "source": "बेंचमार्क विवरण और विधि ↗"
   }
 }
