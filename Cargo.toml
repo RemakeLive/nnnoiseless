@@ -31,6 +31,8 @@ wasm = ["dep:wasm-bindgen"]
 hush = ["dep:df", "dep:ndarray"]
 # Optional CPU inference for separately distributed FastEnhancer Students ONNX models.
 fastenhancer = ["dep:ort", "dep:sha2"]
+# Fixed-plan Rust inference for the i10 duo ONNX graph.
+engine = ["dep:sha2"]
 
 [lib]
 path = "src/lib.rs"
@@ -69,10 +71,10 @@ wasm-bindgen = { version = "0.2", optional = true }
 # not embedded in the base crate.
 df = { git = "https://github.com/Rikorose/DeepFilterNet.git", tag = "v0.5.3", package = "deep_filter", default-features = false, features = ["tract", "transforms"], optional = true }
 ndarray = { version = "0.15", optional = true }
+sha2 = { version = "0.10", optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 ort = { version = "=2.0.0-rc.12", default-features = false, features = ["api-24", "load-dynamic"], optional = true }
-sha2 = { version = "0.10", optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # Tract pulls getrandom 0.2 through its ONNX operator helpers. The Hush WASM

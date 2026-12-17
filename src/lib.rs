@@ -22,6 +22,8 @@ mod signal;
 pub use dasp;
 
 mod denoise;
+#[cfg(feature = "engine")]
+pub mod engine;
 #[cfg(all(feature = "fastenhancer", not(target_arch = "wasm32")))]
 mod fastenhancer;
 mod features;
