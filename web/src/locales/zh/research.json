@@ -157,5 +157,28 @@
     "brand": "降噪实验室",
     "tryTono9": "试用 tono9",
     "models": "下载模型"
+  },
+  "krisp": {
+    "title": "Krisp Voice Isolation 基准测试",
+    "meta": "{count}条录音 · 停顿残留噪声中位数 · 越低越好",
+    "pauseChart": "各系统停顿残留噪声中位数",
+    "pauseNote": "停顿窗口内的残留噪声RMS(x1e-6),所有系统使用相同窗口,在相同的30条基准录音上本地测量。越低越好。",
+    "model": "系统",
+    "median": "中位数",
+    "pauseTable": "各场景停顿残留噪声",
+    "duoTitle": "说话人分离 · 30条样本",
+    "wer": "总体WER",
+    "deletions": "删除数",
+    "background": "背景词数/分钟",
+    "duoTable": "说话人分离转写结果",
+    "duoNote": "每个候选模型一次转写,faster-whisper 1.1.1。与下方全语料行不可比: 未处理基线不同。",
+    "corpusTitle": "完整语料 · 265条录音",
+    "corpusTable": "完整语料转写结果",
+    "overallWer": "总体WER(原始/模型/Krisp)",
+    "overlapWer": "重叠WER(原始/模型/Krisp)",
+    "corpusNote": "每格为同一次运行的原始/本地模型/Krisp,faster-whisper 1.2.1。",
+    "source": "基准详情与方法 ↗",
+    "arrow": "↓",
+    "legend": "↓ 此卡所有指标越低越好"
   }
 }

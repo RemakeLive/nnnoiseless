@@ -157,5 +157,28 @@
     "brand": "Laboratorio de reducción de ruido",
     "tryTono9": "Probar tono9",
     "models": "Descargar modelos"
+  },
+  "krisp": {
+    "title": "Benchmark Krisp Voice Isolation",
+    "meta": "{count} grabaciones · residual mediano en pausas · menor es mejor",
+    "pauseChart": "Residual mediano en pausas por sistema",
+    "pauseNote": "RMS de ruido residual en ventanas de pausa (x1e-6), ventanas idénticas para cada sistema, medido localmente en las mismas 30 grabaciones del benchmark. Menor es mejor.",
+    "model": "Sistema",
+    "median": "Mediana",
+    "pauseTable": "Residual en pausas por escenario",
+    "duoTitle": "Aislamiento de locutor · muestra de 30 grabaciones",
+    "wer": "WER global",
+    "deletions": "Borrados",
+    "background": "Palabras de fondo/min",
+    "duoTable": "Resultados de transcripción de aislamiento de locutor",
+    "duoNote": "Una pasada de transcripción por finalista, faster-whisper 1.1.1. No comparable con las filas de corpus completo: la línea base sin procesar difiere.",
+    "corpusTitle": "Corpus completo · 265 grabaciones",
+    "corpusTable": "Resultados de transcripción del corpus completo",
+    "overallWer": "WER global (raw / modelo / Krisp)",
+    "overlapWer": "WER en solape (raw / modelo / Krisp)",
+    "corpusNote": "Cada celda es sin procesar / modelo local / Krisp de la misma corrida, faster-whisper 1.2.1.",
+    "source": "Detalles y método del benchmark ↗",
+    "arrow": "↓",
+    "legend": "↓ menor es mejor en todas las métricas de esta tarjeta"
   }
 }

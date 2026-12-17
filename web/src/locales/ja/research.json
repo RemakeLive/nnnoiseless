@@ -157,5 +157,28 @@
     "brand": "ノイズ除去ラボ",
     "tryTono9": "tono9 を試す",
     "models": "モデルをダウンロード"
+  },
+  "krisp": {
+    "title": "Krisp Voice Isolation ベンチマーク",
+    "meta": "{count}件の録音 · ポーズ残留ノイズ中央値 · 低いほど良好",
+    "pauseChart": "システム別ポーズ残留ノイズ中央値",
+    "pauseNote": "ポーズ区間の残留ノイズRMS(x1e-6)。全システムで同一ウィンドウ、同じ30件のベンチマーク録音でローカル計測。低いほど良好。",
+    "model": "システム",
+    "median": "中央値",
+    "pauseTable": "シナリオ別ポーズ残留ノイズ",
+    "duoTitle": "話者分離 · 30件サンプル",
+    "wer": "全体WER",
+    "deletions": "削除数",
+    "background": "背景語数/分",
+    "duoTable": "話者分離の文字起こし結果",
+    "duoNote": "各候補1回の文字起こし、faster-whisper 1.1.1。下の全文コーパス行とは比較不可: 未処理ベースラインが異なります。",
+    "corpusTitle": "全文コーパス · 265件",
+    "corpusTable": "全文コーパスの文字起こし結果",
+    "overallWer": "全体WER(未処理/モデル/Krisp)",
+    "overlapWer": "重複WER(未処理/モデル/Krisp)",
+    "corpusNote": "各セルは同一実行の未処理/ローカルモデル/Krisp、faster-whisper 1.2.1。",
+    "source": "ベンチマークの詳細と方法 ↗",
+    "arrow": "↓",
+    "legend": "↓ このカードの全指標で低いほど良好"
   }
 }
