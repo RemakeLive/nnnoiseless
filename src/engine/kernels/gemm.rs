@@ -262,3 +262,45 @@ mod x86 {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tiles_and_tails() {
+        for (m, k, n) in [
+            (12, 18, 72),
+            (6, 7, 12),
+            (6, 72, 216),
+            (18, 96, 128),
+            (72, 72, 24),
+            (5, 7, 11),
+        ] {
+            let data = |len| {
+                (0..len)
+                    .map(|i| ((i * 37 % 113) as f32 - 56.) / 64.)
+                    .collect::<Vec<_>>()
+            };
+            let a = data(m * k);
+            let b = data(k * n);
+            let mut expect = vec![0.; m * n];
+            let mut out = vec![0.; m * n];
+            // Binary fractions make all sums exact in f32.
+            scalar(&a, &b, &mut expect, k, n);
+            gemm(&a, &b, &mut out, k);
+            assert_eq!(out, expect);
+            #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+            if m % 6 == 0
+                && n % 8 == 0
+                && is_x86_feature_detected!("avx2")
+                && is_x86_feature_detected!("fma")
+            {
+                out.fill(f32::NAN);
+                // SAFETY: same tile constraints as gemm.
+                unsafe { x86::narrow(&a, &b, &mut out, k, n) };
+                assert_eq!(out, expect);
+            }
+        }
+    }
+}

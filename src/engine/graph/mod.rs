@@ -353,3 +353,60 @@ impl FrameEngine {
             .synthesize(&mut self.state, &self.concat[..1024], out);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn padded_conv_preserves_channels_and_zero_edges() {
+        let mut weights = vec![0.; C * C * 3];
+        let mut input = vec![0.; C * F];
+        for ch in 0..C {
+            let k = (ch * C + (C - 1 - ch)) * 3;
+            weights[k..k + 3].copy_from_slice(&[1., -0.5, 0.25]);
+            for i in 0..F {
+                input[ch * F + i] = ((ch + 3 * i) % 31) as f32 / 16.;
+            }
+        }
+        let layer = Conv {
+            weight: ConvWeights::new(weights, C * 3),
+            bias: (0..C).map(|i| i as f32 / 128.).collect(),
+        };
+        let mut output = vec![f32::NAN; C * F];
+        layer.padded(&input, &mut vec![f32::NAN; COLS], &mut output);
+        for ch in 0..C {
+            let row = &input[(C - 1 - ch) * F..][..F];
+            for i in 0..F {
+                let left = if i == 0 { 0. } else { row[i - 1] };
+                let right = if i + 1 == F { 0. } else { row[i + 1] };
+                let x = left - 0.5 * row[i] + 0.25 * right + layer.bias[ch];
+                let expected = x / (1. + (-x).exp());
+                assert!((output[ch * F + i] - expected).abs() < 1e-6);
+            }
+        }
+    }
+
+    #[test]
+    fn transposed_conv_crops_and_sums_taps() {
+        let mut layer = Deconv {
+            weight: vec![0.; 18 * C],
+            bias: vec![1., -1.],
+        };
+        for tap in 0..8 {
+            layer.weight[(8 + tap) * C + 3] = tap as f32 + 1.
+        }
+        let mut x = vec![0.; C * F];
+        x[3 * F] = 1.;
+        x[3 * F + 1] = 2.;
+        x[4 * F - 1] = 3.;
+        let mut mask = [0.; 1024];
+        layer.apply(&x, &mut vec![0.; 18 * F], &mut mask);
+        assert!(mask[..512].iter().all(|&x| x == 1.));
+        assert_eq!(
+            &mask[512..522],
+            &[2., 3., 6., 9., 12., 15., 9., 11., 13., 15.]
+        );
+        assert_eq!(&mask[1018..], &[2., 5., 8., 11., 14., 17.]);
+    }
+}

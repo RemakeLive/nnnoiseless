@@ -251,3 +251,59 @@ fn residual(x: &mut [f32], linear: &[f32], bias: &[f32]) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn head_packing_scales_q_and_kt_and_keeps_v_padding_zero() {
+        let mut w = Workspace::new();
+        for (i, v) in w.gates.iter_mut().enumerate() {
+            *v = i as f32 + 1.;
+        }
+        for head in 0..HEADS {
+            w.pack_head(head, 0.25);
+            for i in 0..D {
+                let base = i * 3 * D + head * 3 * WIDTH;
+                for j in 0..WIDTH {
+                    assert_eq!(w.q[i * WIDTH + j], w.gates[base + j] * 0.25);
+                    assert_eq!(w.kt[j * D + i], w.gates[base + WIDTH + j] * 0.25);
+                    assert_eq!(w.v[i * STRIDE + j], w.gates[base + 2 * WIDTH + j]);
+                }
+                assert!(w.v[i * STRIDE + WIDTH..(i + 1) * STRIDE]
+                    .iter()
+                    .all(|&v| v == 0.));
+            }
+        }
+    }
+
+    #[test]
+    fn reset_includes_recurrent_bias_and_excludes_input_bias() {
+        let mut state = vec![0.25; D * D];
+        let mut inputs = vec![0.; 3 * D * D];
+        let mut rec = inputs.clone();
+        let mut bias = vec![0.; 6 * D];
+        // Last component of last row also exercises SIMD masks.
+        let j = D - 1;
+        let last = (D - 1) * 3 * D + j;
+        inputs[last] = 3f32.ln(); // z=0.75
+        rec[last + D] = -3f32.ln(); // r=0.25
+        rec[last + 2 * D] = 0.5;
+        bias[2 * D + j] = 0.5;
+        bias[5 * D + j] = 1.5;
+        gru(&mut state, &inputs, &rec, &bias);
+        assert!((state[D * D - 1] - (0.75 * 0.25 + 0.25 * 1f32.tanh())).abs() < 2e-7);
+        assert_eq!(state[0], 0.125);
+    }
+
+    #[test]
+    fn softmax_is_stable_and_row_local() {
+        let mut scores = [-1000.; 2 * D];
+        scores[D - 1] = 1000.;
+        softmax(&mut scores);
+        assert_eq!(scores[D - 1], 1.);
+        assert_eq!(scores[0], 0.);
+        assert!(scores[D..].iter().all(|&v| (v - 1. / 72.).abs() < 1e-8));
+    }
+}

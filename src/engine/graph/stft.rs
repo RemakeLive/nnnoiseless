@@ -151,3 +151,44 @@ impl Spectral {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unit_mask_restores_impulse_without_nyquist() {
+        let (analysis, synthesis) = transforms();
+        let mut spectral = Spectral {
+            analysis,
+            synthesis,
+            window: vec![1.; N],
+            window_inv: vec![1.; N],
+            bins: vec![[0.; 2]; BINS],
+            floor: 1e-5,
+            compress: -0.7,
+            expand: 2.3333333,
+            scale: 2.,
+            divisor: N as f32,
+        };
+        let mut state = State::default();
+        state.history[3] = 1.;
+        state.overlap.fill(0.5);
+        let mut cols = [0.; 16 * 128];
+        spectral.analyze(&mut state, &[0.; HOP], &mut cols);
+        let mut mask = [0.; N];
+        mask[..BINS].fill(1.);
+        let mut out = [0.; HOP];
+        spectral.synthesize(&mut state, &mask, &mut out);
+        for (i, &v) in out.iter().chain(&state.overlap).enumerate() {
+            // The missing Nyquist coefficient of the impulse at index 3 is -1.
+            let impulse = if i == 3 { 1. } else { 0. };
+            let nyquist = if i % 2 == 0 { -1. } else { 1. } / N as f32;
+            let previous = if i < DELAY_SAMPLES { 0.5 } else { 0. };
+            assert!(
+                (v - (impulse - nyquist + previous)).abs() < 5e-7,
+                "index {i}"
+            );
+        }
+    }
+}

@@ -115,3 +115,46 @@ pub unsafe fn gru(h: &mut [f32], gates: &[f32], rec: &[f32], b: &[f32]) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn activation_accuracy() {
+        if !is_x86_feature_detected!("avx512f") {
+            return;
+        }
+        for i in -4096..4096 {
+            let x: [f32; 16] = std::array::from_fn(|j| (16 * i + j as i32) as f32 / 512.);
+            let (mut sig, mut t, mut e) = ([0f32; 16], [0f32; 16], [0f32; 16]);
+            // SAFETY: the CPU supports AVX-512F and each array has 16 lanes.
+            unsafe {
+                let v = _mm512_loadu_ps(x.as_ptr());
+                _mm512_storeu_ps(sig.as_mut_ptr(), sigmoid(v));
+                _mm512_storeu_ps(t.as_mut_ptr(), tanh(v));
+                if i < 0 {
+                    _mm512_storeu_ps(e.as_mut_ptr(), exponential(v).0)
+                }
+            }
+            for j in 0..16 {
+                let a = f64::from(x[j]);
+                let expected = (1. / (1. + (-a).exp())) as f32;
+                assert!(
+                    sig[j].to_bits().abs_diff(expected.to_bits()) <= 3,
+                    "sigmoid({a})"
+                );
+                assert!(
+                    t[j].to_bits().abs_diff((a.tanh() as f32).to_bits()) <= 3,
+                    "tanh({a})"
+                );
+                if i < 0 {
+                    assert!(
+                        e[j].to_bits().abs_diff((a.exp() as f32).to_bits()) <= 1,
+                        "exp({a})"
+                    )
+                }
+            }
+        }
+    }
+}

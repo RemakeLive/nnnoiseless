@@ -158,3 +158,59 @@ impl Weights {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_packed_and_unpacked_dimensions_and_little_endian_floats() {
+        // dims [1, 2], FLOAT, name "x", values [1.0, -2.5].
+        let payload = [16, 1, 66, 1, b'x', 74, 8, 0, 0, 128, 63, 0, 0, 32, 192];
+        for dims in [[8, 1, 8, 2], [10, 2, 1, 2]] {
+            let tensor = [&dims[..], &payload].concat();
+            let mut weights = Weights(HashMap::new());
+            assert!(weights.read_float(&tensor).unwrap());
+            assert_eq!(weights.get("x", &[1, 2]).unwrap(), [1., -2.5]);
+            assert!(weights.get("x", &[1, 2]).is_err());
+            weights.read_float(&tensor).unwrap();
+            assert!(weights.get("x", &[2, 1]).is_err());
+        }
+    }
+
+    #[test]
+    fn rejects_malformed_or_duplicate_initializers() {
+        let mut weights = Weights(HashMap::new());
+        for tensor in [
+            &[16, 1, 74, 3, 1, 2, 3][..],    // incomplete float
+            &[16, 1, 74, 4, 0, 0, 128, 127], // infinity
+            &[16, 1, 66, 1, 255],            // invalid UTF-8
+            &[16, 11],                       // DOUBLE
+        ] {
+            assert!(weights.read_float(tensor).is_err());
+        }
+        let tensor = [16, 1, 66, 1, b'x', 74, 4, 0, 0, 0, 0];
+        weights.read_float(&tensor).unwrap();
+        assert!(weights.read_float(&tensor).is_err());
+        assert!(weights.get("x", &[2]).is_err());
+    }
+
+    #[test]
+    fn rejects_invalid_fields_and_unrecognized_plans() {
+        for mut data in [
+            &[0, 0][..],                                          // zero field
+            &[8, 128],                                            // truncated varint
+            &[10, 2, 1],                                          // short body
+            &[15],                                                // reserved wire type
+            &[8, 255, 255, 255, 255, 255, 255, 255, 255, 255, 2], // overflow
+        ] {
+            assert!(field(&mut data).is_err());
+        }
+        let mut model = [8, 10, 58, 0, 66, 4, 10, 0, 16, 20];
+        let err = Weights::load_bytes(&model).err().unwrap();
+        assert!(err.to_string().contains("signature"));
+        model[9] = 19;
+        let err = Weights::load_bytes(&model).err().unwrap();
+        assert!(err.to_string().contains("opset"));
+    }
+}
