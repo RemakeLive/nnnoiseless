@@ -26,7 +26,8 @@
     "test:languages": "node tests/languages.mjs",
     "test:scenes": "node tests/scenes.mjs",
     "test:mixer": "node tests/mixer.mjs",
-    "audio:design": "node scripts/render-score.mjs && node scripts/mix-tour.mjs --beds"
+    "audio:design": "node scripts/render-score.mjs && node scripts/mix-tour.mjs --beds",
+    "test:engine": "node tests/engine-worker.mjs"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
