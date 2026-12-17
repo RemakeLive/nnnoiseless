@@ -402,7 +402,9 @@ mod tests {
 
         // band correlation
         let spec: Vec<Complex> = pseudo_random(crate::FREQ_SIZE * 2, 7)
-            .as_chunks::<2>().0.iter()
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| Complex::new(c[0], c[1]))
             .collect();
         let mut got = [0.0; NB_BANDS];
@@ -422,7 +424,9 @@ mod tests {
     fn band_energies_are_non_negative() {
         let bands = BandTables::new();
         let spec: Vec<Complex> = pseudo_random(crate::FREQ_SIZE * 2, 11)
-            .as_chunks::<2>().0.iter()
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| Complex::new(c[0], c[1]))
             .collect();
         let mut e = [0.0; NB_BANDS];

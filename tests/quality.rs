@@ -315,7 +315,9 @@ fn noise_only_input_is_neither_suppressed_nor_detected() {
     let mut state = DenoiseState::new();
     let mut out = vec![0.0; FRAME_SIZE];
     let vads: Vec<f32> = nz
-        .as_chunks::<FRAME_SIZE>().0.iter()
+        .as_chunks::<FRAME_SIZE>()
+        .0
+        .iter()
         .map(|f| state.process_frame(&mut out, f))
         .collect();
     let mean_vad = vads.iter().sum::<f32>() / vads.len() as f32;

@@ -69,7 +69,9 @@ fn measure() -> Vec<FrameStats> {
     let mut state = DenoiseState::new();
     let mut out = vec![0.0; FRAME_SIZE];
     input
-        .as_chunks::<FRAME_SIZE>().0.iter()
+        .as_chunks::<FRAME_SIZE>()
+        .0
+        .iter()
         .map(|frame| {
             let vad = state.process_frame(&mut out, frame);
             FrameStats {
