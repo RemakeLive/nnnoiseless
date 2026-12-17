@@ -52,6 +52,10 @@ def summarize():
         values['clip'] = sum(r['clip'] for r in records.values())
         summary['rooms'][name] = values
 
+        if engine not in timings['models']:
+            # Models without platform runs (e.g. i10, timed separately)
+            # omit the Rust and WebAssembly entries only.
+            continue
         for platform in ('rust', 'wasm'):
             run = timings['models'][engine][platform]
             ms = run['ms']
