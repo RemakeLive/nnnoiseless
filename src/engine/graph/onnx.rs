@@ -64,6 +64,7 @@ fn field<'a>(data: &mut &'a [u8]) -> io::Result<(u64, Value<'a>)> {
 pub(super) struct Weights(HashMap<String, (Vec<u64>, Vec<f32>)>);
 
 impl Weights {
+    /// Check the fixed plan and collect its inline FLOAT initializers.
     pub fn load_bytes(mut data: &[u8]) -> io::Result<Self> {
         let mut graph = None;
         let mut ir = None;
@@ -146,6 +147,7 @@ impl Weights {
         Ok(true)
     }
 
+    /// Take ownership of a tensor after checking dimensions and element count.
     pub fn get(&mut self, name: &str, dims: &[usize]) -> io::Result<Vec<f32>> {
         match self.0.remove(name) {
             Some((shape, values))

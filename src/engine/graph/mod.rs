@@ -14,7 +14,7 @@ use super::kernels::wasm_simd;
 use super::{
     kernels::{
         gemm::{gemm, ConvWeights},
-        transpose,
+        transpose, D,
     },
     DELAY_SAMPLES, HOP,
 };
@@ -23,7 +23,6 @@ use rf::{Block, Workspace};
 use std::{io, path::Path};
 use stft::Spectral;
 
-use super::kernels::D;
 const C: usize = 96;
 const F: usize = 128;
 
@@ -69,6 +68,7 @@ impl State {
             h.fill(0.)
         }
     }
+
     /// Borrow input history, synthesis overlap and four GRU states in ONNX order.
     pub fn caches(&self) -> [&[f32]; 6] {
         let [a, b, c, d] = &self.hidden;

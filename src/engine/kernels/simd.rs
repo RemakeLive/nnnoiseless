@@ -43,6 +43,10 @@ fn tanh(x: __m512) -> __m512 {
     _mm512_mask_sub_ps(y, !neg, _mm512_setzero_ps(), y)
 }
 
+/// Apply SiLU to complete 16-lane vectors.
+///
+/// # Safety
+/// The target must support AVX-512F.
 #[target_feature(enable = "avx512f")]
 pub unsafe fn silu(values: &mut [f32]) {
     for v in values.as_chunks_mut::<16>().0 {
@@ -51,6 +55,10 @@ pub unsafe fn silu(values: &mut [f32]) {
     }
 }
 
+/// Normalize each complete 72-element row independently.
+///
+/// # Safety
+/// The target must support AVX-512F.
 #[target_feature(enable = "avx512f")]
 pub unsafe fn softmax(scores: &mut [f32]) {
     for row in scores.as_chunks_mut::<D>().0 {
@@ -76,6 +84,10 @@ pub unsafe fn softmax(scores: &mut [f32]) {
     }
 }
 
+/// Apply the z, r and candidate gates with linear-before-reset semantics.
+///
+/// # Safety
+/// The target must support AVX-512F.
 #[target_feature(enable = "avx512f")]
 pub unsafe fn gru(h: &mut [f32], gates: &[f32], rec: &[f32], b: &[f32]) {
     assert!(

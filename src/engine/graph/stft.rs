@@ -20,6 +20,7 @@ pub(super) struct Spectral {
 }
 
 impl Spectral {
+    /// Resolve both windows and the scalar constants used by the exported DFTs.
     pub fn load(w: &mut Weights) -> io::Result<Self> {
         let (analysis, synthesis) = transforms();
         Ok(Self {
@@ -36,7 +37,7 @@ impl Spectral {
         })
     }
 
-    // Nodes 0..18. Fold Pad, Reshape and Transpose into the im2col for enc_pre.
+    /// Nodes 0..18. Fold Pad, Reshape and Transpose into the im2col for enc_pre.
     pub fn analyze(&mut self, state: &mut State, input: &[f32; HOP], cols: &mut [f32]) {
         for (i, (&sample, &win)) in state
             .history
@@ -70,7 +71,7 @@ impl Spectral {
         }
     }
 
-    // Nodes 178..229. Nyquist and all negative-frequency bins are zero.
+    /// Nodes 178..229. Nyquist and all negative-frequency bins are zero.
     pub fn synthesize(&mut self, state: &mut State, mask: &[f32], out: &mut [f32; HOP]) {
         #[cfg(not(all(
             target_arch = "wasm32",

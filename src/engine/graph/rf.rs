@@ -1,3 +1,4 @@
+//! Recurrent frequency blocks and four-head attention in the i10 export.
 use super::{gemm, onnx::Weights, transpose, D};
 use std::io;
 
@@ -30,6 +31,7 @@ pub(super) struct Workspace {
     merged: Vec<f32>,
 }
 impl Workspace {
+    /// Allocate scratch shared by the four blocks, including zero-padded V rows.
     pub fn new() -> Self {
         Self {
             gates: vec![0.; D * 3 * D],
@@ -179,6 +181,7 @@ fn gru(h: &mut [f32], gates: &[f32], rec: &[f32], b: &[f32]) {
 }
 
 impl Block {
+    /// Resolve the export-specific initializer IDs for block i.
     pub fn load(w: &mut Weights, i: usize, scale: f32) -> io::Result<Self> {
         let [wi, ri, bi, fc, att, out] = [
             [89, 90, 106, 126, 133, 212],
@@ -209,6 +212,7 @@ impl Block {
         })
     }
 
+    /// Update the temporal state and add both residual projections in place.
     pub fn apply(&self, x: &mut [f32], h: &mut [f32], w: &mut Workspace) {
         gemm(x, &self.input, &mut w.gates, D);
         gemm(h, &self.recurrent, &mut w.rec, D);

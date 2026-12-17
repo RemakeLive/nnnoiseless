@@ -86,6 +86,10 @@ pub fn bias_activation(values: &mut [f32], bias: &[f32], silu: bool) {
     }
 }
 
+/// Normalize each complete 72-element row independently.
+///
+/// # Safety
+/// The target must support simd128.
 pub unsafe fn softmax(scores: &mut [f32]) {
     for row in scores.as_chunks_mut::<D>().0 {
         let p = row.as_mut_ptr();
@@ -114,6 +118,10 @@ pub unsafe fn softmax(scores: &mut [f32]) {
     }
 }
 
+/// Apply the z, r and candidate gates with linear-before-reset semantics.
+///
+/// # Safety
+/// The target must support simd128.
 pub unsafe fn gru(h: &mut [f32], gates: &[f32], rec: &[f32], b: &[f32]) {
     assert!(
         h.len() == D * D && gates.len() == 3 * D * D && rec.len() == 3 * D * D && b.len() == 6 * D
@@ -159,12 +167,14 @@ pub fn read4(src: &[f32]) -> v128 {
     unsafe { load(src.as_ptr()) }
 }
 
+/// Write four lanes to the beginning of a possibly unaligned slice.
 #[inline]
 pub fn write4(dst: &mut [f32], x: v128) {
     assert!(dst.len() >= 4);
     unsafe { store(dst.as_mut_ptr(), x) }
 }
 
+/// Transpose a 4×4 tile of single-precision values.
 #[inline]
 pub fn transpose4([a, b, c, d]: [v128; 4]) -> [v128; 4] {
     let ab = i32x4_shuffle::<0, 4, 1, 5>(a, b);

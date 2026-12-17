@@ -1,11 +1,15 @@
 //! Fixed-size radix-2 transforms for real analysis and complex synthesis.
 use std::ops::{Add, Mul, Sub};
 
+/// Analysis and synthesis transform length.
 pub const N: usize = 1024;
+/// Real and imaginary components in interleaved order.
 pub type Pair<T> = [T; 2];
 
+/// In-place transform with precomputed roots of unity.
 pub struct Fft<T> {
     roots: Vec<Pair<T>>,
+    /// Bit-reversed input, replaced by natural-order output.
     pub data: Vec<Pair<T>>,
 }
 
@@ -13,14 +17,15 @@ impl<T> Fft<T>
 where
     T: Copy + Default + Add<Output = T> + Sub<Output = T> + Mul<Output = T>,
 {
-    pub fn new(roots: Vec<Pair<T>>) -> Self {
+    /// Allocate the work buffer for the supplied twiddles.
+    fn new(roots: Vec<Pair<T>>) -> Self {
         Self {
             roots,
             data: vec![[T::default(); 2]; N],
         }
     }
 
-    // Iterative radix-2 DIT. The caller supplies bit-reversed input.
+    /// Iterative radix-2 DIT. The caller supplies bit-reversed input.
     pub fn transform(&mut self) {
         let mut half = 1;
         while half < N {
@@ -45,6 +50,7 @@ where
     target_feature = "simd128",
     not(feature = "reference")
 )))]
+/// Single-precision synthesis transform.
 pub type Inverse = Fft<f32>;
 
 #[cfg(all(
@@ -64,13 +70,15 @@ mod inverse {
     use super::{Pair, N};
     use std::arch::wasm32::*;
 
+    /// Paired complex butterflies for SIMD synthesis.
     pub struct Inverse {
+        /// Input after the first butterfly, replaced by natural-order output.
         pub data: Vec<Pair<f32>>,
         roots: Vec<[v128; 2]>,
     }
 
     impl Inverse {
-        pub fn new(inverse: Vec<Pair<f32>>) -> Self {
+        pub(super) fn new(inverse: Vec<Pair<f32>>) -> Self {
             // Store twiddles in stage order for two interleaved complex pairs.
             let mut roots = Vec::with_capacity(N / 2 - 1);
             let mut half = 2;
@@ -89,6 +97,7 @@ mod inverse {
             }
         }
 
+        /// Complete the inverse transform from the second stage onwards.
         pub fn transform(&mut self) {
             // Input preparation already performed the half=1 butterflies.
             let mut half = 2;
@@ -115,10 +124,12 @@ mod inverse {
     }
 }
 
+/// Return the bit-reversed index for this transform length.
 pub fn reversed(i: usize) -> usize {
     i.reverse_bits() >> (usize::BITS - N.ilog2())
 }
 
+/// Build the double-precision forward and single-precision inverse transforms.
 pub fn transforms() -> (Fft<f64>, Inverse) {
     let roots: Vec<_> = (0..N / 2)
         .map(|i| {
