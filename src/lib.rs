@@ -33,6 +33,7 @@ mod pitch;
 mod resample;
 mod rnn;
 mod simd;
+mod stream;
 #[cfg(feature = "wasm")]
 mod wasm;
 
@@ -54,6 +55,7 @@ pub use rnn::{Activation, DenseLayer, GruLayer, RnnModel};
 #[cfg(feature = "dasp")]
 pub use signal::DenoiseSignal;
 pub use simd::Isa;
+pub use stream::Stream;
 
 #[doc(hidden)]
 pub const FRAME_SIZE_SHIFT: usize = 2;

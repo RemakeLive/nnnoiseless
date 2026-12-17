@@ -13,14 +13,14 @@ pub const FASTENHANCER_SAMPLE_RATE: u32 = 48_000;
 
 macro_rules! presets {
     ($($variant:ident, $name:literal, $hash:literal, $hop:literal, $delay:literal, $caches:literal;)+) => {
-        /// FastEnhancer Students models from release v1.4.0, each pinned by SHA-256.
+        /// FastEnhancer Students models from releases v1.4.0 and v1.5.0, each pinned by SHA-256.
         #[derive(Clone, Copy, Debug, Eq, PartialEq)]
         pub enum FastEnhancerPreset {
             $(#[doc = concat!("The ", $name, " export.")] $variant,)+
         }
         impl FastEnhancerPreset {
             /// All supported exports, in order of increasing model size.
-            pub const ALL: [Self; 9] = [$(Self::$variant,)+];
+            pub const ALL: [Self; 12] = [$(Self::$variant,)+];
             /// The CLI name and model filename stem.
             pub const fn name(self) -> &'static str {
                 match self { $(Self::$variant => $name,)+ }
@@ -63,6 +63,9 @@ presets! {
     SpeechV9, "medium-speech-v9", "215aa4308321ffb2d5beb08320df4e6b2570033dd9b52b7f80fd666d812da315", 320, 704, 6;
     Rts, "rts", "f91f3c61167415a5db5421b0147489c473f0730e810349aeec8115cd6f4968d5", 320, 704, 6;
     Dry, "dry", "d35280a6c1aca6b7f89d97df8a2db44acdd15dde39bf7921b05d74f733003660", 320, 704, 6;
+    I10, "i10", "1eefebfee4f1f2ce1c8227649d2f4b2873e61323b7c03128cf44762cad828000", 320, 704, 6;
+    Rb50, "rb50", "1228ab7860fcc03eb436ebcca21dc9b90a5e9cc1bff026aff5ddaec68328a880", 320, 704, 6;
+    Rc05, "rc05", "e46321769b5e76e44f35a95536a7c0cf3353f08d9cafa5cdc445acff0ec9b7b2", 320, 704, 6;
 }
 
 /// A model, runtime, or stream error from FastEnhancer.
@@ -327,6 +330,30 @@ impl FastEnhancer {
         }
         self.failed = false;
         Ok(())
+    }
+}
+
+impl crate::Stream for FastEnhancer {
+    type Error = FastEnhancerError;
+
+    fn sample_rate(&self) -> usize {
+        FASTENHANCER_SAMPLE_RATE as usize
+    }
+
+    fn latency_samples(&self) -> usize {
+        self.preset.delay_samples()
+    }
+
+    fn process(&mut self, input: &[f32], output: &mut Vec<f32>) -> Result<(), FastEnhancerError> {
+        FastEnhancer::process(self, input, output)
+    }
+
+    fn finish(&mut self, output: &mut Vec<f32>) -> Result<(), FastEnhancerError> {
+        FastEnhancer::finish(self, output)
+    }
+
+    fn reset(&mut self) {
+        FastEnhancer::reset(self)
     }
 }
 
