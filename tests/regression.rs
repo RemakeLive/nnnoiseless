@@ -69,7 +69,7 @@ fn measure() -> Vec<FrameStats> {
     let mut state = DenoiseState::new();
     let mut out = vec![0.0; FRAME_SIZE];
     input
-        .chunks_exact(FRAME_SIZE)
+        .as_chunks::<FRAME_SIZE>().0.iter()
         .map(|frame| {
             let vad = state.process_frame(&mut out, frame);
             FrameStats {
@@ -169,7 +169,7 @@ fn streaming_is_independent_of_call_pattern() {
     let mut a = DenoiseState::new();
     let mut out = vec![0.0; FRAME_SIZE];
     let mut first = Vec::new();
-    for frame in input.chunks_exact(FRAME_SIZE) {
+    for frame in input.as_chunks::<FRAME_SIZE>().0 {
         a.process_frame(&mut out, frame);
         first.extend_from_slice(&out);
     }
@@ -178,8 +178,8 @@ fn streaming_is_independent_of_call_pattern() {
     let mut b = DenoiseState::new();
     let mut second = Vec::new();
     let mut buf = vec![0.0; FRAME_SIZE];
-    for chunk in input.chunks_exact(FRAME_SIZE * 7) {
-        for frame in chunk.chunks_exact(FRAME_SIZE) {
+    for chunk in input.as_chunks::<{ FRAME_SIZE * 7 }>().0 {
+        for frame in chunk.as_chunks::<FRAME_SIZE>().0 {
             b.process_frame(&mut buf, frame);
             second.extend_from_slice(&buf);
         }

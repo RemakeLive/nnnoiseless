@@ -24,9 +24,9 @@ fn predict_cache() {
         let file = std::fs::File::create(format!("{output}/{split}.pred")).unwrap();
         let mut out = BufWriter::new(file);
         let mut net = RnnState::new(Cow::Borrowed(&model));
-        for seq in data.chunks_exact(65 * 4 * 2000) {
+        for seq in data.as_chunks::<{ 65 * 4 * 2000 }>().0 {
             net.reset();
-            for frame in seq.chunks_exact(65 * 4) {
+            for frame in seq.as_chunks::<{ 65 * 4 }>().0 {
                 let value = |i: usize| f32::from_le_bytes(frame[i * 4..][..4].try_into().unwrap());
                 let features: [f32; 42] = std::array::from_fn(value);
                 let mut gains = [0.; 22];
