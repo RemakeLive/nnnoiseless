@@ -34,7 +34,7 @@ The duo models target competing-speaker isolation rather than general denoise. B
 | All 30 | rb50 | 29.12 | 84 | 7.41 |
 | All 30 | Krisp Default | 23.54 | 65 | 3.34 |
 
-The unprocessed and Krisp rows above are the controls from the rt15 run. Because every run re-transcribes the controls, they vary slightly across the ten committed JSONs on identical recordings: unprocessed overall WER ranges 40.37-42.07%, deletions 61-65, background 66.65-72.27 words/min; Krisp Default ranges 23.16-23.64% WER, 64-81 deletions, 3.11-3.46 words/min. Treat single-run control values as having this noise floor — the rc05-vs-i10 WER gap below is the same order as that noise. The duo runs used faster-whisper 1.1.1, while the full-corpus table above used 1.2.1.
+The unprocessed and Krisp rows above are the controls from the rt15 run. Because every run re-transcribes the controls, they vary slightly across the 13 committed JSONs on identical recordings: unprocessed overall WER ranges 40.37-44.25%, deletions 60-65, background 66.65-80.87 words/min; Krisp Default ranges 23.16-23.67% WER, 64-81 deletions, 3.11-3.46 words/min. Treat single-run control values as having this noise floor — the rc05-vs-i10 WER gap below is the same order as that noise. The duo runs used faster-whisper 1.1.1, while the full-corpus table above used 1.2.1.
 
 i10 (interpolated 90% rt15 + 10% tono9, no additional training) improves over unprocessed audio by 11.5 WER points while cutting background speech by 87%, with deletions close to the raw-audio level. iter9 verified this is a stopping point: three further finalists failed to beat i10 on the same sample (raw JSONs in `docs/benchmarks/duo/`):
 

@@ -79,6 +79,16 @@ decoding settings as the serial run. Whisper's sampling fallback can
 produce different transcripts across runs, so keep the worker count fixed
 when comparing reports.
 
+By default the runner drives the Rust `platform_probe` binary
+(`--probe rust`). Models without native probe support (such as the duo
+speaker-isolation models i10, rb50, and rc05) run through the
+pure-python onnxruntime streaming probe instead: pass `--probe python`
+with `--students <path>` pointing at a fastenhancer-students checkout.
+The runner verifies its `scripts/streaming.py` against a pinned SHA-256
+before importing it, the same pattern `studio.py` uses. The
+30-recording duo sample in `docs/benchmarks/duo/` used
+`--per-scenario 10` with this probe.
+
 Run the pilot once to populate the cache and repeat it with the desired
 worker count to measure wall-clock speedup. A cached pilot uses the
 observed ratio of wall time to summed job time for the full-corpus

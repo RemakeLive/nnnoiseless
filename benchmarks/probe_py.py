@@ -24,9 +24,10 @@ def probe(name):
         out = np.asarray(st(x), dtype=np.float32)
         if len(out) != len(x):
             out = np.resize(out, len(x))
-        elapsed = time.perf_counter() - t0
+        # probe.py yields elapsed milliseconds; match that interface.
+        elapsed_ms = (time.perf_counter() - t0) * 1000
         if not np.isfinite(out).all():
             raise ValueError('Invalid output from ' + name)
-        return out, elapsed
+        return out, elapsed_ms
 
     yield 0, run
