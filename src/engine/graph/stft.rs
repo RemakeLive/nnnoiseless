@@ -184,7 +184,7 @@ mod tests {
         for (i, &v) in out.iter().chain(&state.overlap).enumerate() {
             // The missing Nyquist coefficient of the impulse at index 3 is -1.
             let impulse = if i == 3 { 1. } else { 0. };
-            let nyquist = if i % 2 == 0 { -1. } else { 1. } / N as f32;
+            let nyquist = if i.is_multiple_of(2) { -1. } else { 1. } / N as f32;
             let previous = if i < DELAY_SAMPLES { 0.5 } else { 0. };
             assert!(
                 (v - (impulse - nyquist + previous)).abs() < 5e-7,

@@ -294,9 +294,9 @@ mod tests {
             scalar(&a, &b, &mut expect, k, n);
             gemm(&a, &b, &mut out, k);
             assert_eq!(out, expect);
-            #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-            if m % 6 == 0
-                && n % 8 == 0
+            #[cfg(all(target_arch = "x86_64", not(feature = "reference")))]
+            if m.is_multiple_of(6)
+                && n.is_multiple_of(8)
                 && is_x86_feature_detected!("avx2")
                 && is_x86_feature_detected!("fma")
             {
