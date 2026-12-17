@@ -1,0 +1,117 @@
+//! AVX-512 activations. All non-tail loads/stores span 16 f32 values.
+//! Tails of 72-wide rows are masked, including the last row of each array.
+use super::D;
+const _: () = assert!(D == 72); // Vector counts and tail masks assume this width.
+use std::arch::x86_64::*;
+
+// Reduce x <= 0 to x = n ln(2) + r, |r| <= ln(2)/2. Splitting ln(2)
+// preserves the low bits of r. The degree-8 remainder is < 2.9e-10.
+// Also return expm1 for small arguments, avoiding cancellation in tanh.
+#[target_feature(enable = "avx512f")]
+#[inline]
+fn exponential(x: __m512) -> (__m512, __m512) {
+    let x = _mm512_max_ps(_mm512_set1_ps(-110.), x);
+    let n = _mm512_roundscale_ps::<0>(_mm512_mul_ps(x, _mm512_set1_ps(std::f32::consts::LOG2_E)));
+    let hi = _mm512_fnmadd_ps(n, _mm512_set1_ps(0.6933594), x);
+    let r = _mm512_fnmadd_ps(n, _mm512_set1_ps(-0.00021219444), hi);
+    let one = _mm512_set1_ps(1.);
+    let mut p = _mm512_set1_ps(1. / 40320.);
+    for c in [1. / 5040., 1. / 720., 1. / 120., 1. / 24., 1. / 6., 0.5] {
+        p = _mm512_fmadd_ps(p, r, _mm512_set1_ps(c));
+    }
+    let minus_one = _mm512_fmadd_ps(_mm512_mul_ps(p, r), r, r);
+    let e = _mm512_scalef_ps(_mm512_add_ps(one, minus_one), n);
+    let near = _mm512_cmp_ps_mask::<_CMP_EQ_OQ>(n, _mm512_setzero_ps());
+    (e, _mm512_mask_sub_ps(minus_one, !near, e, one))
+}
+
+#[target_feature(enable = "avx512f")]
+#[inline]
+fn sigmoid(x: __m512) -> __m512 {
+    let e = exponential(_mm512_sub_ps(_mm512_setzero_ps(), _mm512_abs_ps(x))).0;
+    let one = _mm512_set1_ps(1.);
+    let neg = _mm512_cmp_ps_mask::<_CMP_LT_OQ>(x, _mm512_setzero_ps());
+    _mm512_div_ps(_mm512_mask_blend_ps(neg, one, e), _mm512_add_ps(one, e))
+}
+
+#[target_feature(enable = "avx512f")]
+#[inline]
+fn tanh(x: __m512) -> __m512 {
+    let u = exponential(_mm512_mul_ps(_mm512_set1_ps(-2.), _mm512_abs_ps(x))).1;
+    let y = _mm512_div_ps(u, _mm512_add_ps(_mm512_set1_ps(2.), u));
+    let neg = _mm512_cmp_ps_mask::<_CMP_LT_OQ>(x, _mm512_setzero_ps());
+    _mm512_mask_sub_ps(y, !neg, _mm512_setzero_ps(), y)
+}
+
+#[target_feature(enable = "avx512f")]
+pub unsafe fn silu(values: &mut [f32]) {
+    for v in values.as_chunks_mut::<16>().0 {
+        let x = _mm512_loadu_ps(v.as_ptr());
+        _mm512_storeu_ps(v.as_mut_ptr(), _mm512_mul_ps(x, sigmoid(x)));
+    }
+}
+
+#[target_feature(enable = "avx512f")]
+pub unsafe fn softmax(scores: &mut [f32]) {
+    for row in scores.as_chunks_mut::<D>().0 {
+        let mut v = [_mm512_setzero_ps(); 5];
+        let p = row.as_mut_ptr();
+        let mut max = _mm512_set1_ps(f32::NEG_INFINITY);
+        for (i, item) in v.iter_mut().enumerate() {
+            let mask = if i == 4 { 0xff } else { 0xffff };
+            *item = _mm512_mask_loadu_ps(_mm512_set1_ps(f32::NEG_INFINITY), mask, p.add(i * 16));
+            max = _mm512_max_ps(max, *item);
+        }
+        let peak = _mm512_set1_ps(_mm512_reduce_max_ps(max));
+        let mut sum = _mm512_setzero_ps();
+        for x in &mut v {
+            *x = exponential(_mm512_sub_ps(*x, peak)).0;
+            sum = _mm512_add_ps(sum, *x);
+        }
+        let inv = _mm512_set1_ps(1. / _mm512_reduce_add_ps(sum));
+        for (i, item) in v.iter_mut().enumerate() {
+            let mask = if i == 4 { 0xff } else { 0xffff };
+            _mm512_mask_storeu_ps(p.add(i * 16), mask, _mm512_mul_ps(*item, inv));
+        }
+    }
+}
+
+#[target_feature(enable = "avx512f")]
+pub unsafe fn gru(h: &mut [f32], gates: &[f32], rec: &[f32], b: &[f32]) {
+    assert!(
+        h.len() == D * D && gates.len() == 3 * D * D && rec.len() == 3 * D * D && b.len() == 6 * D
+    );
+    for i in 0..D {
+        for j in (0..D).step_by(16) {
+            let mask = if j == 64 { 0xff } else { 0xffff };
+            let p = h.as_mut_ptr().add(i * D + j);
+            let x = gates.as_ptr().add(i * 3 * D + j);
+            let r = rec.as_ptr().add(i * 3 * D + j);
+            let b = b.as_ptr().add(j);
+            macro_rules! load {
+                ($ptr:ident,$idx:expr) => {
+                    _mm512_maskz_loadu_ps(mask, $ptr.add($idx * D))
+                };
+            }
+            let z = sigmoid(_mm512_add_ps(
+                _mm512_add_ps(load!(x, 0), load!(r, 0)),
+                _mm512_add_ps(load!(b, 0), load!(b, 3)),
+            ));
+            let reset = sigmoid(_mm512_add_ps(
+                _mm512_add_ps(load!(x, 1), load!(r, 1)),
+                _mm512_add_ps(load!(b, 1), load!(b, 4)),
+            ));
+            let rh = _mm512_add_ps(load!(r, 2), load!(b, 5));
+            let candidate = tanh(_mm512_add_ps(
+                _mm512_fmadd_ps(reset, rh, load!(x, 2)),
+                load!(b, 2),
+            ));
+            let y = _mm512_fmadd_ps(
+                _mm512_sub_ps(_mm512_set1_ps(1.), z),
+                candidate,
+                _mm512_mul_ps(z, load!(p, 0)),
+            );
+            _mm512_mask_storeu_ps(p, mask, y);
+        }
+    }
+}

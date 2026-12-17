@@ -1,0 +1,253 @@
+use super::{gemm, onnx::Weights, transpose, D};
+use std::io;
+
+const HEADS: usize = 4;
+const WIDTH: usize = D / HEADS;
+const STRIDE: usize = 24; // V rows padded to a multiple of 8 lanes
+
+pub(super) struct Block {
+    input: Vec<f32>,
+    recurrent: Vec<f32>,
+    bias: Vec<f32>,
+    rnn_fc: Vec<f32>,
+    rnn_bias: Vec<f32>,
+    position: Option<Vec<f32>>,
+    qkv: Vec<f32>,
+    scale: f32,
+    attn_fc: Vec<f32>,
+    attn_bias: Vec<f32>,
+}
+
+pub(super) struct Workspace {
+    gates: Vec<f32>,
+    rec: Vec<f32>,
+    linear: Vec<f32>,
+    q: Vec<f32>,
+    kt: Vec<f32>,
+    v: Vec<f32>,
+    scores: Vec<f32>,
+    head: Vec<f32>,
+    merged: Vec<f32>,
+}
+impl Workspace {
+    pub fn new() -> Self {
+        Self {
+            gates: vec![0.; D * 3 * D],
+            rec: vec![0.; D * 3 * D],
+            linear: vec![0.; D * D],
+            q: vec![0.; D * WIDTH],
+            kt: vec![0.; D * WIDTH],
+            v: vec![0.; D * STRIDE],
+            scores: vec![0.; D * D],
+            head: vec![0.; D * STRIDE],
+            merged: vec![0.; D * D],
+        }
+    }
+
+    #[cfg(not(all(
+        target_arch = "wasm32",
+        target_feature = "simd128",
+        not(feature = "reference")
+    )))]
+    fn pack_head(&mut self, head: usize, scale: f32) {
+        for (i, row) in self.gates.as_chunks::<{ 3 * D }>().0.iter().enumerate() {
+            let p = &row[head * 3 * WIDTH..];
+            for j in 0..WIDTH {
+                self.q[i * WIDTH + j] = p[j] * scale;
+                self.kt[j * D + i] = p[WIDTH + j] * scale;
+            }
+            self.v[i * STRIDE..i * STRIDE + WIDTH].copy_from_slice(&p[2 * WIDTH..3 * WIDTH]);
+        }
+    }
+
+    #[cfg(all(
+        target_arch = "wasm32",
+        target_feature = "simd128",
+        not(feature = "reference")
+    ))]
+    fn pack_head(&mut self, head: usize, scale: f32) {
+        use super::wasm_simd::{read4, transpose4, write4};
+        use std::arch::wasm32::{f32x4_mul, f32x4_splat};
+
+        let factor = f32x4_splat(scale);
+        let start = head * 3 * WIDTH;
+        let rows = self.gates.as_chunks::<{ 3 * D }>().0;
+        for i in (0..D).step_by(4) {
+            let group = &rows[i..i + 4];
+            // Transpose K in 4x4 tiles. Q and K each have two trailing lanes.
+            for j in (0..WIDTH - 2).step_by(4) {
+                let keys = std::array::from_fn(|r| {
+                    let p = &group[r][start + j..];
+                    let dst = (i + r) * WIDTH + j;
+                    write4(&mut self.q[dst..], f32x4_mul(read4(p), factor));
+                    f32x4_mul(read4(&p[WIDTH..]), factor)
+                });
+                for (r, key) in transpose4(keys).into_iter().enumerate() {
+                    write4(&mut self.kt[(j + r) * D + i..], key);
+                }
+            }
+            for (r, row) in group.iter().enumerate() {
+                let p = &row[start..];
+                let dst = i + r;
+                for j in WIDTH - 2..WIDTH {
+                    self.q[dst * WIDTH + j] = p[j] * scale;
+                    self.kt[j * D + dst] = p[WIDTH + j] * scale;
+                }
+                self.v[dst * STRIDE..dst * STRIDE + WIDTH]
+                    .copy_from_slice(&p[2 * WIDTH..3 * WIDTH]);
+            }
+        }
+    }
+}
+
+#[cfg(not(all(
+    target_arch = "wasm32",
+    target_feature = "simd128",
+    not(feature = "reference")
+)))]
+#[inline]
+pub(super) fn sigmoid(x: f32) -> f32 {
+    1. / (1. + (-x).exp())
+}
+
+fn softmax(scores: &mut [f32]) {
+    #[cfg(all(target_arch = "x86_64", not(feature = "reference")))]
+    if is_x86_feature_detected!("avx512f") {
+        // SAFETY: AVX-512F is available and the kernel checks its input sizes.
+        return unsafe { super::simd::softmax(scores) };
+    }
+    #[cfg(all(
+        target_arch = "wasm32",
+        target_feature = "simd128",
+        not(feature = "reference")
+    ))]
+    // SAFETY: simd128 is enabled and the kernel checks its input sizes.
+    return unsafe { super::wasm_simd::softmax(scores) };
+    #[cfg(not(all(
+        target_arch = "wasm32",
+        target_feature = "simd128",
+        not(feature = "reference")
+    )))]
+    for row in scores.as_chunks_mut::<D>().0 {
+        let max = row.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+        let mut sum = 0.;
+        for x in &mut *row {
+            *x = (*x - max).exp();
+            sum += *x
+        }
+        let scale = 1. / sum;
+        for x in row {
+            *x *= scale
+        }
+    }
+}
+
+fn gru(h: &mut [f32], gates: &[f32], rec: &[f32], b: &[f32]) {
+    #[cfg(all(target_arch = "x86_64", not(feature = "reference")))]
+    if is_x86_feature_detected!("avx512f") {
+        // SAFETY: AVX-512F is available and the kernel checks its input sizes.
+        return unsafe { super::simd::gru(h, gates, rec, b) };
+    }
+    #[cfg(all(
+        target_arch = "wasm32",
+        target_feature = "simd128",
+        not(feature = "reference")
+    ))]
+    // SAFETY: simd128 is enabled and the kernel checks its input sizes.
+    return unsafe { super::wasm_simd::gru(h, gates, rec, b) };
+    #[cfg(not(all(
+        target_arch = "wasm32",
+        target_feature = "simd128",
+        not(feature = "reference")
+    )))]
+    // layout=0, T=1, batch=72. W and R rows are both z,r,h.
+    for ((state, x), r) in h
+        .as_chunks_mut::<D>()
+        .0
+        .iter_mut()
+        .zip(gates.as_chunks::<{ 3 * D }>().0)
+        .zip(rec.as_chunks::<{ 3 * D }>().0)
+    {
+        for j in 0..D {
+            let z = sigmoid(x[j] + r[j] + (b[j] + b[3 * D + j]));
+            let reset = sigmoid(x[D + j] + r[D + j] + (b[D + j] + b[4 * D + j]));
+            let candidate =
+                (x[2 * D + j] + reset * (r[2 * D + j] + b[5 * D + j]) + b[2 * D + j]).tanh();
+            state[j] = (1. - z) * candidate + z * state[j];
+        }
+    }
+}
+
+impl Block {
+    pub fn load(w: &mut Weights, i: usize, scale: f32) -> io::Result<Self> {
+        let [wi, ri, bi, fc, att, out] = [
+            [89, 90, 106, 126, 133, 212],
+            [235, 236, 252, 270, 277, 353],
+            [376, 377, 393, 411, 418, 494],
+            [517, 518, 534, 552, 559, 635],
+        ][i];
+        let mut matrix = |id| -> io::Result<Vec<f32>> {
+            let mut dst = vec![0.; D * 3 * D];
+            transpose(&w.get(&format!("val_{id}"), &[1, 3 * D, D])?, &mut dst, D);
+            Ok(dst)
+        };
+        Ok(Self {
+            input: matrix(wi)?,
+            recurrent: matrix(ri)?,
+            bias: w.get(&format!("val_{bi}"), &[1, 6 * D])?,
+            rnn_fc: w.get(&format!("val_{fc}"), &[D, D])?,
+            rnn_bias: w.get(&format!("model.rf_block.{i}.rnn_fc.bias"), &[D])?,
+            position: if i == 0 {
+                Some(w.get("model.rf_block.0.pe", &[D, D])?)
+            } else {
+                None
+            },
+            qkv: w.get(&format!("val_{att}"), &[D, 3 * D])?,
+            scale,
+            attn_fc: w.get(&format!("val_{out}"), &[D, D])?,
+            attn_bias: w.get(&format!("model.rf_block.{i}.attn_fc.bias"), &[D])?,
+        })
+    }
+
+    pub fn apply(&self, x: &mut [f32], h: &mut [f32], w: &mut Workspace) {
+        gemm(x, &self.input, &mut w.gates, D);
+        gemm(h, &self.recurrent, &mut w.rec, D);
+        gru(h, &w.gates, &w.rec, &self.bias);
+        gemm(h, &self.rnn_fc, &mut w.linear, D);
+        residual(x, &w.linear, &self.rnn_bias);
+        if let Some(pe) = &self.position {
+            for (v, &p) in x.iter_mut().zip(pe) {
+                *v += p
+            }
+        }
+
+        // Reuse the input gate buffer for [frequency, head, Q|K|V, component].
+        gemm(x, &self.qkv, &mut w.gates, D);
+        for head in 0..HEADS {
+            w.pack_head(head, self.scale);
+            gemm(&w.q, &w.kt, &mut w.scores, WIDTH);
+            softmax(&mut w.scores);
+            gemm(&w.scores, &w.v, &mut w.head, D);
+            for i in 0..D {
+                let dst = i * D + head * WIDTH;
+                w.merged[dst..dst + WIDTH].copy_from_slice(&w.head[i * STRIDE..i * STRIDE + WIDTH]);
+            }
+        }
+        gemm(&w.merged, &self.attn_fc, &mut w.linear, D);
+        residual(x, &w.linear, &self.attn_bias);
+    }
+}
+
+fn residual(x: &mut [f32], linear: &[f32], bias: &[f32]) {
+    assert_eq!(bias.len(), D);
+    for (row, y) in x
+        .as_chunks_mut::<D>()
+        .0
+        .iter_mut()
+        .zip(linear.as_chunks::<D>().0)
+    {
+        for i in 0..D {
+            row[i] += y[i] + bias[i]
+        }
+    }
+}

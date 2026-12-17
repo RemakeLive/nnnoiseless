@@ -31,6 +31,8 @@ wasm = ["dep:wasm-bindgen"]
 hush = ["dep:df", "dep:ndarray"]
 # Optional CPU inference for separately distributed FastEnhancer Students ONNX models.
 fastenhancer = ["dep:ort", "dep:sha2"]
+# Fixed-plan Rust inference for the i10 duo ONNX graph.
+engine = []
 
 [lib]
 path = "src/lib.rs"

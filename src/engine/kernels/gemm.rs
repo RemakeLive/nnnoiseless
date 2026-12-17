@@ -1,0 +1,264 @@
+//! SGEMM for the fixed row-major shapes in i10. Each SIMD lane accumulates
+//! one output in increasing K order. No horizontal reduction or temporary C.
+/// Convolution weights occupy the left operand. On wasm, group six output
+/// channels per tap so each inner iteration broadcasts six adjacent floats.
+pub struct ConvWeights {
+    data: Vec<f32>,
+    k: usize,
+}
+
+impl ConvWeights {
+    pub fn new(data: Vec<f32>, k: usize) -> Self {
+        #[cfg(all(
+            target_arch = "wasm32",
+            target_feature = "simd128",
+            not(feature = "reference")
+        ))]
+        let data = {
+            assert!(k > 0 && k <= data.len() && data.len().is_multiple_of(6 * k));
+            let mut packed = vec![0.; data.len()];
+            for (src, dst) in data.chunks_exact(6 * k).zip(packed.chunks_exact_mut(6 * k)) {
+                super::transpose(src, dst, k);
+            }
+            packed
+        };
+        Self { data, k }
+    }
+
+    /// TAPS is 1 for ordinary matrices (including pre-lowered inputs).
+    /// TAPS=3 consumes one padded input row per channel on wasm.
+    pub fn apply<const TAPS: usize>(&self, x: &[f32], out: &mut [f32]) {
+        #[cfg(all(
+            target_arch = "wasm32",
+            target_feature = "simd128",
+            not(feature = "reference")
+        ))]
+        {
+            assert!(TAPS == 1 || TAPS == 3);
+            let channels = self.k / TAPS;
+            let rows = self.data.len() / self.k;
+            let n = out.len() / rows;
+            assert_eq!(self.k, channels * TAPS);
+            assert_eq!(channels.checked_mul(n + TAPS - 1), Some(x.len()));
+            assert!(n.is_multiple_of(8) && out.len() == rows * n);
+            // SAFETY: new packs complete six-row tiles. The TAPS-1 extra
+            // elements per input row cover the last shifted vector load.
+            unsafe { wasm::wide::<true, TAPS>(&self.data, x, out, self.k, n) }
+        }
+        #[cfg(not(all(
+            target_arch = "wasm32",
+            target_feature = "simd128",
+            not(feature = "reference")
+        )))]
+        gemm(&self.data, x, out, self.k)
+    }
+}
+
+pub fn gemm(a: &[f32], b: &[f32], c: &mut [f32], k: usize) {
+    let (m, n) = (a.len() / k, b.len() / k);
+    assert!(a.len() == m * k && b.len() == k * n && c.len() == m.checked_mul(n).unwrap());
+    #[cfg(all(target_arch = "x86_64", not(feature = "reference")))]
+    if n.is_multiple_of(8)
+        && m.is_multiple_of(6)
+        && is_x86_feature_detected!("fma")
+        && is_x86_feature_detected!("avx2")
+    {
+        // SAFETY: dimensions checked above. Each call uses six complete rows
+        // and only complete vectors; the CPU features are checked at runtime.
+        unsafe {
+            if is_x86_feature_detected!("avx512f") {
+                return x86::wide(a, b, c, k, n);
+            }
+            return x86::narrow(a, b, c, k, n);
+        }
+    }
+    #[cfg(all(
+        target_arch = "wasm32",
+        target_feature = "simd128",
+        not(feature = "reference")
+    ))]
+    if n.is_multiple_of(4) && m.is_multiple_of(6) {
+        // SAFETY: dimensions checked above; simd128 intrinsics are safe to
+        // execute on wasm32 with the simd128 target feature enabled.
+        return unsafe { wasm::wide::<false, 1>(a, b, c, k, n) };
+    }
+    scalar(a, b, c, k, n);
+}
+
+#[cfg(all(
+    target_arch = "wasm32",
+    target_feature = "simd128",
+    not(feature = "reference")
+))]
+pub(super) mod wasm {
+    use std::arch::wasm32::*;
+
+    #[inline(always)]
+    pub(super) fn madd(a: v128, b: v128, sum: v128) -> v128 {
+        #[cfg(target_feature = "relaxed-simd")]
+        return f32x4_relaxed_madd(a, b, sum);
+        #[cfg(not(target_feature = "relaxed-simd"))]
+        f32x4_add(f32x4_mul(a, b), sum)
+    }
+
+    /// Use 6x8 tiles (12 accumulators) to keep the inner loop in registers.
+    /// A final 6x4 tile handles widths not divisible by eight.
+    ///
+    /// SAFETY: the caller supplies six rows of K weights and enough space
+    /// for V vectors in each output row. Each RHS row has N + TAPS - 1
+    /// entries so the last load, shifted by TAPS - 1, stays within the row.
+    unsafe fn block128<const V: usize, const PACKED: bool, const TAPS: usize>(
+        a: *const f32,
+        b: *const f32,
+        c: *mut f32,
+        k: usize,
+        n: usize,
+    ) {
+        let mut sums = [[f32x4_splat(0.); V]; 6];
+        for ch in 0..k / TAPS {
+            for tap in 0..TAPS {
+                let p = ch * TAPS + tap;
+                let offset = ch * (n + TAPS - 1) + tap;
+                let mut rhs = [f32x4_splat(0.); V];
+                for j in 0..V {
+                    rhs[j] = v128_load(b.add(offset + j * 4) as *const v128)
+                }
+                for i in 0..6 {
+                    let lhs = f32x4_splat(*a.add(if PACKED { p * 6 + i } else { i * k + p }));
+                    for j in 0..V {
+                        sums[i][j] = madd(lhs, rhs[j], sums[i][j])
+                    }
+                }
+            }
+        }
+        for i in 0..6 {
+            for j in 0..V {
+                v128_store(c.add(i * n + j * 4) as *mut v128, sums[i][j])
+            }
+        }
+    }
+
+    pub(super) unsafe fn wide<const PACKED: bool, const TAPS: usize>(
+        a: &[f32],
+        b: &[f32],
+        c: &mut [f32],
+        k: usize,
+        n: usize,
+    ) {
+        for i in (0..a.len() / k).step_by(6) {
+            let (a, c) = (a.as_ptr().add(i * k), c.as_mut_ptr().add(i * n));
+            let mut j = 0;
+            while j + 8 <= n {
+                block128::<2, PACKED, TAPS>(a, b.as_ptr().add(j), c.add(j), k, n);
+                j += 8;
+            }
+            while j + 4 <= n {
+                block128::<1, PACKED, TAPS>(a, b.as_ptr().add(j), c.add(j), k, n);
+                j += 4;
+            }
+        }
+    }
+}
+
+fn scalar(a: &[f32], b: &[f32], c: &mut [f32], k: usize, n: usize) {
+    for (ar, cr) in a.chunks_exact(k).zip(c.chunks_exact_mut(n)) {
+        cr.fill(0.);
+        for (&x, br) in ar.iter().zip(b.chunks_exact(n)) {
+            for (v, &y) in cr.iter_mut().zip(br) {
+                *v += x * y
+            }
+        }
+    }
+}
+
+#[cfg(all(target_arch = "x86_64", not(feature = "reference")))]
+mod x86 {
+    use std::arch::x86_64::*;
+
+    macro_rules! kernel {
+        ($name:ident,$features:literal,$lanes:literal,$zero:ident,$load:ident,$splat:ident,$fma:ident,$store:ident) => {
+            #[target_feature(enable=$features)]
+            #[inline]
+            unsafe fn $name<const V: usize>(
+                a: *const f32,
+                b: *const f32,
+                c: *mut f32,
+                k: usize,
+                n: usize,
+            ) {
+                let mut sums = [[$zero(); V]; 6];
+                for p in 0..k {
+                    let mut rhs = [$zero(); V];
+                    for j in 0..V {
+                        rhs[j] = $load(b.add(p * n + j * $lanes))
+                    }
+                    for i in 0..6 {
+                        let lhs = $splat(*a.add(i * k + p));
+                        for j in 0..V {
+                            sums[i][j] = $fma(lhs, rhs[j], sums[i][j])
+                        }
+                    }
+                }
+                for i in 0..6 {
+                    for j in 0..V {
+                        $store(c.add(i * n + j * $lanes), sums[i][j])
+                    }
+                }
+            }
+        };
+    }
+    kernel!(
+        block512,
+        "avx512f",
+        16,
+        _mm512_setzero_ps,
+        _mm512_loadu_ps,
+        _mm512_set1_ps,
+        _mm512_fmadd_ps,
+        _mm512_storeu_ps
+    );
+    kernel!(
+        block256,
+        "avx2,fma",
+        8,
+        _mm256_setzero_ps,
+        _mm256_loadu_ps,
+        _mm256_set1_ps,
+        _mm256_fmadd_ps,
+        _mm256_storeu_ps
+    );
+
+    #[target_feature(enable = "avx512f,avx2,fma")]
+    pub(super) unsafe fn wide(a: &[f32], b: &[f32], c: &mut [f32], k: usize, n: usize) {
+        for i in (0..a.len() / k).step_by(6) {
+            let (a, c) = (a.as_ptr().add(i * k), c.as_mut_ptr().add(i * n));
+            let mut j = 0;
+            while j + 64 <= n {
+                block512::<4>(a, b.as_ptr().add(j), c.add(j), k, n);
+                j += 64;
+            }
+            while j + 16 <= n {
+                block512::<1>(a, b.as_ptr().add(j), c.add(j), k, n);
+                j += 16;
+            }
+            if j < n {
+                block256::<1>(a, b.as_ptr().add(j), c.add(j), k, n)
+            }
+        }
+    }
+
+    #[target_feature(enable = "avx2,fma")]
+    pub(super) unsafe fn narrow(a: &[f32], b: &[f32], c: &mut [f32], k: usize, n: usize) {
+        for i in (0..a.len() / k).step_by(6) {
+            let (a, c) = (a.as_ptr().add(i * k), c.as_mut_ptr().add(i * n));
+            let mut j = 0;
+            while j + 16 <= n {
+                block256::<2>(a, b.as_ptr().add(j), c.add(j), k, n);
+                j += 16;
+            }
+            if j < n {
+                block256::<1>(a, b.as_ptr().add(j), c.add(j), k, n)
+            }
+        }
+    }
+}
