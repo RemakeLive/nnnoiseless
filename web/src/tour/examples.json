@@ -1,12 +1,46 @@
 {
-  "tono9": ["Ya empezó la reunión.", "The meeting just started."],
-  "sala75": ["Voy a compartir mi pantalla.", "Let me share my screen."],
-  "mix90": ["La grabación está lista.", "The recording is ready."],
-  "v9": ["Mañana sale el episodio.", "The episode comes out tomorrow."],
-  "tiny": ["Tengo una llamada en cinco minutos.", "I have a call in five minutes."],
-  "base": ["Me queda poca batería.", "My battery is running low."],
-  "small": ["Te acabo de enviar el archivo.", "I just sent you the file."],
-  "rts": ["Estoy probando el micrófono.", "I'm testing the microphone."],
-  "dry": ["La cámara sigue encendida.", "The camera is still on."],
-  "inworld": ["Gracias por escuchar hasta el final.", "Thanks for listening to the end."]
+  "tono9": [
+    "Ya empezó la reunión.",
+    "The meeting just started."
+  ],
+  "sala75": [
+    "Voy a compartir mi pantalla.",
+    "Let me share my screen."
+  ],
+  "mix90": [
+    "La grabación está lista.",
+    "The recording is ready."
+  ],
+  "v9": [
+    "Mañana sale el episodio.",
+    "The episode comes out tomorrow."
+  ],
+  "tiny": [
+    "Tengo una llamada en cinco minutos.",
+    "I have a call in five minutes."
+  ],
+  "base": [
+    "Me queda poca batería.",
+    "My battery is running low."
+  ],
+  "small": [
+    "Te acabo de enviar el archivo.",
+    "I just sent you the file."
+  ],
+  "rts": [
+    "Estoy probando el micrófono.",
+    "I'm testing the microphone."
+  ],
+  "dry": [
+    "La cámara sigue encendida.",
+    "The camera is still on."
+  ],
+  "i10": [
+    "La calle sigue ahí fuera.",
+    "The street is still out there."
+  ],
+  "inworld": [
+    "Gracias por escuchar hasta el final.",
+    "Thanks for listening to the end."
+  ]
 }
