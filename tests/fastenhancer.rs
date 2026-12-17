@@ -1,6 +1,6 @@
 #![cfg(all(feature = "fastenhancer", not(target_arch = "wasm32")))]
 
-use nnnoiseless::{FastEnhancer, FastEnhancerPreset};
+use nnnoiseless::{FastEnhancer, FastEnhancerPreset, Stream};
 use std::{fs, path::PathBuf};
 
 fn floats(path: PathBuf) -> Vec<f32> {
@@ -38,6 +38,28 @@ fn preset_names_and_latency() {
         assert_eq!(preset.hop_size() + preset.delay_samples(), 1024);
     }
     assert!("none".parse::<FastEnhancerPreset>().is_err());
+}
+
+#[test]
+fn stream_trait_exposes_the_same_contract() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+    if let Ok(mut stream) = FastEnhancer::from_path(FastEnhancerPreset::I10, &path) {
+        let _: &mut dyn Stream<Error = nnnoiseless::FastEnhancerError> = &mut stream;
+    }
+    let error = FastEnhancer::from_path(FastEnhancerPreset::I10, path)
+        .err()
+        .expect("not the pinned ONNX graph");
+    assert!(error.to_string().contains("SHA-256 mismatch"));
+}
+
+#[test]
+fn duo_presets_are_registered() {
+    for (name, hop, delay) in [("i10", 320, 704), ("rb50", 320, 704), ("rc05", 320, 704)] {
+        let preset: FastEnhancerPreset = name.parse().unwrap();
+        assert_eq!(preset.hop_size(), hop);
+        assert_eq!(preset.delay_samples(), delay);
+    }
+    assert_eq!(FastEnhancerPreset::ALL.len(), 12);
 }
 
 #[test]

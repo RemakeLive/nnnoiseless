@@ -165,7 +165,7 @@ denoiser.free();
 const models = new URL('./public/models/', import.meta.url);
 const rust = await readFile(new URL('../src/fastenhancer.rs', import.meta.url), 'utf8');
 const presets = [...rust.matchAll(/"(.*?)", "([a-f0-9]{64})",/g)];
-check('Found all native FastEnhancer presets', presets.length === 9);
+check('Found all native FastEnhancer presets', presets.length === 12);
 for (const [, name, expected] of presets) {
   const model = await readFile(new URL(name + '.onnx', models));
   check(name + ' matches native SHA-256', createHash('sha256').update(model).digest('hex') === expected);
