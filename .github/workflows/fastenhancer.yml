@@ -2,6 +2,15 @@ name: FastEnhancer streaming verification
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "tests/fastenhancer.rs"
+      - "Cargo.*"
+      - "scripts/verify_fastenhancer.py"
+      - ".github/workflows/fastenhancer.yml"
   pull_request:
     paths:
       - "src/**"
