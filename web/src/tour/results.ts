@@ -49,7 +49,7 @@ export function resultCards(lang: Language) {
   const speech = [model, 'SI-SDR ↑', 'Δ Inworld'];
   const compact = ['small', 'base', 'tiny'];
   const students = ['i10', 'small', 'base'];
-  const configs = ['tiny', 'small', 'i10'];
+  const configs = ['tiny', 'base', 'small', 'i10'];
   const run = (runtime: 'rust' | 'wasm', field: 'speed' | 'mib', name: string) => {
     const value = local(name, runtime)[field]!;
     return field === 'speed' ? rt(value) : n(value, 1) + ' MiB';
@@ -80,9 +80,9 @@ export function resultCards(lang: Language) {
       room, [model, t('Global ↑', 'Overall ↑'), t('Voz ↑', 'Speech ↑')],
       [vi, 'i10', 'base', 'small', 'tiny'].map(ref).map(m => row(m, n(m.ovrl!), n(m.sig!), m.ovrl! / 5))),
     isolator: card(t('Por segundo de audio', 'Per second of audio'), n(1 / teacher.speed) + ' s',
-      t('Inworld tarda unas 70 veces más que i10', 'Inworld takes about 70× as long as i10'),
+      t('Inworld tarda unas 30 veces más que i10', 'Inworld takes about 30× as long as i10'),
       xeon + ' · ' + t('Referencia publicada', 'Published reference'), [model, 'CPU ↓', speed],
-      ['tiny', 'small', 'i10', vi].map(ref).map(m => row(m, n(1 / m.speed) + ' s', rt(m.speed), teacher.speed / m.speed))),
+      ['tiny', 'base', 'small', 'i10', vi].map(ref).map(m => row(m, n(1 / m.speed) + ' s', rt(m.speed), teacher.speed / m.speed))),
     local: card(t('En nuestra CPU', 'On our CPU'), n(localIsolator.ms! / 1000) + ' s',
       'Inworld · ' + n(timing.frames / timing.rate) + ' s ' + t('de audio', 'of audio'),
       cpu + ' · ' + timing.clip + ' · ' + t('mediana', 'median'), [model, 'CPU ↓', 'Runtime'],
@@ -95,7 +95,7 @@ export function resultCards(lang: Language) {
         row(ref(id), run('wasm', 'speed', id), score(local(id, 'wasm'))))),
     latency: card(t('Retardo del modelo', 'Model delay'), tono.latency + ' ms', 'FastEnhancer · 48 kHz',
       t('Retardo algorítmico · Sin búferes de audio', 'Algorithmic delay · Excludes audio buffers'),
-      [model, t('Retardo ↓', 'Delay ↓'), t('Archivo', 'File')], group(['tiny', 'small', 'i10', vi], m => m.latency + ' ms', mb)),
+      [model, t('Retardo ↓', 'Delay ↓'), t('Archivo', 'File')], group(['tiny', 'base', 'small', 'i10', vi], m => m.latency + ' ms', mb)),
     memory: card(t('Pico de memoria', 'Peak memory'), n(local('i10', 'wasm').mib!, 1) + ' MiB', 'i10 · WebAssembly',
       cpu + ' · RSS', [model, 'Rust', 'WASM'], dual('mib')),
     caveat: card(t('Mismo modelo', 'Same model'), 'i10', t('Distintos equipos y programas', 'Different hardware and runtimes'),
@@ -104,7 +104,8 @@ export function resultCards(lang: Language) {
         ['Xeon 8259CL', 'WASM', run('wasm', 'speed', 'i10')]].map(([name, value, detail]) => ({ name, value, detail, color: color(tono) }))),
     choice: card(t('¿Cuál elegir?', 'Which one?'), '4 + 1', t('Según tu grabación y tu CPU', 'Match the recording and CPU'),
       'FastEnhancer × Inworld', [model, t('Prioridad', 'Priority'), t('Prueba', 'Test')], [
-        row(ref('tiny'), 'CPU', 'WASM'), row(ref('small'), t('Equilibrio', 'Balance'), 'WASM'),
+        row(ref('tiny'), 'CPU', 'WASM'), row(ref('base'), t('Ligero', 'Light'), 'WASM'),
+        row(ref('small'), t('Equilibrio', 'Balance'), 'WASM'),
         row(tono, t('Ruido y eco', 'Noise and echo'), 'p257'),
         row(teacher, t('Calidad', 'Quality'), 'DNSMOS')]),
   };

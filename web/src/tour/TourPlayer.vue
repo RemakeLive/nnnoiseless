@@ -43,8 +43,8 @@ let url = '';
 let frame = 0;
 const current = computed(() => film.value && active(film.value.cues, time.value));
 const cuts = computed(() => editions.map((id, i) => ({
-  id, name: (es ? ['Principal', 'Corto', 'Reel', 'Técnico', 'Bucle', '10 modelos'] :
-    ['Main', 'Short', 'Reel', 'Technical', 'Loop', '10 models'])[i] + ' · ' + clock(sequence(id).duration),
+  id, name: (es ? ['Principal', 'Corto', 'Reel', 'Técnico', 'Bucle', 'Escuchas'] :
+    ['Main', 'Short', 'Reel', 'Technical', 'Loop', 'Samples'])[i] + ' · ' + clock(sequence(id).duration),
 })));
 const clock = (value: number) => Math.floor(value / 60) + ':' + String(Math.floor(value % 60)).padStart(2, '0');
 const chapters = computed(() => (film.value?.cues ?? []).map(({ id, start }) => {

@@ -26,8 +26,8 @@
   {
     "id": "flagship",
     "seconds": 6,
-    "es": "i10 supera a Inworld en 300 casos.|Y corre unas setenta veces más rápido.",
-    "en": "i10 beats Inworld on 300 clips.|And it runs about seventy times faster."
+    "es": "i10 supera a Inworld en 300 casos.|Y corre unas treinta veces más rápido.",
+    "en": "i10 beats Inworld on 300 clips.|And it runs about thirty times faster."
   },
   {
     "id": "mix",
@@ -62,8 +62,8 @@
   {
     "id": "isolator",
     "seconds": 6,
-    "es": "Por segundo de audio, Inworld necesita unas 20.|i10 se conforma con 0,3.",
-    "en": "Per second of audio, Inworld needs about 20.|i10 settles for 0.3."
+    "es": "Por segundo de audio, Inworld necesita unas ocho.|i10 se conforma con 0,3.",
+    "en": "Per second of audio, Inworld needs about eight.|i10 settles for 0.3."
   },
   {
     "id": "local",

@@ -10,7 +10,7 @@ import evidence from './published.json';
 import { count, format, httpsSource, signed } from './ui';
 
 const { validation, reverberation } = evidence;
-const paired = validation.pairedV9VsVoiceIsolator;
+const paired = validation.pairedI10VsVoiceIsolator;
 const modelName = (row: { id: string; label: string }) => {
   if (row.id === 'input') return t('research.published.input');
   if (row.id === 'vi') return t('research.published.voiceIsolator');
@@ -27,7 +27,7 @@ const speechRows = computed(() => validation.rows.map(row => [
   modelName(row), format(row.mean, 2, ' dB'), format(row.p5, 2, ' dB'), format(row.median, 2, ' dB'),
 ]));
 const echoRows = computed(() => reverberation.rows.map(row => [
-  modelName(row), format(row.tailRms, 5), signed(row.dryGain), format(row.cleanSisdR, 2, ' dB'), count(row.clipped),
+  modelName(row), format(row.tailRms, 5), format(row.cleanSisdR, 2, ' dB'), count(row.clipped),
 ]));
 const speechSource = httpsSource(validation.source);
 const echoSource = httpsSource(reverberation.source);
@@ -71,7 +71,7 @@ const echoSource = httpsSource(reverberation.source);
         <p class="evidence-note">{{ t('research.published.echoNote') }}</p>
         <DataPanel :label="t('research.published.echoScores')">
           <DataTable
-            :headers="[t('research.table.model'), t('research.published.tailRms'), t('research.published.directGain'),
+            :headers="[t('research.table.model'), t('research.published.tailRms'),
               t('research.published.cleanScore'), t('research.table.fullScaleSamples')]"
             :rows="echoRows" :label="t('research.published.echoTable')"
           />

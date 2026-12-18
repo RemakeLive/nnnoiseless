@@ -15,7 +15,7 @@ export function sequence(edition: Edition) {
   const finish = ['demo', 'end'];
   const tech = edition === 'tech';
   const extra = (...ids: string[]) => tech ? ids : [];
-  const models = tech ? tracks.slice(1) : ['tiny', 'small', 'i10'];
+  const models = tracks.slice(1);
   let ids: string[];
   if (edition === 'samples') ids = tracks.slice(1).map(name => 'hear-' + name);
   else if (edition === 'reel') ids = [...open, 'flagship', 'room', 'shortEnd'];

@@ -9,7 +9,7 @@ import { chromium } from 'playwright';
 import axe from 'axe-core';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
-const local = JSON.parse(await readFile(new URL('../src/comparison/bc250.json', import.meta.url), 'utf8'));
+const local = JSON.parse(await readFile(new URL('../src/comparison/xeon.json', import.meta.url), 'utf8'));
 const published = JSON.parse(await readFile(new URL('../src/comparison/published.json', import.meta.url), 'utf8'));
 const sourceModels = JSON.parse(await readFile(new URL('../src/comparison/students.json', import.meta.url), 'utf8'));
 const studio = JSON.parse(await readFile(new URL('../src/comparison/studio.json', import.meta.url), 'utf8'));
@@ -315,9 +315,9 @@ try {
       valid.map(run => run.rtf.toFixed(3) + ' RTF · ' + run.siSdrDb.toFixed(2) + ' dB'));
   }
 
-  for (const [scenario, neighborCount] of [['clean', 2], ['keyboard', 3]]) {
+  for (const scenario of ['clean', 'keyboard']) {
     await condition.selectOption(scenario);
-    // Zoom in on the highest-fidelity point in each local measurement cluster.
+    // Select the highest-fidelity point in each local measurement scenario.
     const runs = local.models.map(m => m.results.find(r => r.scenario === scenario));
     const best = Math.max(...runs.map(r => r.siSdrDb));
     const selectModel = desktop.locator('.plot-option').nth(runs.findIndex(r => r.siSdrDb === best));
@@ -328,24 +328,32 @@ try {
     const readout = await desktop.locator('.plot-readout').innerText();
     assert.ok(readout.startsWith(model + ': '));
     assert.ok(readout.endsWith(best.toFixed(2) + ' dB SI-SDR'));
-    const bounds = await desktop.locator('.plot-loupe').evaluate((loupe) => {
-      const frame = loupe.querySelector('rect').getBBox();
-      return Array.from(loupe.querySelectorAll('.loupe-dot'), node => {
-        const dot = node.getBBox(), t = node.transform.baseVal.getItem(0).matrix;
-        return dot.x + t.e >= frame.x && dot.x + dot.width + t.e <= frame.x + frame.width &&
-          dot.y + t.f >= frame.y + 24 && dot.y + dot.height + t.f <= frame.y + frame.height;
-      });
-    });
-    assert.equal(bounds.length, neighborCount, scenario + ' inset keeps the neighboring points');
-    assert.ok(bounds.every(Boolean), scenario + ' inset contains every marker');
-    assert.ok(await desktop.locator('.tradeoff-svg').evaluate(svg => {
-      const frame = svg.querySelector('.loupe-frame').getBBox();
-      return Array.from(svg.querySelectorAll('.tradeoff-dot:not(.loupe-dot)')).every(dot => {
-        const { e: x, f: y } = dot.transform.baseVal.getItem(0).matrix;
-        return x < frame.x || x > frame.x + frame.width || y < frame.y || y > frame.y + frame.height;
-      });
-    }), scenario + ' inset does not cover the primary plot markers');
+    // The zoom inset only appears when points cluster within 25 px. In the Xeon
+    // measurements the top point is isolated in clean and keyboard, so no inset.
+    assert.equal(await desktop.locator('.plot-loupe').count(), 0, scenario + ' top point has no cluster');
   }
+
+  // The fan scenario does cluster: base and small overlap within 25 px of the
+  // top-fidelity point, so the zoom inset appears with exactly those neighbors.
+  await condition.selectOption('fan');
+  const fanRuns = local.models.map(m => m.results.find(r => r.scenario === 'fan'));
+  const fanBest = Math.max(...fanRuns.map(r => r.siSdrDb));
+  const fanBestIndex = fanRuns.findIndex(r => r.siSdrDb === fanBest);
+  const fanModel = desktop.locator('.plot-option').nth(fanBestIndex);
+  assert.equal(await fanModel.locator('strong').innerText(), 'base');
+  await fanModel.focus();
+  await desktop.keyboard.press('Enter');
+  assert.equal(await fanModel.getAttribute('aria-pressed'), 'true');
+  const bounds = await desktop.locator('.plot-loupe').evaluate((loupe) => {
+    const frame = loupe.querySelector('rect').getBBox();
+    return Array.from(loupe.querySelectorAll('.loupe-dot'), node => {
+      const dot = node.getBBox(), t = node.transform.baseVal.getItem(0).matrix;
+      return dot.x + t.e >= frame.x && dot.x + dot.width + t.e <= frame.x + frame.width &&
+        dot.y + t.f >= frame.y + 24 && dot.y + dot.height + t.f <= frame.y + frame.height;
+    });
+  });
+  assert.equal(bounds.length, 2, 'fan inset keeps the neighboring points');
+  assert.ok(bounds.every(Boolean), 'fan inset contains every marker');
   await desktop.getByText('Exact measurements').click();
   await condition.selectOption('fan');
   assert.equal(await desktop.getByRole('table', { name: 'Detailed local measurements' }).locator('tbody tr').count(), local.models.length);

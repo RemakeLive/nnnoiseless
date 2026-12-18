@@ -40,7 +40,7 @@ try {
   assert.ok(await audio.evaluate(a => a.paused));
   const jump = page.locator('#chapters');
   const range = page.getByLabel('Tour position');
-  assert.equal(Number(await range.getAttribute('max')), 72.5);
+  assert.equal(Number(await range.getAttribute('max')), 77.5);
   assert.equal(await jump.getAttribute('data-value'), 'before');
   await page.getByLabel('Playback speed').selectOption({ label: '1.25×' });
   assert.equal(await audio.evaluate(a => a.playbackRate), 1.25);
@@ -96,7 +96,7 @@ try {
     runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
   })).violations.map(issue => [issue.id, issue.nodes.map(node => node.target)]));
   assert.deepEqual(issues, []);
-  for (const [cut, duration] of [['loop', 72.5], ['short', 52], ['reel', 30], ['tech', 148.5]]) {
+  for (const [cut, duration] of [['loop', 77.5], ['short', 52], ['reel', 30], ['tech', 148.5]]) {
     await page.getByLabel('Edition').selectOption(cut);
     await page.waitForSelector('.film[data-scene=before]');
     assert.equal(Number(await range.getAttribute('max')), duration);

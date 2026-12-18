@@ -12,11 +12,32 @@
         "median": 7.35
       },
       {
-        "id": "v9",
-        "label": "Medium Speech v9",
-        "mean": 18.277,
-        "p5": 13.394,
-        "median": 18.777
+        "id": "tiny",
+        "label": "tiny",
+        "mean": 17.369,
+        "p5": 11.221,
+        "median": 17.824
+      },
+      {
+        "id": "base",
+        "label": "base",
+        "mean": 17.71,
+        "p5": 11.822,
+        "median": 18.1
+      },
+      {
+        "id": "small",
+        "label": "small",
+        "mean": 17.926,
+        "p5": 12.612,
+        "median": 18.29
+      },
+      {
+        "id": "i10",
+        "label": "i10",
+        "mean": 18.377,
+        "p5": 13.023,
+        "median": 18.868
       },
       {
         "id": "vi",
@@ -24,75 +45,69 @@
         "mean": 18.116,
         "p5": 13.425,
         "median": 18.353
-      },
-      {
-        "id": "rts",
-        "label": "RTS",
-        "mean": 17.175,
-        "p5": 12.317,
-        "median": 17.467
-      },
-      {
-        "id": "dry",
-        "label": "Dry",
-        "mean": 16.062,
-        "p5": 11.55,
-        "median": 16.388
       }
     ],
-    "pairedV9VsVoiceIsolator": {
-      "mean": 0.161,
+    "pairedI10VsVoiceIsolator": {
+      "mean": 0.261,
       "ci95": [
-        0.076,
-        0.247
+        0.167,
+        0.356
       ],
-      "wins": 289,
+      "wins": 300,
       "clips": 431
     }
   },
   "reverberation": {
-    "source": "https://github.com/hernan-lc/fastenhancer-students/blob/19170318047a4a26860a0024a7b76313d1b5bcc1/README.md#banco-interno-de-reverberación-140-casos-corpus-v2",
-    "cases": 140,
+    "source": "https://github.com/nglmercer/nnnoiseless/tree/main/docs/benchmarks",
+    "cases": 12,
     "rows": [
       {
-        "id": "input",
-        "label": "Noisy input",
-        "tailRms": 0.00592,
+        "id": "rnnoise",
+        "label": "RNNoise",
+        "tailRms": 0.003192189,
         "dryGain": null,
-        "cleanSisdR": null,
+        "cleanSisdR": 17.84,
         "clipped": 0
       },
       {
-        "id": "v9",
-        "label": "Medium Speech v9",
-        "tailRms": 0.0052,
-        "dryGain": 2.57,
-        "cleanSisdR": 35.99,
+        "id": "tiny",
+        "label": "tiny",
+        "tailRms": 0.000415414,
+        "dryGain": null,
+        "cleanSisdR": 27.5,
+        "clipped": 0
+      },
+      {
+        "id": "base",
+        "label": "base",
+        "tailRms": 0.000140568,
+        "dryGain": null,
+        "cleanSisdR": 33.18,
+        "clipped": 0
+      },
+      {
+        "id": "small",
+        "label": "small",
+        "tailRms": 0.000376048,
+        "dryGain": null,
+        "cleanSisdR": 49.0,
+        "clipped": 0
+      },
+      {
+        "id": "i10",
+        "label": "i10",
+        "tailRms": 3.42e-07,
+        "dryGain": null,
+        "cleanSisdR": 43.83,
         "clipped": 0
       },
       {
         "id": "vi",
         "label": "Voice Isolator (streaming)",
-        "tailRms": 3e-05,
-        "dryGain": 4.84,
-        "cleanSisdR": 27.76,
-        "clipped": 677
-      },
-      {
-        "id": "rts",
-        "label": "RTS",
-        "tailRms": 0.0003,
-        "dryGain": 4.66,
-        "cleanSisdR": 38.56,
-        "clipped": 0
-      },
-      {
-        "id": "dry",
-        "label": "Dry",
-        "tailRms": 0.00011,
-        "dryGain": 9.15,
-        "cleanSisdR": 35.94,
-        "clipped": 47
+        "tailRms": null,
+        "dryGain": null,
+        "cleanSisdR": 26.7,
+        "clipped": 263
       }
     ]
   }

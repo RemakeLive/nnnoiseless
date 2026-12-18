@@ -58,7 +58,7 @@ const chapter = computed(() => {
           <strong>vs.</strong>
           <div class="teacher"><b>Inworld</b>Voice Isolator</div>
         </div>
-        <p>{{ es ? '9 modelos entrenados · 1 maestro' : '9 trained models · 1 teacher' }}</p>
+        <p>{{ es ? '4 estudiantes · 1 referencia' : '4 students · 1 reference' }}</p>
       </div>
       <ScaleDuel v-else-if="id === 'size'" :seconds="seconds" :es="es" :models="duel"/>
       <ProcessingRace v-else-if="id === 'local'" :seconds="seconds" :lang="film.lang" :title="card.title"
