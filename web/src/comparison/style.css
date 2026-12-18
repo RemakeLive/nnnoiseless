@@ -188,12 +188,16 @@ select:hover { background: #f7fae8; }
 .empty-chart { padding: .85rem 0; color: var(--muted); font-size: .85rem; }
 .local-drawers { margin-top: 1rem; }
 
+.evidence-grid { columns: 2 24rem; column-gap: 1rem; margin-top: 1rem; }
+.evidence-grid > * { break-inside: avoid; margin-bottom: 1rem; }
 .evidence-card { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: .85rem; border: 1px solid var(--ink); background: var(--white); padding: clamp(.85rem, 2.4vw, 1.45rem); min-width: 0; }
 .evidence-card h3 { margin-block: .15rem; }
 .evidence-kicker { color: var(--accent-dark); font-size: .66rem; }
 .evidence-card .chart-row, .evidence-card .chart-axis { grid-template-columns: minmax(6.6rem, 9rem) minmax(0, 1fr) minmax(4.1rem, auto); }
 .evidence-note { font-size: .82rem; color: var(--muted); }
 .evidence-card > a { justify-self: start; }
+.evidence-card-continuation { gap: .55rem; }
+.evidence-card-continuation .evidence-subhead { margin: 0; font-size: clamp(1rem, 1.6vw, 1.25rem); letter-spacing: -.03em; font-weight: 800; }
 
 .timing-note { color: var(--muted); font-size: .78rem; margin-bottom: .55rem; }
 .scroll { overflow-x: auto; max-width: 100%; border: 1px solid var(--line); margin-bottom: .65rem; }
@@ -357,8 +361,8 @@ tbody td { font-variant-numeric: tabular-nums; }
 .decisions table { min-width: 0; font-size: .9rem; }
 .decisions th { width: 24%; }
 .decisions :is(th, td) { padding: .8rem; vertical-align: top; }
-#dimensions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1rem; margin: 1rem 0; }
-.dimension { padding: 1rem; border: 1px solid var(--line); background: var(--white); }
+#dimensions { columns: 3 21rem; column-gap: 1rem; margin: 1rem 0; }
+.dimension { break-inside: avoid; margin-bottom: 1rem; padding: 1rem; border: 1px solid var(--line); background: var(--white); }
 .dimension h4 { margin: 0; font-size: 1.05rem; }
 .dimension p { font: .72rem var(--mono); color: var(--muted); margin: .25rem 0 .8rem; }
 .dimension-row { display: grid; align-items: center; grid-template-columns: 6rem 1fr 3.8rem; gap: .35rem; font-size: .77rem; padding: .22rem; }

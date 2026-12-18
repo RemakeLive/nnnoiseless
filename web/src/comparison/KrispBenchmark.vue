@@ -42,14 +42,18 @@ const corpusRows = computed(() => evidence.fullCorpus.rows.map(row => [
       :rows="pauseRows"
       :label="t('research.krisp.pauseTable')"
     />
-    <h4 class="evidence-subhead">{{ t('research.krisp.duoTitle') }}</h4>
+  </article>
+  <article class="evidence-card evidence-card-continuation" aria-labelledby="krisp-duo-title">
+    <h4 id="krisp-duo-title" class="evidence-subhead">{{ t('research.krisp.duoTitle') }}</h4>
     <DataTable
       :headers="[t('research.krisp.model'), t('research.krisp.wer') + low, t('research.krisp.deletions') + low, t('research.krisp.background') + low]"
       :rows="duoRows"
       :label="t('research.krisp.duoTable')"
     />
     <p class="evidence-note">{{ t('research.krisp.duoNote') }}</p>
-    <h4 class="evidence-subhead">{{ t('research.krisp.corpusTitle') }}</h4>
+  </article>
+  <article class="evidence-card evidence-card-continuation" aria-labelledby="krisp-corpus-title">
+    <h4 id="krisp-corpus-title" class="evidence-subhead">{{ t('research.krisp.corpusTitle') }}</h4>
     <DataTable
       :headers="[t('research.krisp.model'), t('research.krisp.overallWer') + low, t('research.krisp.overlapWer') + low, t('research.krisp.background') + low]"
       :rows="corpusRows"
