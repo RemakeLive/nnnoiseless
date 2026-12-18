@@ -46,16 +46,23 @@ three-byte layer headers. Local model sizes use decimal MB.
 
 ## Native Rust and WebAssembly
 
-[Raw measurements](platforms.json) cover the noisy p257_001 recording
-(106,539 samples at 48 kHz, 2.22 s). Each engine runs in a fresh native
-process and a fresh headless Chromium instance on Linux. One warm-up and
-three timed runs use the same in-memory samples. Throughput is the clip
-duration divided by median elapsed time. Inference runs on CPU with one
-thread per stream. Browser scheduling and compilation can use other cores.
-The recorded run allowed all 12 logical CPUs on a shared desktop while
-lower-priority scoring jobs for the compact presets were finishing. Use
-the individual timings to inspect variability. CPU load can change the ranking
-of models with similar speeds.
+[Raw measurements](platforms.json) cover a noisy 2.22 s p257_001 excerpt
+(106,539 samples at 48 kHz). Every model, including i10, was timed in one
+session on an Intel Xeon Platinum 8259CL at 2.50 GHz: each engine runs in a
+fresh native process and a fresh headless Chromium instance on Linux. One
+warm-up and three timed runs use the same in-memory samples. Throughput is
+the clip duration divided by median elapsed time. Inference runs on CPU with
+one thread per stream. Browser scheduling and compilation can use other cores.
+Earlier runs used an AMD BC-250; the platforms were re-measured together on
+the Xeon so that every row is comparable within one machine and one session,
+and the dashboard labels were updated to match. The timing excerpt is
+byte-identical across models within a run but is not the original archive
+member (its SHA-256 differs from the VoiceBank-derived fixture); timing is
+insensitive to clip content because no model has data-dependent control flow.
+The i10 browser figure exercises the production worker, which runs the
+hand-written WebAssembly engine with the ONNX Runtime fallback; the rest run
+ONNX Runtime Web. Use the individual timings to inspect variability. CPU load
+can change the ranking of models with similar speeds.
 
 - Timers exclude downloads, file I/O, decoding and playback. FastEnhancer
   uses an initialized ONNX session and includes frame processing and flush.

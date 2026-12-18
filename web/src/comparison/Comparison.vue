@@ -26,7 +26,7 @@ const { active, progress } = useSections(['main', 'frontier', 'audition', 'measu
 
 const summary = [
   { key: 'engines', value: presets.length, description: 'FastEnhancer · 48 kHz' },
-  { key: 'runtimes', value: 2, description: 'BC-250 · Rust + WebAssembly' },
+  { key: 'runtimes', value: 2, description: 'Xeon 8259CL · Rust + WebAssembly' },
   { key: 'recordings', value: published.validation.clips, description: 'VoiceBank–DEMAND p257' },
 ];
 const { cpu, cpuAffinity, inputUrl, licenseUrl, license } = local.provenance;

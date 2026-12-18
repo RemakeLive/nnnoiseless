@@ -10,7 +10,7 @@ function isBackend(value: string | null): value is Backend {
 export function useSettings() {
   const requested = new URLSearchParams(location.search).get('engine');
   const settings = reactive<Settings>({
-    backend: isBackend(requested) ? requested : 'rnnoise',
+    backend: isBackend(requested) ? requested : 'i10',
     attenuationDb: 0,
     vadThreshold: 0,
     lookahead: 0,

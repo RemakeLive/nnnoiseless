@@ -72,7 +72,7 @@ try {
               if (data.error) reject(new Error(data.error));
               else resolve(data);
             };
-            engine.postMessage({ bytes, samples: input });
+            engine.postMessage({ bytes, samples: input, name: model });
           });
         }
         const ms = [];
