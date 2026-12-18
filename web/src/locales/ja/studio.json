@@ -58,7 +58,6 @@
     "starting": "エンジンを起動中…",
     "decodeFailed": "音声をデコードできませんでした。WAV ファイルをお試しください。",
     "sampleUnavailable": "サンプルを読み込めませんでした。別の音声をお試しください。",
-    "loadingHush": "Hush を読み込み中…",
     "loadingEnhancer": "{engine} と ONNX Runtime を読み込み中…",
     "progress": "処理中 · {progress}",
     "complete": "{elapsed} ms で処理完了 · 実時間の {speed} 倍速",
@@ -69,7 +68,6 @@
     "title": "ノイズ除去",
     "reset": "リセット",
     "engine": "エンジン",
-    "hushDescription": "Hush は自動で読み込まれ、16 kHz で音声を処理します。ファイルは再生時に 48 kHz に戻します。",
     "measured": "Xeon 8259CL · WebAssembly",
     "realtime": "（実時間比）",
     "runtime": "実行環境",
@@ -103,7 +101,6 @@
     "title": "マイクのリアルタイム処理",
     "headphones": "ハウリングを防ぐため、ヘッドホンを着用してください。",
     "speechEstimate": "発話確率",
-    "signalQuality": "信号品質",
     "outputPeak": "出力ピーク",
     "bypass": "ノイズ除去をバイパス",
     "status": {

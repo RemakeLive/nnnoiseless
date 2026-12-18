@@ -1,9 +1,7 @@
 # Backend architecture
 
-The workspace has two crates. The default member `nnnoiseless` provides
-RNNoise, FastEnhancer, and the fixed-plan engine. The private
-[`nnnoiseless-hush`](hush.md) crate depends on it for resampling and the
-shared web bindings. Only the private crate depends on DeepFilterNet from Git.
+The `nnnoiseless` crate provides RNNoise, FastEnhancer, the fixed-plan engine,
+and the WebAssembly bindings.
 
 ## The two levels
 
@@ -11,7 +9,6 @@ shared web bindings. Only the private crate depends on DeepFilterNet from Git.
 
 - `DenoiseState` (RNNoise family, 48 kHz, 480-sample frames) — the original signal path,
   including the pitch analysis the gains depend on.
-- `nnnoiseless_hush::HushDenoiser` (16 kHz, 160-sample frames) — DeepFilterNet-SE weights running on tract.
 
 **Streaming backends** hide the frame geometry behind the [`Stream`] lifecycle: the caller
 pushes chunks of any length and receives audio aligned to the input timeline, delayed by
@@ -57,8 +54,8 @@ fetches weights as static assets.
 
 ## What is deliberately not unified
 
-- RNNoise and Hush keep frame-exact APIs: their consumers (the `nnnoiseless` CLI,
+- RNNoise keeps a frame-exact API because its consumers (the `nnnoiseless` CLI,
   `dasp` integration, the wasm `Denoiser`) are written against frame geometry, and
   buffering adapters would only obscure it.
-- Attenuation limits, VAD thresholds, and L-SNR reporting are backend-specific knobs and
+- Attenuation limits and VAD thresholds are backend-specific knobs and
   stay on the concrete types rather than a lowest-common-denominator trait.

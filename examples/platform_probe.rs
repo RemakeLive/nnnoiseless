@@ -1,19 +1,13 @@
 //! Local benchmark bridge. Each request is an independent 48 kHz mono clip.
 //! Little-endian protocol: u32 sample count, f32 samples. Reply: u64 ns, f32 output.
 use nnnoiseless::{denoise_offline, DenoiseParams, FastEnhancer, FastEnhancerPreset};
-use nnnoiseless_hush::denoise_hush_buffer;
 use std::io::{self, Read, Write};
-use std::{env, fs, path::Path, time::Instant};
+use std::{env, path::Path, time::Instant};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let name = env::args().nth(1).ok_or("expected a model name")?;
     let models = Path::new("web/public/models");
-    let hush = if name == "Hush" {
-        Some(fs::read(models.join("hush.bin"))?)
-    } else {
-        None
-    };
-    let mut student = if name == "RNNoise" || hush.is_some() {
+    let mut student = if name == "RNNoise" {
         None
     } else {
         let preset: FastEnhancerPreset = name.parse()?;
@@ -43,9 +37,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .map(|b| f32::from_le_bytes(*b))
             .collect();
         let start = Instant::now();
-        let output = if let Some(bytes) = &hush {
-            denoise_hush_buffer(&samples, 48000., 0., bytes)?
-        } else if let Some(model) = &mut student {
+        let output = if let Some(model) = &mut student {
             model.reset();
             let mut out = Vec::with_capacity(n + 1024);
             model.process(&samples, &mut out)?;

@@ -15,7 +15,7 @@
   "quadrant": "Punteggio alto e tempo reale",
   "pareto": "Frontiera di Pareto",
   "bandTitle": "Due bande di valutazione.",
-  "bands": "Tutti i motori ricevono audio a 48 kHz. Hush lavora internamente a 16 kHz. Scegli 16 kHz per valutare l’uscita e il riferimento nella stessa banda del parlato.",
+  "bands": "Tutti i motori ricevono audio a 48 kHz. Scegli 16 kHz per valutare l’uscita e il riferimento nella stessa banda del parlato.",
   "howTitle": "Come leggere il grafico.",
   "how": "La linea unisce i modelli per cui migliorare una metrica peggiora l’altra. I punti più grandi indicano modelli più grandi. L’area verde inizia a metà dell’intervallo dei punteggi visualizzati e si estende fino a un secondo di tempo CPU.",
   "platformTitle": "Rust e WebAssembly.",

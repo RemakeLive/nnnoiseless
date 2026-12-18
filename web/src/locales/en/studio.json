@@ -58,7 +58,6 @@
     "starting": "Starting engine…",
     "decodeFailed": "Could not decode audio. Try a WAV file.",
     "sampleUnavailable": "Sample unavailable. Try another voice.",
-    "loadingHush": "Loading Hush…",
     "loadingEnhancer": "Loading {engine} and ONNX Runtime…",
     "progress": "Processing · {progress}",
     "complete": "Processed in {elapsed} ms · {speed}× real time",
@@ -69,7 +68,6 @@
     "title": "Denoising",
     "reset": "Reset",
     "engine": "Engine",
-    "hushDescription": "Hush loads automatically and processes speech at 16 kHz. Files are converted back to 48 kHz for playback.",
     "measured": "Xeon 8259CL · WebAssembly",
     "realtime": "real time",
     "runtime": "Runtime",
@@ -103,7 +101,6 @@
     "title": "Live microphone",
     "headphones": "Wear headphones to avoid feedback.",
     "speechEstimate": "Speech estimate",
-    "signalQuality": "Signal quality",
     "outputPeak": "Output peak",
     "bypass": "Bypass denoising",
     "status": {

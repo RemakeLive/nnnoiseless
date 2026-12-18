@@ -50,13 +50,12 @@ try {
         }
         const input = new Float32Array(await read('input.f32'));
         let render;
-        if (model === 'RNNoise' || model === 'Hush') {
+        if (model === 'RNNoise') {
           const nn = await import('/nnnoiseless.js');
           await nn.default();
-          const bytes = model === 'Hush' ? new Uint8Array(await read('models/hush.bin')) : null;
           render = () => {
             const start = performance.now();
-            const output = bytes ? nn.denoiseHushBuffer(input, 48000, 0, bytes) : nn.denoiseBuffer(input, 48000, 0, 0, 0);
+            const output = nn.denoiseBuffer(input, 48000, 0, 0, 0);
             return { output, elapsed: performance.now() - start };
           };
         } else {

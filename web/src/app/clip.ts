@@ -1,8 +1,8 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
-import { denoiseBuffer, denoiseHushBuffer } from '../pkg/nnnoiseless.js';
+import { denoiseBuffer } from '../pkg/nnnoiseless.js';
 import { errorMessage } from './errors';
 import { isolate } from './isolator';
-import { enhance, modelBytes } from './models';
+import { enhance } from './models';
 import { usePlayback } from './playback';
 import { assets, defaultSeed, rate as sampleRate, renderScene, scenes, type Renderer, type Scene } from './scenes';
 import type { Backend, Clip, Settings } from './types';
@@ -135,13 +135,9 @@ export function useClip(settings: Settings) {
 
     try {
       let elapsed: number;
-      if (backend === 'rnnoise' || backend === 'hush') {
-        const bytes = backend === 'hush' ? await modelBytes(backend) : null;
-        if (signal.aborted) return;
+      if (backend === 'rnnoise') {
         const started = performance.now();
-        denoised.value = bytes
-          ? denoiseHushBuffer(samples, sampleRate, attenuationDb, bytes)
-          : denoiseBuffer(samples, sampleRate, attenuationDb, vadThreshold, lookahead);
+        denoised.value = denoiseBuffer(samples, sampleRate, attenuationDb, vadThreshold, lookahead);
         elapsed = performance.now() - started;
       } else {
         const progress = (percent: number) => {

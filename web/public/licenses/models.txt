@@ -4,8 +4,3 @@ Nine unmodified ONNX exports trained by @nglmercer and released under MIT.
 See FastEnhancer-MIT.txt for the architecture and base weights.
 The distillation teacher was Inworld Voice Isolator (Voice-Isolator-Apache-2.0.txt).
 The teacher is not distributed with this demo.
-
-Hush by Weya AI
-https://huggingface.co/weya-ai/hush/tree/e4ce7721d519438e8c2fa0b1f7cc27e1868fff99
-The original onnx/advanced_dfnet16k_model_best_onnx.tar.gz is served as
-models/hush.bin with identical bytes. See Hush-Apache-2.0.txt.

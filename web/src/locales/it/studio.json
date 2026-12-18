@@ -58,7 +58,6 @@
     "starting": "Avvio del motore…",
     "decodeFailed": "Impossibile decodificare l’audio. Prova un file WAV.",
     "sampleUnavailable": "Esempio non disponibile. Prova un’altra voce.",
-    "loadingHush": "Caricamento di Hush…",
     "loadingEnhancer": "Caricamento di {engine} e ONNX Runtime…",
     "progress": "Elaborazione · {progress}",
     "complete": "Elaborato in {elapsed} ms · {speed}× la velocità in tempo reale",
@@ -69,7 +68,6 @@
     "title": "Riduzione del rumore",
     "reset": "Ripristina",
     "engine": "Motore",
-    "hushDescription": "Hush si carica automaticamente ed elabora il parlato a 16 kHz. I file vengono riconvertiti a 48 kHz per la riproduzione.",
     "measured": "Xeon 8259CL · WebAssembly",
     "realtime": "tempo reale",
     "runtime": "Ambiente di esecuzione",
@@ -103,7 +101,6 @@
     "title": "Microfono in diretta",
     "headphones": "Indossa le cuffie per evitare il feedback acustico.",
     "speechEstimate": "Probabilità di parlato",
-    "signalQuality": "Qualità del segnale",
     "outputPeak": "Picco in uscita",
     "bypass": "Escludi la riduzione del rumore",
     "status": {

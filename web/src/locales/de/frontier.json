@@ -15,7 +15,7 @@
   "quadrant": "Hohe Qualität und Echtzeit",
   "pareto": "Pareto-Front",
   "bandTitle": "Zwei Frequenzbänder für die Bewertung.",
-  "bands": "Alle Engines erhalten Audiodaten mit 48 kHz. Hush arbeitet intern mit 16 kHz. Wähle 16 kHz, um Ausgabe und Referenz im selben Sprachfrequenzband zu bewerten.",
+  "bands": "Alle Engines erhalten Audiodaten mit 48 kHz. Wähle 16 kHz, um Ausgabe und Referenz im selben Sprachfrequenzband zu bewerten.",
   "howTitle": "So liest du das Diagramm.",
   "how": "Die Linie verbindet Modelle, bei denen ein besserer Wert nur auf Kosten des anderen möglich ist. Größere Punkte stehen für größere Modelle. Der grüne Bereich beginnt bei der Mitte der angezeigten Qualitätsskala und endet bei einer Sekunde CPU-Zeit.",
   "platformTitle": "Rust und WebAssembly.",

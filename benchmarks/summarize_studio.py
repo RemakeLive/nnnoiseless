@@ -11,7 +11,7 @@ OUT = ROOT / 'web/src/comparison'
 
 def summarize():
     models = json.loads((OUT / 'students.json').read_text())
-    engines = [m['name'] for m in models if m['name'] != 'Voice Isolator'] + ['Hush', 'dry']
+    engines = [m['name'] for m in models if m['name'] != 'Voice Isolator']
     timings = json.loads((DATA / 'platforms.json').read_text())
     if timings['clip'] != 'p257_001' or timings['rate'] != 48000 or timings['frames'] != 106539:
         raise ValueError('Unexpected timing workload')
@@ -21,7 +21,7 @@ def summarize():
     conditions = None
     for name in engines:
         engine = 'medium-speech-v9' if name == 'v9' else name
-        model = ROOT / 'web/public/models' / ('hush.bin' if name == 'Hush' else engine + '.onnx')
+        model = ROOT / 'web/public/models' / (engine + '.onnx')
         if name == 'RNNoise':
             model = ROOT / 'src/weights.rnn'
         summary['mb'][name] = round(model.stat().st_size / 1e6, 4)

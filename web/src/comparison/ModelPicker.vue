@@ -10,7 +10,7 @@ const options = computed(() => props.models.map(model => ({
   value: model.name, label: model.name, color: color(model), badge: modelSize(model),
   detail: [t('frontier.params', { value: model.params }), t('frontier.speed', { value: speed(model) })].join(' · '),
   keywords: model.name === 'v9' ? 'medium-speech-v9 FastEnhancer' :
-    model.name === 'Voice Isolator' ? 'ONNX CPU' : ['Hush','RNNoise'].includes(model.name) ? '' : 'FastEnhancer',
+    model.name === 'Voice Isolator' ? 'ONNX CPU' : model.name === 'RNNoise' ? '' : 'FastEnhancer',
 })));
 const visible = computed(() => props.models.map(m => m.name).filter(name => !props.hidden.has(name)));
 </script>

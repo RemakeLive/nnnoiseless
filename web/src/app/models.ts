@@ -7,8 +7,8 @@ export const presets = [
 export type Preset = typeof presets[number];
 const downloads = new Map<string, Promise<Uint8Array>>();
 
-export function modelBytes(name: Preset | 'hush') {
-  const file = name === 'hush' ? 'hush.bin' : name + '.onnx';
+export function modelBytes(name: Preset) {
+  const file = name + '.onnx';
   const cached = downloads.get(file);
   if (cached) return cached;
   const pending = fetch(new URL('models/' + file, document.baseURI))

@@ -4,7 +4,7 @@ import { presets } from './models';
 import type { Backend, Settings } from './types';
 
 function isBackend(value: string | null): value is Backend {
-  return value === 'rnnoise' || value === 'hush' || (hasIsolator && value === 'voice-isolator') || presets.some(preset => preset === value);
+  return value === 'rnnoise' || (hasIsolator && value === 'voice-isolator') || presets.some(preset => preset === value);
 }
 
 export function useSettings() {

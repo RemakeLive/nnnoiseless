@@ -7,8 +7,7 @@
 //! and the hand-written engine, which must produce comparable streams to be swappable in
 //! the web runtime.
 //!
-//! RNNoise [`DenoiseState`](crate::DenoiseState) and `nnnoiseless_hush::HushDenoiser`
-//! expose separate frame-level interfaces.
+//! RNNoise [`DenoiseState`](crate::DenoiseState) exposes a separate frame-level interface.
 
 use std::error::Error;
 

@@ -6,7 +6,6 @@ import { enhancerWorker, modelBytes } from './models';
 import type { Settings } from './types';
 
 const RNNOISE_SAMPLE_RATE = 48_000;
-const HUSH_SAMPLE_RATE = 16_000;
 
 // Some browsers expose a smaller global inside AudioWorkletGlobalScope and do
 // not provide TextDecoder there. wasm-bindgen's no-modules glue uses it while
@@ -144,7 +143,7 @@ export function useMicrophone(settings: Settings) {
       active.stream = stream;
 
       const ctx = active.ctx = new AudioContext({
-        sampleRate: backend === 'hush' ? HUSH_SAMPLE_RATE : RNNOISE_SAMPLE_RATE,
+        sampleRate: RNNOISE_SAMPLE_RATE,
       });
       await ctx.resume();
       if (session !== active) return;
@@ -168,13 +167,13 @@ export function useMicrophone(settings: Settings) {
         }
       };
 
-      if (backend === 'rnnoise' || backend === 'hush') {
+      if (backend === 'rnnoise') {
         const wasmBytes = await (await fetch(workletWasmUrl)).arrayBuffer();
         if (session !== active) return;
         const module = await WebAssembly.compile(wasmBytes);
         if (session !== active) return;
         node.port.postMessage({
-          type: 'init', module, backend, modelBytes: bytes,
+          type: 'init', module, backend,
           attenuationDb: settings.attenuationDb, vadThreshold: settings.vadThreshold,
         });
       } else {

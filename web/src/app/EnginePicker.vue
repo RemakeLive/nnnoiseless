@@ -19,10 +19,10 @@ const options = computed(() => {
   const models = hasIsolator ? [...studioModels, localIsolator] : studioModels;
   const engines = models.map(model => {
     const value = studioEngine(model) as Backend;
-    const wasm = value === 'rnnoise' || value === 'hush';
+    const wasm = value === 'rnnoise';
     const family = model.comparisonOnly ? 'ONNX Runtime · CPU' : wasm ? 'WebAssembly' : 'FastEnhancer · ONNX';
     const title = wasm || model.comparisonOnly ? model.name : value;
-    const rate = value === 'hush' ? '16 kHz' : '48 kHz';
+    const rate = '48 kHz';
     return {
       value, order: wasm ? 0 : model.comparisonOnly ? 2 : 1, size: model.mb, color: color(model), badge: modelSize(model),
       label: title + (value === 'i10' ? ' ★' : ''),

@@ -58,7 +58,6 @@
     "starting": "Iniciando o mecanismo…",
     "decodeFailed": "Não foi possível decodificar o áudio. Tente um arquivo WAV.",
     "sampleUnavailable": "Amostra indisponível. Tente outra voz.",
-    "loadingHush": "Carregando Hush…",
     "loadingEnhancer": "Carregando {engine} e ONNX Runtime…",
     "progress": "Processando · {progress}",
     "complete": "Processado em {elapsed} ms · {speed}× em tempo real",
@@ -69,7 +68,6 @@
     "title": "Redução de ruído",
     "reset": "Redefinir",
     "engine": "Mecanismo",
-    "hushDescription": "O Hush carrega automaticamente e processa a fala a 16 kHz. Os arquivos voltam a 48 kHz para a reprodução.",
     "measured": "Xeon 8259CL · WebAssembly",
     "realtime": "tempo real",
     "runtime": "Ambiente de execução",
@@ -103,7 +101,6 @@
     "title": "Microfone ao vivo",
     "headphones": "Use fones de ouvido para evitar microfonia.",
     "speechEstimate": "Probabilidade de fala",
-    "signalQuality": "Qualidade do sinal",
     "outputPeak": "Pico de saída",
     "bypass": "Ignorar redução de ruído",
     "status": {

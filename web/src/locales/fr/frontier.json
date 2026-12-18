@@ -15,7 +15,7 @@
   "quadrant": "Score élevé et temps réel",
   "pareto": "Frontière de Pareto",
   "bandTitle": "Deux bandes d’évaluation.",
-  "bands": "Tous les moteurs reçoivent de l’audio à 48 kHz. Hush fonctionne en interne à 16 kHz. Choisissez 16 kHz pour évaluer la sortie et la référence dans la même bande de fréquences de la parole.",
+  "bands": "Tous les moteurs reçoivent de l’audio à 48 kHz. Choisissez 16 kHz pour évaluer la sortie et la référence dans la même bande de fréquences de la parole.",
   "howTitle": "Comment lire le graphique.",
   "how": "La ligne relie les modèles pour lesquels améliorer un indicateur dégrade l’autre. Les points les plus gros correspondent aux modèles les plus volumineux. La zone verte commence au milieu de la plage de scores affichée et s’arrête à une seconde de temps CPU.",
   "platformTitle": "Rust et WebAssembly.",
