@@ -8,12 +8,12 @@ import wave
 from generate_voices import CACHE, MODEL, RATE, TOKENIZER, WEB, asset, np, ort, render
 
 NAMES = {
-    "es": {"Inworld": "Ín güorld", "i10": "y diez", "CPU": "ce pe u",
+    "es": {"Inworld": "Ín güorld", "large": "larch", "CPU": "ce pe u",
            "431": "cuatrocientas treinta y una", "300": "trescientos", "0,45": "cero coma cuarenta y cinco",
            "0,3": "cero coma tres", "20": "veinte", "44": "cuarenta y cuatro",
-           "233": "doscientos treinta y tres", "small": "esmol", "tiny": "táini", "base": "beis",
+           "233": "doscientos treinta y tres", "base": "beis",
            "Xeon": "Xeón", "Rust": "Rast"},
-    "en": {"i10": "eye ten", "CPU": "C P U", "431": "four hundred and thirty one",
+    "en": {"CPU": "C P U", "431": "four hundred and thirty one",
            "300": "three hundred", "0.45": "zero point four five", "0.3": "zero point three",
            "20": "twenty", "44": "forty four",
            "233": "two hundred and thirty three", "Xeon": "zee on"},

@@ -81,7 +81,7 @@ impl Weights {
         let graph = graph.ok_or_else(|| invalid("missing ONNX graph"))?;
         // Serialized OperatorSetIdProto with empty domain and version 20.
         if ir != Some(10) || opset != Some(&[0x0a, 0, 0x10, 20][..]) {
-            return Err(invalid("expected i10 ONNX IR 10 and opset 20"));
+            return Err(invalid("expected large ONNX IR 10 and opset 20"));
         }
         Self::graph(graph)
     }
@@ -102,7 +102,7 @@ impl Weights {
             }
         }
         if signature != 0x31178e3c472ebc3e {
-            return Err(invalid("unsupported i10 graph signature"));
+            return Err(invalid("unsupported large graph signature"));
         }
         Ok(weights)
     }

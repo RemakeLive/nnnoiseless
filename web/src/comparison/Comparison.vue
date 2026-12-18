@@ -120,7 +120,7 @@ onBeforeUnmount(() => {
     <LabBrand />
     <nav class="flex flex-wrap items-center gap-2 sm:gap-5" :aria-label="t('research.nav.label')">
       <a class="quiet-link" href="#frontier">{{ t('research.nav.research') }}</a>
-      <a class="nav-link" :href="localizedHref('./index.html?engine=i10')"><span>{{ t('research.nav.demo') }}</span> <span aria-hidden="true">↗</span></a>
+      <a class="nav-link" :href="localizedHref('./index.html?engine=large')"><span>{{ t('research.nav.demo') }}</span> <span aria-hidden="true">↗</span></a>
       <MotionButton />
       <LanguagePicker />
     </nav>
@@ -146,7 +146,7 @@ onBeforeUnmount(() => {
       <figure ref="scope" class="scope" aria-labelledby="scope-caption">
         <div class="scope-top flex items-center justify-between gap-2">
           <span class="flex items-center gap-2"><span class="scope-led"></span> <span>{{ t('research.preview.title') }}</span></span>
-          <span class="scope-stamp">i10 · 48 kHz</span>
+          <span class="scope-stamp">large · 48 kHz</span>
         </div>
         <div class="scope-screen">
           <div class="trace-band">
@@ -161,7 +161,7 @@ onBeforeUnmount(() => {
         </div>
         <figcaption id="scope-caption" class="scope-caption">
           <span>{{ t('research.preview.caption') }}</span>
-          <a :href="localizedHref('./index.html?voice=demo&amp;engine=i10')" :aria-label="t('research.preview.openDemo')">
+          <a :href="localizedHref('./index.html?voice=demo&amp;engine=large')" :aria-label="t('research.preview.openDemo')">
             <span>{{ t('research.preview.listen') }}</span> <span aria-hidden="true">↗</span>
           </a>
         </figcaption>
@@ -207,7 +207,7 @@ onBeforeUnmount(() => {
   <footer class="page-wrap footer flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
     <span class="footer-brand">nnnoiseless <span>/</span> <span>{{ t('research.footer.brand') }}</span></span>
     <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
-      <a :href="localizedHref('./index.html?engine=i10')">{{ t('research.footer.tryI10') }}</a>
+      <a :href="localizedHref('./index.html?engine=large')">{{ t('research.footer.tryLarge') }}</a>
       <a href="https://huggingface.co/melser/fastenhancer-students-onnx"><span>{{ t('research.footer.models') }}</span> <span aria-hidden="true">↗</span></a>
       <a href="https://github.com/nglmercer/nnnoiseless">GitHub <span aria-hidden="true">↗</span></a>
     </div>

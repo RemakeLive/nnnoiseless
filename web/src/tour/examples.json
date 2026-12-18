@@ -1,5 +1,5 @@
 {
-  "tiny": [
+  "nano": [
     "Tengo una llamada en cinco minutos.",
     "I have a call in five minutes."
   ],
@@ -7,11 +7,11 @@
     "Me queda poca batería.",
     "My battery is running low."
   ],
-  "small": [
+  "mini": [
     "Te acabo de enviar el archivo.",
     "I just sent you the file."
   ],
-  "i10": [
+  "large": [
     "La calle sigue ahí fuera.",
     "The street is still out there."
   ],

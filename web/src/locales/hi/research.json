@@ -25,7 +25,7 @@
     "original": "मूल",
     "before": "अंग्रेज़ी आवाज़, बोलने के बीच पंखे का शोर",
     "denoised": "कम शोर वाला",
-    "after": "i10 का आउटपुट, शब्दों के बीच कम शोर",
+    "after": "large का आउटपुट, शब्दों के बीच कम शोर",
     "caption": "अंग्रेज़ी · पंखा · +6 dB SNR",
     "openDemo": "सुनने के लिए ऑडियो डेमो खोलें",
     "listen": "सुनें"
@@ -106,7 +106,7 @@
     "speechTitle": "शोर के बीच मूल आवाज़ से मेल",
     "speechMeta": "{count} फ़ाइलें · औसत SI-SDR · ज़्यादा मान बेहतर है",
     "speechChart": "मूल आवाज़ से मेल के प्रकाशित औसत",
-    "speechNote": "i10 ने streaming Voice Isolator पर औसतन {mean} की बढ़त ली (95% अंतराल: {low} से {high} dB)।",
+    "speechNote": "large ने streaming Voice Isolator पर औसतन {mean} की बढ़त ली (95% अंतराल: {low} से {high} dB)।",
     "speechScores": "आवाज़ के स्कोर की तालिका",
     "mean": "औसत",
     "median": "माध्यिका",
@@ -116,7 +116,7 @@
     "echoTitle": "कमरे की बची हुई गूँज",
     "echoMeta": "{count} मामले · देर तक बची गूँज का RMS · कम मान बेहतर है",
     "echoChart": "देर तक बची गूँज का प्रकाशित RMS",
-    "echoNote": "i10 सबसे छोटी मापी गई गूँज छोड़ता है; small साफ़ सिग्नल सबसे अच्छे बचाता है। इस सेट में Voice Isolator की गूँज मापी नहीं गई।",
+    "echoNote": "large सबसे छोटी मापी गई गूँज छोड़ता है; mini साफ़ सिग्नल सबसे अच्छे बचाता है। इस सेट में Voice Isolator की गूँज मापी नहीं गई।",
     "echoScores": "गूँज के स्कोर की तालिका",
     "tailRms": "बची हुई गूँज का RMS",
     "directGain": "सीधी आवाज़ का गेन",
@@ -156,7 +156,7 @@
   "footer": {
     "brand": "शोर कम करने की प्रयोगशाला",
     "models": "मॉडल डाउनलोड करें",
-    "tryI10": "i10 आज़माएँ"
+    "tryLarge": "large आज़माएँ"
   },
   "krisp": {
     "title": "Krisp Voice Isolation बेंचमार्क",

@@ -9,7 +9,7 @@ try {
   await server.listen();
   browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
-  await page.goto(new URL('index.html?voice=demo&engine=i10', server.resolvedUrls.local[0]).href);
+  await page.goto(new URL('index.html?voice=demo&engine=large', server.resolvedUrls.local[0]).href);
   await page.waitForSelector('#download:enabled');
   const target = new URL('../public/preview/', import.meta.url);
   await mkdir(target, { recursive: true });

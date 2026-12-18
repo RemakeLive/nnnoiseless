@@ -25,27 +25,27 @@
   "change": "Différences par rapport à Voice Isolator",
   "speech": {
     "title": "Parole bruitée",
-    "detail": "Sur la parole bruitée, i10 atteint 18,38 dB en moyenne contre 18,12 dB pour Inworld. i10 l’emporte sur 300 des 431 extraits, avec une avance moyenne de 0,261 dB."
+    "detail": "Sur la parole bruitée, large atteint 18,38 dB en moyenne contre 18,12 dB pour Inworld. large l’emporte sur 300 des 431 extraits, avec une avance moyenne de 0,261 dB."
   },
   "echo": {
     "title": "Écho et pauses",
-    "detail": "De tous les modèles testés, i10 laisse la réverbération la plus courte. Le niveau RMS de la réverbération tardive est de 3,42 × 10⁻⁷."
+    "detail": "De tous les modèles testés, large laisse la réverbération la plus courte. Le niveau RMS de la réverbération tardive est de 3,42 × 10⁻⁷."
   },
   "clean": {
     "title": "Parole sans bruit",
-    "detail": "Sur la parole sans bruit, small préserve le mieux la voix d’origine avec un score de 49,0 dB."
+    "detail": "Sur la parole sans bruit, mini préserve le mieux la voix d’origine avec un score de 49,0 dB."
   },
   "live": {
     "title": "Diffusion en direct",
-    "detail": "En Rust, i10 atteint 3,556 fois le temps réel contre 0,051 pour Voice Isolator, soit une vitesse environ 70 fois supérieure. Dans le navigateur, i10 atteint 1,27 fois le temps réel avec WebAssembly. Sa latence est de 14,7 ms."
+    "detail": "En Rust, large atteint 3,556 fois le temps réel contre 0,051 pour Voice Isolator, soit une vitesse environ 70 fois supérieure. Dans le navigateur, large atteint 1,27 fois le temps réel avec WebAssembly. Sa latence est de 14,7 ms."
   },
   "lowPower": {
     "title": "Appareils à faible consommation",
-    "detail": "Sur p257, small atteint 17,93 dB pour moins de 1 Mo, soit 0,45 dB de moins que le modèle i10 et 0,19 dB de moins qu’Inworld. base atteint 17,71 dB et tiny 17,37 dB."
+    "detail": "Sur p257, mini atteint 17,93 dB pour moins de 1 Mo, soit 0,45 dB de moins que le modèle large et 0,19 dB de moins qu’Inworld. base atteint 17,71 dB et nano 17,37 dB."
   },
   "room": {
     "title": "Ambiance naturelle de la pièce",
-    "detail": "En salle, Inworld devance de peu i10 pour la qualité globale estimée. Les deux modèles font jeu égal sur la voix. DNSMOS estime la qualité sans jury d’écoute."
+    "detail": "En salle, Inworld devance de peu large pour la qualité globale estimée. Les deux modèles font jeu égal sur la voix. DNSMOS estime la qualité sans jury d’écoute."
   },
   "measurements": "Comparer chaque mesure",
   "axes": {

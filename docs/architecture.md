@@ -20,7 +20,7 @@ ONNX Runtime.
 use nnnoiseless::{FastEnhancer, FastEnhancerPreset, Stream};
 
 # fn example() -> Result<(), nnnoiseless::FastEnhancerError> {
-let mut stream = FastEnhancer::from_path(FastEnhancerPreset::I10, "weights/i10.onnx")?;
+let mut stream = FastEnhancer::from_path(FastEnhancerPreset::Large, "weights/large.onnx")?;
 let mut output = Vec::new();
 stream.process(&vec![0.0; 1000], &mut output)?; // any chunk length
 stream.finish(&mut output)?;                    // drains exactly the delayed input
@@ -46,8 +46,8 @@ either knowing which backend is behind it.
 ## Preset registry
 
 `FastEnhancerPreset` is the single source of truth for the FastEnhancer Students family:
-twelve pinned models — the nine v1.4.0 exports plus the v1.5.0 speaker-isolation trio
-`i10`, `rb50`, `rc05` — each with its SHA-256, hop, delay, and cache count. The web app
+six pinned models (`nano`, `base`, `mini`, `large`, `rb50`, `rc05`),
+each with its SHA-256, hop, delay, and cache count. The web app
 discovers stream geometry from the ONNX metadata at load time, so no constants are
 duplicated into TypeScript; only the file names list lives there, because the browser
 fetches weights as static assets.

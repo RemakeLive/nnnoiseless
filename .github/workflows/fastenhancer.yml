@@ -65,9 +65,8 @@ jobs:
         run: |
           set -euo pipefail
           python -m pip install numpy==2.5.5 onnxruntime==1.32.0
-          # The duo presets (i10, rb50, rc05) ship in the web bundle, not in the
-          # upstream students checkout; stage them so the oracle renders their fixtures.
-          cp web/public/models/i10.onnx web/public/models/rb50.onnx web/public/models/rc05.onnx upstream-students/weights/
+          # Generate references for the same pinned files the studio loads.
+          cp web/public/models/*.onnx upstream-students/weights/
           python scripts/verify_fastenhancer.py upstream-students fastenhancer-fixtures
           python - <<'PY'
           import os

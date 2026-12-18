@@ -1,14 +1,14 @@
-//! JavaScript bindings for the optional i10 stream.
+//! JavaScript bindings for the optional large stream.
 use super::Engine;
 use wasm_bindgen::prelude::*;
 
-/// A single i10 stream for normalized mono audio at 48 kHz.
+/// A single large stream for normalized mono audio at 48 kHz.
 #[wasm_bindgen]
-pub struct I10Denoiser(Engine);
+pub struct LargeDenoiser(Engine);
 
 #[wasm_bindgen]
-impl I10Denoiser {
-    /// Load the pinned i10 ONNX model from a Uint8Array; the SHA-256 is verified.
+impl LargeDenoiser {
+    /// Load the pinned large ONNX model from a Uint8Array; the SHA-256 is verified.
     #[wasm_bindgen(constructor)]
     pub fn new(model: &[u8]) -> Result<Self, JsError> {
         Ok(Self(Engine::from_bytes_verified(model)?))

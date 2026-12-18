@@ -25,27 +25,27 @@
   "change": "Voice Isolator との違い",
   "speech": {
     "title": "雑音のある音声",
-    "detail": "雑音を含む音声での平均スコアは i10 が 18.38 dB、Inworld が 18.12 dB です。i10 は431件中300件で Inworld を上回り、平均で 0.261 dB の差をつけました。"
+    "detail": "雑音を含む音声での平均スコアは large が 18.38 dB、Inworld が 18.12 dB です。large は431件中300件で Inworld を上回り、平均で 0.261 dB の差をつけました。"
   },
   "echo": {
     "title": "反響と発話の間",
-    "detail": "測定したモデルの中で残響が最も短かったのは i10 です。後期残響の RMS 値は 3.42 × 10⁻⁷ でした。"
+    "detail": "測定したモデルの中で残響が最も短かったのは large です。後期残響の RMS 値は 3.42 × 10⁻⁷ でした。"
   },
   "clean": {
     "title": "雑音のない音声",
-    "detail": "雑音のない音声で元の声を最もよく保ったのは small で、スコアは 49.0 dB でした。"
+    "detail": "雑音のない音声で元の声を最もよく保ったのは mini で、スコアは 49.0 dB でした。"
   },
   "live": {
     "title": "ライブ配信",
-    "detail": "Rust での処理速度は i10 が実時間の3.556倍、Voice Isolator が0.051倍で、i10 が約70倍高速です。ブラウザの WebAssembly では i10 は実時間の1.27倍で処理できます。モデルの遅延は 14.7 ms です。"
+    "detail": "Rust での処理速度は large が実時間の3.556倍、Voice Isolator が0.051倍で、large が約70倍高速です。ブラウザの WebAssembly では large は実時間の1.27倍で処理できます。モデルの遅延は 14.7 ms です。"
   },
   "lowPower": {
     "title": "低消費電力の端末",
-    "detail": "1 MB 未満の small は p257 で 17.93 dB を記録し、i10 を 0.45 dB、Inworld を 0.19 dB 下回りました。base は 17.71 dB、tiny は 17.37 dB です。"
+    "detail": "1 MB 未満の mini は p257 で 17.93 dB を記録し、large を 0.45 dB、Inworld を 0.19 dB 下回りました。base は 17.71 dB、nano は 17.37 dB です。"
   },
   "room": {
     "title": "自然な部屋の響き",
-    "detail": "室内での推定総合音質は Inworld が僅差で i10 を上回り、声の音質は同点です。DNSMOS は聴取試験を行わずに音質を推定します。"
+    "detail": "室内での推定総合音質は Inworld が僅差で large を上回り、声の音質は同点です。DNSMOS は聴取試験を行わずに音質を推定します。"
   },
   "measurements": "測定値を比較",
   "axes": {

@@ -25,27 +25,27 @@
   "change": "Diferencias con Voice Isolator",
   "speech": {
     "title": "Voz con ruido",
-    "detail": "En voz con ruido, i10 supera la media de Inworld: gana en 300 de 431 archivos con una mejora media de 0,261 dB. small se queda a 0,19 dB de Inworld."
+    "detail": "En voz con ruido, large supera la media de Inworld: gana en 300 de 431 archivos con una mejora media de 0,261 dB. mini se queda a 0,19 dB de Inworld."
   },
   "echo": {
     "title": "Eco y pausas",
-    "detail": "i10 deja la cola de eco tardío más corta de las medidas, con 3,4e-7 RMS. El residuo en pausas baja a 0,0011. Ambos son medianas sobre las mismas salas para cada sistema."
+    "detail": "large deja la cola de eco tardío más corta de las medidas, con 3,4e-7 RMS. El residuo en pausas baja a 0,0011. Ambos son medianas sobre las mismas salas para cada sistema."
   },
   "clean": {
     "title": "Voz limpia",
-    "detail": "small conserva mejor la voz original (49,0 dB SI-SDR), por delante de i10 (43,8) e Inworld (26,7). Inworld saturó 263 muestras en la prueba."
+    "detail": "mini conserva mejor la voz original (49,0 dB SI-SDR), por delante de large (43,8) e Inworld (26,7). Inworld saturó 263 muestras en la prueba."
   },
   "live": {
     "title": "Transmisión en directo",
-    "detail": "En el Xeon, cada segundo de audio requiere 19,6 s con Inworld y 0,28 s con i10. El retardo del modelo es de 63 y 14,7 ms, respectivamente."
+    "detail": "En el Xeon, cada segundo de audio requiere 19,6 s con Inworld y 0,28 s con large. El retardo del modelo es de 63 y 14,7 ms, respectivamente."
   },
   "lowPower": {
     "title": "Dispositivos de bajo consumo",
-    "detail": "En p257, small se queda a 0,19 dB de Inworld. base logra 17,71 dB y tiny 17,37 dB. En el Xeon, tiny corre a 23,2× tiempo real de forma nativa."
+    "detail": "En p257, mini se queda a 0,19 dB de Inworld. base logra 17,71 dB y nano 17,37 dB. En el Xeon, nano corre a 23,2× tiempo real de forma nativa."
   },
   "room": {
     "title": "Sonido natural de sala",
-    "detail": "En 48 salas, Inworld lidera en calidad global estimada (2,99). i10 empata su puntuación de voz (3,24) y le sigue de cerca (2,89). DNSMOS estima cómo se percibe la voz sin un panel de oyentes."
+    "detail": "En 48 salas, Inworld lidera en calidad global estimada (2,99). large empata su puntuación de voz (3,24) y le sigue de cerca (2,89). DNSMOS estima cómo se percibe la voz sin un panel de oyentes."
   },
   "measurements": "Comparar las mediciones",
   "axes": {

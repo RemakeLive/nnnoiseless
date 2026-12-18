@@ -16,12 +16,12 @@ export function sequence(edition: Edition) {
   const tech = edition === 'tech';
   const extra = (...ids: string[]) => tech ? ids : [];
   const samples = modelIds.map(id => 'hear-' + id);
-  // 'small' is a narrated scene ID in script.json, independent of the model it features.
+  // 'mini' is a narrated scene ID in script.json, independent of the model it features.
   let ids: string[];
   if (edition === 'samples') ids = samples;
   else if (edition === 'reel') ids = [...open, 'flagship', 'room', 'shortEnd'];
-  else if (edition === 'short') ids = [...open, 'study', 'flagship', 'mix', 'small', 'room', 'local', 'shortEnd'];
-  else ids = [...open, 'study', ...extra('method', 'metric', 'map'), 'flagship', 'mix', ...extra('small', 'compact'),
+  else if (edition === 'short') ids = [...open, 'study', 'flagship', 'mix', 'mini', 'room', 'local', 'shortEnd'];
+  else ids = [...open, 'study', ...extra('method', 'metric', 'map'), 'flagship', 'mix', ...extra('mini', 'compact'),
     ...samples, ...extra('clean'), 'echo', 'room',
     ...extra('isolator'), 'local', 'platform', ...extra('speed', 'latency', 'memory', 'caveat', 'choice'), ...finish];
   return timeline(ids, id => id.startsWith('hear-') ? 2.5 : line(id).seconds);

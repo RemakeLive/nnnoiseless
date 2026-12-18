@@ -25,27 +25,27 @@
   "change": "Differenze rispetto a Voice Isolator",
   "speech": {
     "title": "Parlato con rumore",
-    "detail": "Nel parlato con rumore, i10 raggiunge in media 18,38 dB contro i 18,12 dB di Inworld. i10 prevale in 300 clip su 431, con un vantaggio medio di 0,261 dB."
+    "detail": "Nel parlato con rumore, large raggiunge in media 18,38 dB contro i 18,12 dB di Inworld. large prevale in 300 clip su 431, con un vantaggio medio di 0,261 dB."
   },
   "echo": {
     "title": "Eco e pause",
-    "detail": "Tra i modelli testati, i10 lascia la coda di riverbero più breve. Il livello RMS del riverbero tardivo è di 3,42 × 10⁻⁷."
+    "detail": "Tra i modelli testati, large lascia la coda di riverbero più breve. Il livello RMS del riverbero tardivo è di 3,42 × 10⁻⁷."
   },
   "clean": {
     "title": "Parlato pulito",
-    "detail": "Con un punteggio di 49,0 dB, small conserva meglio di tutti la voce originale nelle registrazioni senza rumore."
+    "detail": "Con un punteggio di 49,0 dB, mini conserva meglio di tutti la voce originale nelle registrazioni senza rumore."
   },
   "live": {
     "title": "Streaming in diretta",
-    "detail": "In Rust, i10 raggiunge 3,556× il tempo reale contro 0,051× di Voice Isolator. È quindi circa 70 volte più veloce. Nel browser con WebAssembly, i10 raggiunge 1,27× il tempo reale. La latenza del modello è di 14,7 ms."
+    "detail": "In Rust, large raggiunge 3,556× il tempo reale contro 0,051× di Voice Isolator. È quindi circa 70 volte più veloce. Nel browser con WebAssembly, large raggiunge 1,27× il tempo reale. La latenza del modello è di 14,7 ms."
   },
   "lowPower": {
     "title": "Dispositivi a basso consumo",
-    "detail": "small occupa meno di 1 MB e su p257 ottiene 17,93 dB, cioè 0,45 dB in meno di i10 e 0,19 dB in meno di Inworld. base raggiunge 17,71 dB e tiny 17,37 dB."
+    "detail": "mini occupa meno di 1 MB e su p257 ottiene 17,93 dB, cioè 0,45 dB in meno di large e 0,19 dB in meno di Inworld. base raggiunge 17,71 dB e nano 17,37 dB."
   },
   "room": {
     "title": "Suono naturale della stanza",
-    "detail": "Nei test in sala, Inworld supera di poco i10 per qualità complessiva stimata. I due modelli sono alla pari sulla voce. DNSMOS stima la qualità senza prove di ascolto."
+    "detail": "Nei test in sala, Inworld supera di poco large per qualità complessiva stimata. I due modelli sono alla pari sulla voce. DNSMOS stima la qualità senza prove di ascolto."
   },
   "measurements": "Confronta ogni misura",
   "axes": {

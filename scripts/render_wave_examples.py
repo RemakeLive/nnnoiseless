@@ -55,7 +55,7 @@ def render(source, lang, model):
     if model == "inworld":
         filtered = isolator.load_model(COUNT, 3).isolate(noisy, block_frames=48)
     else:
-        filtered = enhance(noisy, "tono9" if model == "before" else model)
+        filtered = enhance(noisy, "large" if model == "before" else model)
     pair = np.concatenate([noisy, filtered])
     if len(filtered) != len(voice) or not filtered.any() or not np.isfinite(pair).all() or np.abs(pair).max() >= 1:
         raise ValueError(f"Invalid output for {lang}/{model}, peak {np.max(np.abs(pair))}")

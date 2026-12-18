@@ -5,7 +5,7 @@ import tracks from './tracks.json';
 // every track except the teacher is a student, including the flagship.
 export const [original, ...modelIds] = tracks;
 export const teacher = { id: 'inworld', name: 'Voice Isolator', label: 'Inworld', validationId: 'vi' };
-export const flagship = { id: 'i10', paired: published.validation.pairedI10VsVoiceIsolator };
+export const flagship = { id: 'large', paired: published.validation.pairedLargeVsVoiceIsolator };
 export const studentIds = modelIds.filter(id => id !== teacher.id);
 export const tourTitle = 'FastEnhancer × ' + teacher.label;
 

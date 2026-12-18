@@ -17,7 +17,7 @@ fn main() {
     assert!(runs > 0);
     let read =
         |dir, name: &str| fs::read(PathBuf::from(env::var_os(dir).expect(dir)).join(name)).unwrap();
-    let model = read("FASTENHANCER_MODELS", "i10.onnx");
+    let model = read("FASTENHANCER_MODELS", "large.onnx");
     let bytes = read("ENGINE_FIXTURES", "p257_001.f32");
     let (samples, tail) = bytes.as_chunks::<4>();
     assert!(tail.is_empty());

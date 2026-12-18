@@ -20,7 +20,7 @@ const platform = ref<Platform>(initialPlatform);
 const initialHidden = linkedModel?.name === 'RNNoise' ? [] : ['RNNoise'];
 const hidden = ref(new Set(initialHidden));
 const metric = ref<Metric>('quality');
-const selected = ref(linkedModel?.name ?? 'i10');
+const selected = ref(linkedModel?.name ?? 'large');
 const reference = computed(() => platform.value === 'reference');
 const speech = computed(() => metric.value === 'quality' || metric.value === 'narrow');
 const platformName = computed(() => reference.value ? t('frontier.reference') :
@@ -45,13 +45,13 @@ useQueryState(query => {
   const omitted = query.get('hide');
   const names = omitted ? omitted.split(',') : [];
   hidden.value = new Set(omitted !== null && names.every(name => knownModels.has(name)) ? names : initialHidden);
-  selected.value = query.get('model') || linkedModel?.name || 'i10';
+  selected.value = query.get('model') || linkedModel?.name || 'large';
   selected.value = current.value?.model.name ?? '';
 }, () => ({
   platform: platform.value === initialPlatform ? null : platform.value,
   score: metric.value === 'quality' ? null : metric.value,
   hide: [...hidden.value].join(',') === initialHidden.join(',') ? null : [...hidden.value].join(','),
-  model: selected.value && selected.value !== (linkedModel?.name ?? 'i10') ? selected.value : null,
+  model: selected.value && selected.value !== (linkedModel?.name ?? 'large') ? selected.value : null,
 }));
 
 const engine = computed(() => current.value && studioEngine(current.value.model));
@@ -71,7 +71,7 @@ function setVisible(visible: boolean) {
 
 function resetModels() {
   hidden.value = new Set(initialHidden);
-  selected.value = linkedModel?.name ?? 'i10';
+  selected.value = linkedModel?.name ?? 'large';
 }
 
 function openReference() {

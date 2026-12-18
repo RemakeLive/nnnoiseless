@@ -25,7 +25,7 @@
     "original": "Original",
     "before": "Fala em inglês com ruído de ventilador nas pausas",
     "denoised": "Com redução de ruído",
-    "after": "Saída do i10 com pausas mais silenciosas entre as palavras",
+    "after": "Saída do large com pausas mais silenciosas entre as palavras",
     "caption": "Inglês · Ventilador · +6 dB de SNR",
     "openDemo": "Abra a demonstração de áudio para ouvir",
     "listen": "Ouvir"
@@ -106,7 +106,7 @@
     "speechTitle": "Fidelidade da fala com ruído",
     "speechMeta": "{count} arquivos · SI-SDR médio · quanto maior, melhor",
     "speechChart": "Fidelidade média da fala nos resultados publicados",
-    "speechNote": "O i10 superou o Voice Isolator em streaming em média {mean} (intervalo de 95%: {low} a {high} dB).",
+    "speechNote": "O large superou o Voice Isolator em streaming em média {mean} (intervalo de 95%: {low} a {high} dB).",
     "speechScores": "Tabela de pontuações da fala",
     "mean": "Média",
     "median": "Mediana",
@@ -116,7 +116,7 @@
     "echoTitle": "Eco residual do ambiente",
     "echoMeta": "{count} casos · RMS da cauda tardia · quanto menor, melhor",
     "echoChart": "RMS da cauda tardia divulgado",
-    "echoNote": "O i10 deixa a menor cauda de eco medida; o small preserva melhor o sinal limpo. O eco do Voice Isolator não é reportado neste conjunto.",
+    "echoNote": "O large deixa a menor cauda de eco medida; o mini preserva melhor o sinal limpo. O eco do Voice Isolator não é reportado neste conjunto.",
     "echoScores": "Tabela de pontuações de reverberação",
     "tailRms": "RMS da cauda",
     "directGain": "Ganho da fala direta",
@@ -156,7 +156,7 @@
   "footer": {
     "brand": "Laboratório de redução de ruído",
     "models": "Baixar modelos",
-    "tryI10": "Experimentar i10"
+    "tryLarge": "Experimentar large"
   },
   "krisp": {
     "title": "Benchmark Krisp Voice Isolation",

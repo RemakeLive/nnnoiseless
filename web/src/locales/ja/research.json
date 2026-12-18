@@ -25,7 +25,7 @@
     "original": "元の音声",
     "before": "発話の合間にファンの音が聞こえる英語の音声",
     "denoised": "ノイズ除去後",
-    "after": "i10 で発話の合間のノイズを抑えた音声",
+    "after": "large で発話の合間のノイズを抑えた音声",
     "caption": "英語 · ファン · +6 dB SNR",
     "openDemo": "音声デモを開いて聴く",
     "listen": "聴く"
@@ -106,7 +106,7 @@
     "speechTitle": "雑音のある音声の忠実度",
     "speechMeta": "{count} ファイル · 平均 SI-SDR · 高いほど良い",
     "speechChart": "公開評価での平均音声忠実度",
-    "speechNote": "i10 はストリーミング Voice Isolator を平均 {mean} 上回りました（95% 区間: {low}〜{high} dB）。",
+    "speechNote": "large はストリーミング Voice Isolator を平均 {mean} 上回りました（95% 区間: {low}〜{high} dB）。",
     "speechScores": "音声スコア表",
     "mean": "平均",
     "median": "中央値",
@@ -116,7 +116,7 @@
     "echoTitle": "室内の残留反響",
     "echoMeta": "{count} ケース · 残響末尾の RMS · 低いほど良い",
     "echoChart": "公開された残響末尾の RMS",
-    "echoNote": "i10 は測定中最も短い残響を残し、small はクリーン信号を最もよく保ちます。Voice Isolator の残響はこのセットでは未測定です。",
+    "echoNote": "large は測定中最も短い残響を残し、mini はクリーン信号を最もよく保ちます。Voice Isolator の残響はこのセットでは未測定です。",
     "echoScores": "残響スコア表",
     "tailRms": "残響末尾の RMS",
     "directGain": "直接音声のゲイン",
@@ -156,7 +156,7 @@
   "footer": {
     "brand": "ノイズ除去ラボ",
     "models": "モデルをダウンロード",
-    "tryI10": "i10を試す"
+    "tryLarge": "largeを試す"
   },
   "krisp": {
     "title": "Krisp Voice Isolation ベンチマーク",

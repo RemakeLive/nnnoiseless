@@ -109,7 +109,7 @@ For embedded MP4 tracks, also add the ISO 639-2 language code to
 The [bilingual script](src/tour/script.json) defines whole-second take
 lengths. A vertical bar marks the preferred caption break. The player finds
 a nearby quiet interval in each narration recording. The four-second opening
-uses a 480 ms crossfade to tono9 centered at 2.16 s in the pause between
+uses a 480 ms crossfade to large centered at 2.16 s in the pause between
 questions. The second caption and the switch share that clock. The film then
 compares published model sizes.
 Each square represents one MB. The matrix counts wins out of 431 recordings.
@@ -127,7 +127,7 @@ python -B scripts/import_tour.py /path/to/wavs --narration --studio
 ```
 
 Both commands accept `--lang es --only room` to regenerate one take.
-The studio import runs tono9 offline at 48 kHz, softens noise in pauses
+The studio import runs large offline at 48 kHz, softens noise in pauses
 and fits the audio to the existing cue durations. The opening, model demos
 and matched listening reel bypass this processing. Use `music=off` to
 review the narration without the score.
@@ -142,7 +142,7 @@ whenever the sample, model weights or background change.
 .cache/voice-isolator/venv/bin/python -B scripts/tour_examples.py
 ```
 
-The opening and [eleven model examples](src/tour/examples.json) use Kokoro
+The opening and [five model examples](src/tour/examples.json) use Kokoro
 82M v1.0 with Dora (Spanish, 0.95×) and Heart (US English, 1×). Run the
 first command with [voice dependencies](../scripts/requirements-voices.txt)
 and the second in the local Voice Isolator environment. Both need FFmpeg.
@@ -153,8 +153,8 @@ python -B scripts/kokoro_wave.py /path/to/wavs
 ```
 
 For custom recordings, provide mono WAVs named `es-before-0.wav`,
-`es-before-1.wav`, `es-tono9.wav`, etc. and the corresponding `en-` files.
-Pass IDs such as `before tono9` after the folder to render just those pairs.
+`es-before-1.wav`, `es-large.wav`, etc. and the corresponding `en-` files.
+Pass IDs such as `before large` after the folder to render just those pairs.
 Each FLAC contains the original followed by the aligned filtered output
 (4 seconds per side for the opening and 2.5 seconds for each model).
 The renderer calibrates speech against a fixed fan at −35.5 dBFS RMS.
@@ -284,10 +284,10 @@ and automatic gain control in the microphone constraints.
 RNNoise starts immediately without fetching external model files. Select
 a **FastEnhancer** preset to load it automatically from the site's
 own `models/` directory. The demo reuses each download for the lifetime of the page.
-Use `?engine=i10&voice=es-mx` to open a particular combination.
+Use `?engine=large&voice=es-mx` to open a particular combination.
 
-- Start with **i10** for noisy speech and room echo. Try **base** and
-  **small** on the same recording. **Tiny** is the lightest live option.
+- Start with **large** for noisy speech and room echo. Try **base** and
+  **mini** on the same recording. **nano** is the lightest live option.
 - ONNX Runtime and its WebAssembly module load only for FastEnhancer.
   A dedicated worker keeps the model's state and compensates for its delay
   on files. Live audio uses a bounded queue. If inference cannot keep up,
@@ -309,7 +309,7 @@ The build regenerates both WebAssembly targets, checks Vue templates and
 TypeScript with `vue-tsc`, builds the site, validates all translation
 catalogs and runs a Node smoke test. After compiling WebAssembly,
 run `npm test` to repeat the checks. They verify model SHA-256 digests and
-exercise RNNoise and the i10 engine.
+exercise RNNoise and the large engine.
 
 ## Publish to GitHub Pages
 

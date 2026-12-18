@@ -17,7 +17,7 @@ import init, {
   denoiseBuffer,
   version,
 } from './src/pkg/nnnoiseless.js';
-import initEngine, { I10Denoiser } from './src/pkg-engine/nnnoiseless.js';
+import initEngine, { LargeDenoiser } from './src/pkg-engine/nnnoiseless.js';
 
 const wasmPath = fileURLToPath(new URL('./src/pkg/nnnoiseless_bg.wasm', import.meta.url));
 await init({ module_or_path: await readFile(wasmPath) });
@@ -175,24 +175,24 @@ check('empty input is handled', denoiseBuffer(new Float32Array(0), SAMPLE_RATE, 
 const silence = denoiseBuffer(new Float32Array(48_000), SAMPLE_RATE, 0, 0, 0);
 check('silence stays silent', silence.every((x) => x === 0));
 
-// --- hand-written i10 engine -----------------------------------------------
-// The engine replaces ONNX Runtime Web for the pinned i10 graph. Verify the
+// --- hand-written large engine -----------------------------------------------
+// The engine replaces ONNX Runtime Web for the pinned large graph. Verify the
 // module actually denoises in this runtime, preserves the exact duration
 // through the streaming API, and rejects a corrupted model by its SHA-256 pin.
 
 {
   const engineWasm = fileURLToPath(new URL('./src/pkg-engine/nnnoiseless_bg.wasm', import.meta.url));
   await initEngine({ module_or_path: await readFile(engineWasm) });
-  const model = new Uint8Array(await readFile(new URL('i10.onnx', models)));
+  const model = new Uint8Array(await readFile(new URL('large.onnx', models)));
   let rejected = false;
   try {
-    new I10Denoiser(model.subarray(0, model.length - 8));
+    new LargeDenoiser(model.subarray(0, model.length - 8));
   } catch {
     rejected = true;
   }
   check('engine rejects a corrupted model by its SHA-256 pin', rejected);
 
-  const denoiser = new I10Denoiser(model);
+  const denoiser = new LargeDenoiser(model);
   const input = makeSignal(4).mixed;
   const parts = [];
   // Odd chunks exercise the internal buffering, like the offline worker path.
@@ -208,7 +208,7 @@ check('silence stays silent', silence.every((x) => x === 0));
   const outRms = rms(out);
   check('engine removes a useful amount of noise', db(noisyRms / Math.max(outRms, 1e-12)) > 1, db(noisyRms / Math.max(outRms, 1e-12)).toFixed(1) + ' dB');
 
-  const timed = new I10Denoiser(model);
+  const timed = new LargeDenoiser(model);
   const frame = new Float32Array(320).fill(0.01);
   for (let i = 0; i < 50; i++) timed.push(frame);
   const started = performance.now();

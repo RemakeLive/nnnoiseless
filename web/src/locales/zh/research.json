@@ -25,7 +25,7 @@
     "original": "原始音频",
     "before": "英语语音，停顿时能听到风扇声",
     "denoised": "降噪后",
-    "after": "经 i10 处理后，词语之间更安静",
+    "after": "经 large 处理后，词语之间更安静",
     "caption": "英语 · 风扇声 · +6 dB SNR",
     "openDemo": "打开音频演示试听",
     "listen": "试听"
@@ -106,7 +106,7 @@
     "speechTitle": "带噪语音保真度",
     "speechMeta": "{count} 个文件 · 平均 SI-SDR · 越高越好",
     "speechChart": "公开评估的平均语音保真度",
-    "speechNote": "i10 相对流式 Voice Isolator 平均领先 {mean}（95% 区间：{low} 至 {high} dB）。",
+    "speechNote": "large 相对流式 Voice Isolator 平均领先 {mean}（95% 区间：{low} 至 {high} dB）。",
     "speechScores": "语音得分表",
     "mean": "均值",
     "median": "中位数",
@@ -116,7 +116,7 @@
     "echoTitle": "残余房间回声",
     "echoMeta": "{count} 个用例 · 混响尾段 RMS · 越低越好",
     "echoChart": "已报告的混响尾段 RMS",
-    "echoNote": "i10 留下的实测回声拖尾最短；small 对干净信号的保真最好。此数据集中未测量 Voice Isolator 的回声。",
+    "echoNote": "large 留下的实测回声拖尾最短；mini 对干净信号的保真最好。此数据集中未测量 Voice Isolator 的回声。",
     "echoScores": "混响得分表",
     "tailRms": "尾段 RMS",
     "directGain": "语音直达声增益",
@@ -156,7 +156,7 @@
   "footer": {
     "brand": "降噪实验室",
     "models": "下载模型",
-    "tryI10": "试用 i10"
+    "tryLarge": "试用 large"
   },
   "krisp": {
     "title": "Krisp Voice Isolation 基准测试",

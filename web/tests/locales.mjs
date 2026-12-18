@@ -62,7 +62,7 @@ for (const { id, en, es } of script) {
   assert.ok([...english, ...spanish].every(part => part.trim()), id);
 }
 const flagship = script.find(cue => cue.id === 'flagship');
-for (const text of [flagship.en, flagship.es]) assert.match(text, /i10.*300/);
+for (const text of [flagship.en, flagship.es]) assert.match(text, /large.*300/);
 const examples = JSON.parse(await readFile(new URL('examples.json', tour)));
 const [original, ...models] = JSON.parse(await readFile(new URL('tracks.json', tour)));
 assert.equal(original, 'original');
@@ -84,7 +84,7 @@ for (const file of files) {
   assert.ok(!['en', 'es', 'off', 'all', 'voice'].includes(code));
   const lines = JSON.parse(await readFile(new URL('subtitles/' + file, tour)));
   assert.deepEqual(Object.keys(lines).sort(), Object.keys(captions).sort(), file);
-  assert.match(lines.flagship, /i10.*300/, file);
+  assert.match(lines.flagship, /large.*300/, file);
   // A translation can supply whole scenes or match the narration's cue breaks throughout.
   const segmented = Object.values(lines).some(line => line.includes('|'));
   for (const [id, source] of Object.entries(captions)) {

@@ -243,7 +243,7 @@ impl Deconv {
     }
 }
 
-/// Low-level i10 inference for callers that manage the raw delay themselves.
+/// Low-level large inference for callers that manage the raw delay themselves.
 ///
 /// One instance per stream. For arbitrary chunks and aligned output use
 /// [`super::Engine`].
@@ -268,7 +268,7 @@ pub struct FrameEngine {
 }
 
 impl FrameEngine {
-    /// Read a trusted i10 ONNX file and start with zero caches.
+    /// Read a trusted large ONNX file and start with zero caches.
     pub fn from_path(path: impl AsRef<Path>) -> io::Result<Self> {
         Self::from_bytes(&std::fs::read(path)?)
     }
