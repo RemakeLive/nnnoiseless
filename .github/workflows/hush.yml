@@ -22,7 +22,7 @@ jobs:
     name: Rust Hush tests
     runs-on: ubuntu-latest
     env:
-      HUSH_MODEL: ./models/hush.tar.gz
+      HUSH_MODEL: ${{ github.workspace }}/models/hush.tar.gz
     steps:
       - uses: actions/checkout@v4
 
@@ -44,6 +44,9 @@ jobs:
           curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/0xtlt/forge/main/install.sh | sh -s -- --version v0.2.2
           echo "$HOME/.forge/bin" >> "$GITHUB_PATH"
 
+      - name: Verify the standalone nnnoiseless package
+        run: cargo package --locked -p nnnoiseless
+
       - name: Download and verify Hush model
         shell: bash
         run: |
@@ -54,19 +57,19 @@ jobs:
           echo "$HUSH_MODEL_SHA256  $HUSH_MODEL" | sha256sum --check --strict
 
       - name: Check formatting
-        run: cargo fmt --check
+        run: cargo fmt --all --check
 
       - name: Check clippy
         shell: bash
         run: |
           BUILDER=cargo; command -v forge >/dev/null 2>&1 && BUILDER=forge
-          $BUILDER clippy --features hush -- -D warnings
+          $BUILDER clippy --workspace -- -D warnings
 
       - name: Run Hush tests
         shell: bash
         run: |
           BUILDER=cargo; command -v forge >/dev/null 2>&1 && BUILDER=forge
-          $BUILDER test --features hush
+          $BUILDER test --workspace
 
   wasm:
     name: WASM and TypeScript build

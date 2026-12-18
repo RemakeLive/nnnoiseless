@@ -1,8 +1,6 @@
-#![cfg(feature = "hush")]
-
 use std::env;
 
-use nnnoiseless::{HushDenoiser, HushModel, HUSH_FRAME_SIZE, HUSH_SAMPLE_RATE};
+use nnnoiseless_hush::{HushDenoiser, HushModel, HUSH_FRAME_SIZE, HUSH_SAMPLE_RATE};
 
 fn model_path() -> Option<String> {
     env::var("HUSH_MODEL").ok().filter(|path| !path.is_empty())

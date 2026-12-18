@@ -27,8 +27,6 @@ pub mod engine;
 #[cfg(all(feature = "fastenhancer", not(target_arch = "wasm32")))]
 mod fastenhancer;
 mod features;
-#[cfg(feature = "hush")]
-mod hush;
 mod multi;
 mod params;
 mod pitch;
@@ -45,11 +43,6 @@ pub use fastenhancer::{
     FastEnhancer, FastEnhancerError, FastEnhancerPreset, FASTENHANCER_SAMPLE_RATE,
 };
 pub use features::DenoiseFeatures;
-#[cfg(feature = "hush")]
-pub use hush::{
-    denoise_hush_buffer, HushDenoiser, HushError, HushModel, HUSH_ALGORITHMIC_LATENCY_SAMPLES,
-    HUSH_FRAME_SIZE, HUSH_LATENCY_SAMPLES, HUSH_SAMPLE_RATE, HUSH_SYNTHESIS_DELAY_SAMPLES,
-};
 pub use multi::{ChannelLink, MultiDenoiser};
 pub use params::DenoiseParams;
 pub use resample::Resampler;

@@ -1,9 +1,7 @@
-#![cfg(feature = "hush")]
-
 use std::env;
 use std::fs;
 
-use nnnoiseless::{
+use nnnoiseless_hush::{
     denoise_hush_buffer, HushModel, HUSH_FRAME_SIZE, HUSH_SAMPLE_RATE, HUSH_SYNTHESIS_DELAY_SAMPLES,
 };
 

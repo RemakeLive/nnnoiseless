@@ -2,9 +2,11 @@
 //!
 //! Hush is a different model family from the built-in RNNoise path. It runs at
 //! 16 kHz, consumes 160-sample (10 ms) frames, and uses the DeepFilterNet
-//! encoder, ERB mask decoder, and complex deep-filter decoder. This module
-//! deliberately keeps that model behind an opt-in feature and a separate API;
-//! Hush weights cannot be loaded by [`crate::RnnModel`].
+//! encoder, ERB mask decoder, and complex deep-filter decoder. Hush weights
+//! cannot be loaded by [`nnnoiseless::RnnModel`].
+
+#[cfg(feature = "wasm")]
+mod wasm;
 
 use std::fmt;
 use std::path::Path;
@@ -325,7 +327,7 @@ pub fn denoise_hush_buffer(
     let at_16k = if (rate - HUSH_SAMPLE_RATE as f64).abs() < f64::EPSILON {
         samples.to_vec()
     } else {
-        let mut resampler = crate::Resampler::new(rate, HUSH_SAMPLE_RATE as f64, 1);
+        let mut resampler = nnnoiseless::Resampler::new(rate, HUSH_SAMPLE_RATE as f64, 1);
         let mut converted = Vec::with_capacity(
             (samples.len() as f64 * HUSH_SAMPLE_RATE as f64 / rate) as usize + 64,
         );
@@ -388,7 +390,7 @@ pub fn denoise_hush_buffer(
     let mut result = if (rate - HUSH_SAMPLE_RATE as f64).abs() < f64::EPSILON {
         enhanced
     } else {
-        let mut resampler = crate::Resampler::new(HUSH_SAMPLE_RATE as f64, rate, 1);
+        let mut resampler = nnnoiseless::Resampler::new(HUSH_SAMPLE_RATE as f64, rate, 1);
         let mut converted = Vec::with_capacity(samples.len() + 64);
         resampler.process(&enhanced, &mut converted);
         resampler.flush(&mut converted);
