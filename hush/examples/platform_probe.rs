@@ -1,8 +1,7 @@
 //! Local benchmark bridge. Each request is an independent 48 kHz mono clip.
 //! Little-endian protocol: u32 sample count, f32 samples. Reply: u64 ns, f32 output.
-use nnnoiseless::{
-    denoise_hush_buffer, denoise_offline, DenoiseParams, FastEnhancer, FastEnhancerPreset,
-};
+use nnnoiseless::{denoise_offline, DenoiseParams, FastEnhancer, FastEnhancerPreset};
+use nnnoiseless_hush::denoise_hush_buffer;
 use std::io::{self, Read, Write};
 use std::{env, fs, path::Path, time::Instant};
 
@@ -38,8 +37,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut bytes = vec![0; n * 4];
         reader.read_exact(&mut bytes)?;
         let samples: Vec<f32> = bytes
-            .chunks_exact(4)
-            .map(|b| f32::from_le_bytes(b.try_into().unwrap()))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| f32::from_le_bytes(*b))
             .collect();
         let start = Instant::now();
         let output = if let Some(bytes) = &hush {
@@ -61,7 +62,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if output.len() != n || !output.iter().all(|x| x.is_finite()) {
             return Err("invalid model output".into());
         }
-        for (chunk, sample) in bytes.chunks_exact_mut(4).zip(output) {
+        for (chunk, sample) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(output) {
             chunk.copy_from_slice(&sample.to_le_bytes());
         }
         writer.write_all(&ns.to_le_bytes())?;

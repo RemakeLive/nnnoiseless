@@ -2,13 +2,13 @@
 //!
 //! ```text
 //! HUSH_MODEL=/path/to/advanced_dfnet16k_model_best_onnx.tar.gz \
-//!   cargo bench --features hush --bench hush
+//!   cargo bench -p nnnoiseless-hush --bench hush
 //! ```
 
 use std::env;
 use std::time::{Duration, Instant};
 
-use nnnoiseless::{HushModel, HUSH_FRAME_SIZE, HUSH_SAMPLE_RATE};
+use nnnoiseless_hush::{HushModel, HUSH_FRAME_SIZE, HUSH_SAMPLE_RATE};
 
 const SECONDS: usize = 20;
 
@@ -59,7 +59,7 @@ fn main() {
 
     let mut warmup = model.denoiser().expect("Hush runtime should initialize");
     let mut output = vec![0.0f32; HUSH_FRAME_SIZE];
-    for frame in input.chunks_exact(HUSH_FRAME_SIZE).take(20) {
+    for frame in input.as_chunks::<HUSH_FRAME_SIZE>().0.iter().take(20) {
         warmup
             .process_frame(&mut output, frame)
             .expect("Hush warmup frame should process");
@@ -67,7 +67,7 @@ fn main() {
 
     let elapsed = best_of(3, || {
         let mut denoiser = model.denoiser().expect("Hush runtime should initialize");
-        for frame in input.chunks_exact(HUSH_FRAME_SIZE) {
+        for frame in input.as_chunks::<HUSH_FRAME_SIZE>().0 {
             denoiser
                 .process_frame(&mut output, frame)
                 .expect("Hush frame should process");

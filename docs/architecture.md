@@ -1,8 +1,9 @@
 # Backend architecture
 
-This crate hosts several independent denoise backends behind one facade. They differ in
-sample rate, frame geometry, and runtime requirements, so the crate keeps two levels of
-API rather than forcing everything into one shape.
+The workspace has two crates. The default member `nnnoiseless` provides
+RNNoise, FastEnhancer, and the fixed-plan engine. The private
+[`nnnoiseless-hush`](hush.md) crate depends on it for resampling and the
+shared web bindings. Only the private crate depends on DeepFilterNet from Git.
 
 ## The two levels
 
@@ -10,7 +11,7 @@ API rather than forcing everything into one shape.
 
 - `DenoiseState` (RNNoise family, 48 kHz, 480-sample frames) — the original signal path,
   including the pitch analysis the gains depend on.
-- `HushDenoiser` (16 kHz, 160-sample frames) — DeepFilterNet-SE weights running on tract.
+- `nnnoiseless_hush::HushDenoiser` (16 kHz, 160-sample frames) — DeepFilterNet-SE weights running on tract.
 
 **Streaming backends** hide the frame geometry behind the [`Stream`] lifecycle: the caller
 pushes chunks of any length and receives audio aligned to the input timeline, delayed by

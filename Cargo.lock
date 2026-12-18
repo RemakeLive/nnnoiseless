@@ -995,13 +995,24 @@ dependencies = [
  "clap",
  "cpal",
  "dasp",
+ "hound",
+ "ort",
+ "realfft",
+ "sha2",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "nnnoiseless-hush"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "clap",
  "deep_filter",
  "getrandom",
  "hound",
  "ndarray 0.15.6",
- "ort",
- "realfft",
- "sha2",
+ "nnnoiseless",
  "wasm-bindgen",
 ]
 

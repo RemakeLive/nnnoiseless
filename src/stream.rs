@@ -7,9 +7,8 @@
 //! and the hand-written engine, which must produce comparable streams to be swappable in
 //! the web runtime.
 //!
-//! Backends with frame-exact low-level APIs (RNNoise [`DenoiseState`](crate::DenoiseState),
-//! [`HushDenoiser`](crate::HushDenoiser)) expose their own specialized interfaces and are
-//! not part of this abstraction; nothing is taken away from them.
+//! RNNoise [`DenoiseState`](crate::DenoiseState) and `nnnoiseless_hush::HushDenoiser`
+//! expose separate frame-level interfaces.
 
 use std::error::Error;
 

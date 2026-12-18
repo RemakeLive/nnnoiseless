@@ -76,7 +76,7 @@ can change the ranking of models with similar speeds.
   browser render of the timing clip to Rust and reject a length mismatch,
   nonfinite samples or peak absolute error of 0.001 or more on normalized PCM.
 - Algorithmic delays are model specifications, rounded to milliseconds.
-  [Hush](../../src/hush.rs) reports 20 ms algorithmic delay and compensates
+  [Hush](../../hush/src/lib.rs) reports 20 ms algorithmic delay and compensates
   a 10 ms synthesis offset. Timing one clip cannot predict microphone latency
   or guarantee uninterrupted real-time operation. Repeat on the target device.
 
@@ -159,7 +159,7 @@ git -C "$work/students" checkout ce43457df4972d99a1b379c1e97b5c6000712c89
 curl -fL https://www.kaggle.com/api/v1/datasets/download/quanninhhoang/voicebank-demand -o "$work/test.zip"
 curl -fL https://raw.githubusercontent.com/microsoft/DNS-Challenge/785ab12275d5cf9341c5e946b0eee9f8825ece3b/DNSMOS/DNSMOS/sig_bak_ovr.onnx -o "$work/dns.onnx"
 cargo build --locked --release --manifest-path benchmarks/Cargo.toml
-cargo build --release --locked --features hush,fastenhancer --example platform_probe
+cargo build --release --locked -p nnnoiseless-hush --features fastenhancer --example platform_probe
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 export ORT_DYLIB_PATH="$(python -c 'import onnxruntime as ort, pathlib; print(next((pathlib.Path(ort.__file__).parent / "capi").glob("libonnxruntime.so.*")))')"
 for model in tono9 sala75 mix90 medium-speech-v9 rts dry small base tiny RNNoise Hush; do

@@ -2,7 +2,7 @@
 
 [Documentation index](README.md)
 
-The crate provides a Hush backend built on the released DeepFilterNet 0.5.3
+The private workspace crate `nnnoiseless-hush` provides a Hush backend built on the released DeepFilterNet 0.5.3
 Tract runtime. It loads Hush's `advanced_dfnet16k_model_best_onnx.tar.gz`
 bundle at runtime and keeps the existing RNNoise path unchanged. Hush accepts
 normalized mono `f32` samples at 16 kHz in 160-sample frames, while the
@@ -13,12 +13,12 @@ complete-buffer adapters.
 
 ## Use Hush from Rust
 
-Enable the Cargo feature `hush` and pass the original model archive to
+Use `nnnoiseless-hush` from the local `hush/` directory and pass the archive to
 `HushModel::from_path`. The [pinned artifact][bundle] and SHA-256 below
 are the ones used in this repository’s CI.
 
 ```rust
-use nnnoiseless::{HushModel, HUSH_FRAME_SIZE};
+use nnnoiseless_hush::{HushModel, HUSH_FRAME_SIZE};
 
 let model = HushModel::from_path("advanced_dfnet16k_model_best_onnx.tar.gz")?;
 let mut hush = model.denoiser()?;
@@ -28,22 +28,39 @@ let lsnr_db = hush.process_frame(&mut output, &input)?;
 # let _ = lsnr_db;
 ```
 
+## Run the Hush CLI
+
+The root package still builds the regular `nnnoiseless` CLI. The separate
+Hush CLI reads a mono 16-bit PCM WAV and writes a new file at the input
+sample rate. From the workspace root, run
+
+```bash
+cargo run --release -p nnnoiseless-hush -- web/public/models/hush.bin input.wav output.wav
+```
+
 ## Verify and benchmark
 
-Download the [pinned Hush archive][bundle] before running integration tests.
+Use the bundled `web/public/models/hush.bin` or download the [pinned Hush archive][bundle].
 For the linked archive, the expected SHA-256 is
 `45632ccaa82b71bb743d6caa7c78e983fe2f2790a3af7f6ec48e6ed7ba085df6`.
 Set `HUSH_MODEL` to its local path. Without it, model-dependent tests skip
 their inference checks.
 
 ```bash
-HUSH_MODEL=/path/to/advanced_dfnet16k_model_best_onnx.tar.gz \
-  cargo test --features hush --test hush
-HUSH_MODEL=/path/to/advanced_dfnet16k_model_best_onnx.tar.gz \
-  cargo bench --features hush --bench hush
+HUSH_MODEL="$PWD/web/public/models/hush.bin" \
+  cargo test -p nnnoiseless-hush
+HUSH_MODEL="$PWD/web/public/models/hush.bin" \
+  cargo bench -p nnnoiseless-hush --bench hush
 ```
 
 ## Use Hush in the browser
+
+The web and worklet builds use the Hush crate's `wasm` feature, which also
+enables the RNNoise bindings. To build the combined web module directly, run
+
+```bash
+wasm-pack build hush --target web --out-name nnnoiseless --out-dir ../web/src/pkg --no-default-features --features wasm
+```
 
 Select Hush in the [audio demo](../web/README.md#engines) to load
 the pinned archive automatically from `models/hush.bin`.
