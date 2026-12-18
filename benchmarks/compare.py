@@ -29,9 +29,10 @@ DATASET_URL = (
 DATASET_SHA = "fd11276386797f22ccd59b7e6e438fea37681795e08e767d85c2d069fe8ddeb6"
 RELEASE_URL = "https://github.com/nglmercer/nnnoiseless/releases/tag/fastenhancer-students-48k-v1"
 STUDENT_SHA = {
-    "medium-speech-v9": "215aa4308321ffb2d5beb08320df4e6b2570033dd9b52b7f80fd666d812da315",
-    "rts": "f91f3c61167415a5db5421b0147489c473f0730e810349aeec8115cd6f4968d5",
-    "dry": "d35280a6c1aca6b7f89d97df8a2db44acdd15dde39bf7921b05d74f733003660",
+    "tiny": "e1cbd1ee493dd5ee3a2168925b197769d8a287cc5bfd403a1961bf92769af81e",
+    "base": "1875884b9643d5e41024cd108cf180a6223e7a499d3252f03fd9afa9d8ea703d",
+    "small": "02986810bd4ecfa0b1faf3d69cf874739068ab8579f6e8ebf0671cd102f0bf86",
+    "i10": "1eefebfee4f1f2ce1c8227649d2f4b2873e61323b7c03128cf44762cad828000",
 }
 NATIVE_SHA = "e6de5fbfadf7ec91d1b24d6a6ccfd0290cb4d8bf555c5eab3ce41506f67a58b1"
 CLIPS = ("1272-128104-0000", "1272-128104-0001", "1272-128104-0002", "1272-128104-0003")
@@ -160,13 +161,11 @@ def student(graph: Path, id_: str) -> TimedModel:
     opts.intra_op_num_threads = opts.inter_op_num_threads = SINGLE_THREAD
     session = ort.InferenceSession(str(graph), opts, providers=["CPUExecutionProvider"])
     ins, outs = session.get_inputs(), session.get_outputs()
-    if len(ins) != 7 or len(outs) != 7:
-        raise ValueError("expected waveform plus six state tensors")
+    if len(ins) < 2 or len(ins) != len(outs):
+        raise ValueError("expected waveform plus matching state tensors")
     if any(a.type != "tensor(float)" or a.shape != b.shape for a, b in zip(ins, outs)):
         raise ValueError("input/output state ABI mismatch")
     hop, delay = ins[0].shape[1], ins[1].shape[1]
-    if (hop, delay) != (320, 704):
-        raise ValueError("unrecognized FastEnhancer export")
     keys = [value.name for value in ins]
     zeros = [np.zeros(value.shape, dtype=np.float32) for value in ins[1:]]
 

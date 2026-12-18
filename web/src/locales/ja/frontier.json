@@ -10,7 +10,7 @@
   "intro": "左上に近い点ほど、少ない処理時間で高いスコアを得られます。",
   "runtime": "CPU と実行環境",
   "score": "品質指標",
-  "decisionLabel": "FastEnhancer と Inworld Inworld Voice Isolator の選び方",
+  "decisionLabel": "FastEnhancer と Inworld Voice Isolator の選び方",
   "reference": "Xeon · 参考値",
   "quadrant": "高スコア・リアルタイム",
   "pareto": "パレートフロンティア",
@@ -25,27 +25,27 @@
   "change": "Voice Isolator との違い",
   "speech": {
     "title": "雑音のある音声",
-    "detail": "雑音下の音声では tono9、sala75、mix90、v9 が Inworld の平均を上回ります。tono9 は431件中278件で優れ、平均差は +0.207 dB です。"
+    "detail": "雑音を含む音声での平均スコアは i10 が 18.38 dB、Inworld が 18.12 dB です。i10 は431件中300件で Inworld を上回り、平均で 0.261 dB の差をつけました。"
   },
   "echo": {
     "title": "反響と発話の間",
-    "detail": "RMS で測定すると、tono9 は残留反響を 68%、発話の合間のノイズを 59% 抑えました。 別の140件の試験では dry は rts より後期残響が少ない一方、クリップしたサンプルは47個で、rts は0個でした。 別の140件の試験では dry は rts より後期残響が少ない一方、クリップしたサンプルは47個で、rts は0個でした。"
+    "detail": "測定したモデルの中で残響が最も短かったのは i10 です。後期残響の RMS 値は 3.42 × 10⁻⁷ でした。"
   },
   "clean": {
     "title": "雑音のない音声",
-    "detail": "tono9 は元の声をよりよく保持しました（39.5 dB 対 26.7 dB）。テストでクリッピングしたサンプル数は 0 点対 263 点でした。"
+    "detail": "雑音のない音声で元の声を最もよく保ったのは small で、スコアは 49.0 dB でした。"
   },
   "live": {
     "title": "ライブ配信",
-    "detail": "Xeon で1秒の音声を処理するのに Inworld は 8.33 秒、tono9 は 0.40 秒かかります。モデルの遅延はそれぞれ 63 ms と 21 ms です。"
+    "detail": "Rust での処理速度は i10 が実時間の3.556倍、Voice Isolator が0.051倍で、i10 が約70倍高速です。ブラウザの WebAssembly では i10 は実時間の1.27倍で処理できます。モデルの遅延は 14.7 ms です。"
   },
   "lowPower": {
     "title": "低消費電力の端末",
-    "detail": "p257 では small が Inworld を 0.19 dB 下回ります。base は 17.71 dB、tiny は 17.37 dB。Xeon で tiny は 0.14 MB で実時間の21.5倍です。"
+    "detail": "1 MB 未満の small は p257 で 17.93 dB を記録し、i10 を 0.45 dB、Inworld を 0.19 dB 下回りました。base は 17.71 dB、tiny は 17.37 dB です。"
   },
   "room": {
     "title": "自然な部屋の響き",
-    "detail": "48室の推定総合品質では Inworld が最高の 2.99 で、rts が 2.74 で続きます。DNSMOS は聴取試験を行わずに品質を推定します。"
+    "detail": "室内での推定総合音質は Inworld が僅差で i10 を上回り、声の音質は同点です。DNSMOS は聴取試験を行わずに音質を推定します。"
   },
   "measurements": "測定値を比較",
   "axes": {
@@ -64,7 +64,7 @@
   "onFrontier": "パレートフロンティア上",
   "offFrontier": "パレートフロンティア外",
   "files": "VoiceBank–DEMAND p257 · 431 ファイル",
-  "referenceFiles": "VoiceBank–DEMAND p257 · 431 ファイル · 公開 6 モデル + ローカル 4 モデル",
+  "referenceFiles": "VoiceBank–DEMAND p257 · 431 ファイル · 公開データとローカル測定値",
   "publishedRooms": "公開 · 48 室",
   "localRooms": "ローカル · 12 室をシミュレーション",
   "xeon": "Xeon 8259CL · RNNoise の速度は推定値",

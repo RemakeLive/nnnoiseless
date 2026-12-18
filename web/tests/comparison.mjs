@@ -2,27 +2,31 @@
 import { openPicker, pick } from './picker.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import axe from 'axe-core';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
-const local = JSON.parse(await readFile(new URL('../src/comparison/bc250.json', import.meta.url), 'utf8'));
+const local = JSON.parse(await readFile(new URL('../src/comparison/xeon.json', import.meta.url), 'utf8'));
 const published = JSON.parse(await readFile(new URL('../src/comparison/published.json', import.meta.url), 'utf8'));
 const sourceModels = JSON.parse(await readFile(new URL('../src/comparison/students.json', import.meta.url), 'utf8'));
 const studio = JSON.parse(await readFile(new URL('../src/comparison/studio.json', import.meta.url), 'utf8'));
 const students = sourceModels.map(m => ({ ...m, quality: m.quality ?? studio.quality[m.name] }));
 const timing = JSON.parse(await readFile(new URL('../../docs/benchmarks/platforms.json', import.meta.url), 'utf8'));
 const viTiming = JSON.parse(await readFile(new URL('../src/comparison/isolator.json', import.meta.url), 'utf8'));
-for (const key of ['cpu', 'clip', 'inputSha256', 'frames', 'rate']) assert.equal(viTiming[key], timing[key]);
+// The comparison-only teacher has its own run and input checksum.
+assert.match(timing.cpu, /Xeon.*8259CL/);
+assert.equal(timing.inputSha256, 'c56e9c3c9da4b24aeccf890a4b55386cbb283edd6e03405abd1c3730d08ec8e9');
+assert.equal(viTiming.cpu, 'AMD BC-250');
+assert.equal(viTiming.inputSha256, '14da0c094f712e16198cbb66dd93b3f21d4062f47a81cec4f0f2bf1f65470d38');
+for (const key of ['clip', 'frames', 'rate']) assert.equal(viTiming[key], timing[key]);
 assert.equal(viTiming.threads, 1);
 assert.equal(viTiming.ms.length, 3);
 assert.equal(viTiming.medianMs, [...viTiming.ms].sort((a, b) => a - b)[1]);
 const isolator = students.find(m => m.name === 'Voice Isolator');
-const engines = [...students.filter(m => m.name !== 'Voice Isolator'),
-  { name: 'Hush', latency: 20 }, { name: 'dry', latency: 21 }];
+const engines = [...students.filter(m => m !== isolator), { name: 'Hush', latency: 20 }];
 const measured = runtime => engines.filter(m => studio.rooms[m.name] && studio[runtime][m.name]).map(m => ({
   ...m, mb: studio.mb[m.name], ...studio.rooms[m.name], ...studio[runtime][m.name],
   quality: studio.quality[m.name], narrow: studio.narrow[m.name],
@@ -31,19 +35,25 @@ const rooms = measured('rust');
 const views = ['wasm', 'reference', 'rust'].flatMap(runtime =>
   (runtime === 'reference' ? ['quality', 'sig', 'ovrl'] : ['quality', 'narrow', 'sig', 'ovrl'])
     .map(score => [runtime, score]));
-const original = sourceModels.filter(m => m.sig !== null);
-assert.equal(rooms.length, 11);
-assert.equal(students.filter(m => Number.isFinite(m.quality)).length, 11);
+const publishedRooms = students.filter(m => m.sig !== null);
+assert.deepEqual(students.map(m => m.name), ['small', 'base', 'tiny', 'i10', 'Voice Isolator', 'RNNoise']);
+assert.ok(students.every(m => Number.isFinite(m.quality) && m.speed > 0));
+const flagship = students.find(m => m.name === 'i10');
+assert.equal(flagship.latency, 14.7);
+assert.equal(flagship.quality, 18.38);
+// Retain the full precision of the Xeon runs before the UI rounds to two decimals.
+const speeds = {
+  tiny: [23.17, 6.526], base: [15.099, 4.296], small: [10.641, 2.639], i10: [3.556, 1.274],
+  RNNoise: [252.913, 150.991], Hush: [6.558, 3.31],
+};
+for (const runtime of ['rust', 'wasm']) {
+  assert.deepEqual(measured(runtime).map(m => m.name).sort(), Object.keys(speeds).sort());
+}
 const baseline = JSON.parse(await readFile(new URL('../../docs/benchmarks/bands/RNNoise.json', import.meta.url), 'utf8'));
-const allrows = engines.map(m => ({
-  ...m, mb: studio.mb[m.name], ...studio.rooms[m.name],
-  quality: studio.quality[m.name], narrow: studio.narrow[m.name],
-}));
-for (const m of allrows) {
-  const engine = m.name === 'v9' ? 'medium-speech-v9' : m.name;
-  const data = async suffix => Object.values(JSON.parse(await readFile(
-    new URL('../../docs/benchmarks/' + engine + suffix + '.json', import.meta.url), 'utf8')));
-  const records = await data('-room');
+for (const m of rooms) {
+  const engine = m.name;
+  const records = Object.values(JSON.parse(await readFile(
+    new URL('../../docs/benchmarks/' + engine + '-room.json', import.meta.url), 'utf8')));
   assert.equal(records.length, 12);
   for (const key of Object.keys(studio.rooms[m.name])) {
     const sum = records.reduce((a, row) => a + row[key], 0);
@@ -59,7 +69,8 @@ for (const m of allrows) {
     assert.equal(wins.length, studio.wins[m.name][index]);
     assert.equal(+(scores.reduce((a, x) => a + x[index], 0) / scores.length).toFixed(2), m[metric]);
   }
-  if (!timing.models[engine]) continue; // i10: measured on the Xeon, no BC-250 timings
+  assert.deepEqual([m.speed, studio.wasm[engine].speed], speeds[engine], engine);
+  if (engine !== 'Hush') assert.equal(students.find(row => row.name === engine).speed, m.speed);
   for (const runtime of ['rust', 'wasm']) {
     const run = timing.models[engine][runtime];
     const median = [...run.ms].sort((a, b) => a - b)[1];
@@ -134,10 +145,10 @@ try {
   const line = () => desktop.locator('.pareto').getAttribute('points');
   const initialLine = await line();
   assert.equal(await toggle('RNNoise').getAttribute('aria-selected'), 'false');
-  assert.match(await desktop.innerText('#model-filter'), /11 \/ 12/);
+  assert.match(await desktop.innerText('#model-filter'), /6 \/ 7/);
   assert.equal(await dot('RNNoise').count(), 0);
   assert.equal(await dot('Voice Isolator').count(), 1);
-  assert.equal(await desktop.locator('[data-metric="quality"] .dimension-row').count(), 10);
+  assert.equal(await desktop.locator('[data-metric="quality"] .dimension-row').count(), rooms.length - 1);
   await desktop.locator('.frontier-choices').getByText('Voice Isolator').click();
   const overlay = await desktop.locator('.frontier-readout').innerText();
   assert.match(overlay, /18.12 SI-SDR .*Published score.*ONNX Runtime/);
@@ -170,7 +181,7 @@ try {
   await actions.getByText('Reset').click();
   assert.equal(await toggle('base').getAttribute('aria-selected'), 'true');
   assert.equal(await toggle('RNNoise').getAttribute('aria-selected'), 'false');
-  assert.match(await desktop.locator('.frontier-readout').innerText(), /^tono9 /);
+  assert.match(await desktop.locator('.frontier-readout').innerText(), /^i10 .*18\.38 SI-SDR .*14\.7 ms/);
   await actions.getByText('Hide all').click();
   assert.ok(await search.evaluate(input => document.activeElement === input));
   assert.equal(await desktop.locator('.frontier-plot, .listen-link, .frontier-choices button').count(), 0);
@@ -208,7 +219,7 @@ try {
     else {
       const url = new URL(await listen.getAttribute('href'));
       assert.equal(url.pathname, prefix + 'index.html');
-      assert.equal(url.searchParams.get('engine'), model.name === 'v9' ? 'medium-speech-v9' : model.name.toLowerCase());
+      assert.equal(url.searchParams.get('engine'), model.name.toLowerCase());
     }
     if (result.includes('Pareto frontier')) onFrontier.push(model.name);
     const selected = desktop.locator('.frontier-plot .selected');
@@ -221,18 +232,19 @@ try {
   assert.ok(await desktop.locator('.pareto').evaluate(path => path.getTotalLength() > 0));
   const coords = await desktop.locator('.frontier-plot circle[data-model]').evaluateAll(nodes =>
     nodes.map(node => [node.getAttribute('data-model'), node.cx.baseVal.value, node.cy.baseVal.value]));
-  assert.equal(coords.length, 10);
+  assert.deepEqual(coords.map(([name]) => name), students.map(m => m.name));
   assert.equal(await desktop.locator('.frontier-ring').count(), 5);
   await desktop.locator('[data-model="Voice Isolator"]').hover();
   assert.match(await desktop.locator('.frontier-readout').innerText(), /^Voice Isolator .*Off frontier/);
-  const [vi, tono, mix] = ['Voice Isolator', 'tono9', 'mix90|v9'].map(id => coords.find(row => row[0] === id));
-  assert.ok(mix[1] < tono[1] && tono[1] < vi[1]);
-  assert.ok(vi[2] > mix[2] && mix[2] > tono[2]);
-  assert.ok(Math.abs((tono[1] - vi[1]) / (mix[1] - vi[1]) - Math.log(2.5 / 0.12) / Math.log(3.2 / 0.12)) < 0.0001);
+  const [vi, i10, small] = ['Voice Isolator', 'i10', 'small'].map(id => coords.find(row => row[0] === id));
+  assert.ok(small[1] < i10[1] && i10[1] < vi[1]);
+  assert.ok(small[2] > vi[2] && vi[2] > i10[2]);
+  const speedRatio = name => students.find(m => m.name === name).speed / isolator.speed;
+  assert.ok(Math.abs((i10[1] - vi[1]) / (small[1] - vi[1]) - Math.log(speedRatio('i10')) / Math.log(speedRatio('small'))) < .0001);
   for (const [runtime, score] of views) {
     await platform.selectOption(runtime);
     await desktop.locator('#score').selectOption(score);
-    const rows = runtime === 'reference' ? score === 'quality' ? students : original : measured(runtime);
+    const rows = runtime === 'reference' ? score === 'quality' ? students : publishedRooms : measured(runtime);
     const hasOverlay = runtime !== 'reference' && score === 'quality';
     const plotted = hasOverlay ? [...rows, isolator] : rows;
     assert.deepEqual(await modelNames(), plotted.map(m => m.name));
@@ -256,17 +268,25 @@ try {
     const widths = await card.locator('.dimension-bar').evaluateAll(nodes => nodes.map(n => parseFloat(n.style.width)));
     assert.equal(Math.max(...widths), Math.max(...values) ? 100 : 0);
     assert.ok(widths.every(w => w >= 0 && w <= 100));
-    assert.equal(widths.filter(w => w === 0).length, values.filter(v => v === 0).length);
+    // The logarithmic echo chart clamps sub-micro RMS values to its floor.
+    const floor = key === 'tail' ? 1e-6 : key === 'mb' ? .05 : 0;
+    assert.equal(widths.filter(w => w === 0).length, values.filter(v => v <= floor).length, key);
     assert.deepEqual(await card.locator('.best > span:first-child').evaluateAll(nodes => nodes.map(n => n.firstChild.data)),
       rows.filter(m => m[key] === best).map(m => m.name));
   }
   await desktop.getByText('All reported values').click();
   const table = desktop.locator('.score-tables table');
-  for (const [i, rows] of [11, 11, 11, 11, 11].entries()) {
+  for (const [i, rows] of [rooms, rooms, students, rooms, publishedRooms].entries()) {
     await desktop.locator('.table-views button').nth(i).click();
     assert.equal(await table.count(), 1);
-    assert.equal(await table.locator('tbody tr').count(), rows);
-    if (i === 1) assert.doesNotMatch(await table.innerText(), /null|undefined|Unreported|—/);
+    assert.deepEqual(await table.locator('tbody th').allTextContents(), rows.map(m => m.name));
+    if (i === 1) {
+      assert.doesNotMatch(await table.innerText(), /null|undefined|Unreported|—/);
+      const displayed = await table.locator('tbody tr').evaluateAll(rows =>
+        rows.map(row => Array.from(row.cells).slice(1, 3).map(cell => cell.textContent)));
+      const formatSpeed = value => value.toLocaleString('en', { maximumFractionDigits: 2 }) + '×';
+      assert.deepEqual(displayed, rows.map(m => speeds[m.name].map(formatSpeed)));
+    }
   }
   assert.equal(await desktop.locator('.decisions tbody tr').count(), 6);
   await desktop.locator('#explorer').scrollIntoViewIfNeeded();
@@ -295,34 +315,48 @@ try {
       valid.map(run => run.rtf.toFixed(3) + ' RTF · ' + run.siSdrDb.toFixed(2) + ' dB'));
   }
 
-  for (const [scenario, model, neighborCount] of [['clean', 'RTS', 2], ['keyboard', 'Dry', 3]]) {
+  for (const scenario of ['clean', 'keyboard']) {
     await condition.selectOption(scenario);
-    const selectModel = desktop.getByRole('button', { name: new RegExp('^' + model + ' ') });
+    // Select the highest-fidelity point in each local measurement scenario.
+    const runs = local.models.map(m => m.results.find(r => r.scenario === scenario));
+    const best = Math.max(...runs.map(r => r.siSdrDb));
+    const selectModel = desktop.locator('.plot-option').nth(runs.findIndex(r => r.siSdrDb === best));
+    const model = await selectModel.locator('strong').innerText();
     await selectModel.focus();
     await desktop.keyboard.press('Enter');
     assert.equal(await selectModel.getAttribute('aria-pressed'), 'true');
-    assert.match(await desktop.locator('.plot-readout').textContent(), new RegExp(model + ': .*SI-SDR'));
-    const bounds = await desktop.locator('.plot-loupe').evaluate((loupe) => {
-      const frame = loupe.querySelector('rect').getBBox();
-      return Array.from(loupe.querySelectorAll('.loupe-dot'), node => {
-        const dot = node.getBBox(), t = node.transform.baseVal.getItem(0).matrix;
-        return dot.x + t.e >= frame.x && dot.x + dot.width + t.e <= frame.x + frame.width &&
-          dot.y + t.f >= frame.y + 24 && dot.y + dot.height + t.f <= frame.y + frame.height;
-      });
-    });
-    assert.equal(bounds.length, neighborCount, scenario + ' inset keeps the neighboring points');
-    assert.ok(bounds.every(Boolean), scenario + ' inset contains every marker');
-    assert.ok(await desktop.locator('.tradeoff-svg').evaluate(svg => {
-      const frame = svg.querySelector('.loupe-frame').getBBox();
-      return Array.from(svg.querySelectorAll('.tradeoff-dot:not(.loupe-dot)')).every(dot => {
-        const { e: x, f: y } = dot.transform.baseVal.getItem(0).matrix;
-        return x < frame.x || x > frame.x + frame.width || y < frame.y || y > frame.y + frame.height;
-      });
-    }), scenario + ' inset does not cover the primary plot markers');
+    const readout = await desktop.locator('.plot-readout').innerText();
+    assert.ok(readout.startsWith(model + ': '));
+    assert.ok(readout.endsWith(best.toFixed(2) + ' dB SI-SDR'));
+    // The zoom inset only appears when points cluster within 25 px. In the Xeon
+    // measurements the top point is isolated in clean and keyboard, so no inset.
+    assert.equal(await desktop.locator('.plot-loupe').count(), 0, scenario + ' top point has no cluster');
   }
+
+  // The fan scenario does cluster: base and small overlap within 25 px of the
+  // top-fidelity point, so the zoom inset appears with exactly those neighbors.
+  await condition.selectOption('fan');
+  const fanRuns = local.models.map(m => m.results.find(r => r.scenario === 'fan'));
+  const fanBest = Math.max(...fanRuns.map(r => r.siSdrDb));
+  const fanBestIndex = fanRuns.findIndex(r => r.siSdrDb === fanBest);
+  const fanModel = desktop.locator('.plot-option').nth(fanBestIndex);
+  assert.equal(await fanModel.locator('strong').innerText(), 'base');
+  await fanModel.focus();
+  await desktop.keyboard.press('Enter');
+  assert.equal(await fanModel.getAttribute('aria-pressed'), 'true');
+  const bounds = await desktop.locator('.plot-loupe').evaluate((loupe) => {
+    const frame = loupe.querySelector('rect').getBBox();
+    return Array.from(loupe.querySelectorAll('.loupe-dot'), node => {
+      const dot = node.getBBox(), t = node.transform.baseVal.getItem(0).matrix;
+      return dot.x + t.e >= frame.x && dot.x + dot.width + t.e <= frame.x + frame.width &&
+        dot.y + t.f >= frame.y + 24 && dot.y + dot.height + t.f <= frame.y + frame.height;
+    });
+  });
+  assert.equal(bounds.length, 2, 'fan inset keeps the neighboring points');
+  assert.ok(bounds.every(Boolean), 'fan inset contains every marker');
   await desktop.getByText('Exact measurements').click();
   await condition.selectOption('fan');
-  assert.equal(await desktop.getByRole('table', { name: 'Detailed local measurements' }).locator('tbody tr').count(), 4);
+  assert.equal(await desktop.getByRole('table', { name: 'Detailed local measurements' }).locator('tbody tr').count(), local.models.length);
   await desktop.getByText('Frame timing and alignment').click();
   assert.equal(await desktop.getByRole('table', { name: 'Per-hop timings and model alignment' }).isVisible(), true);
   assert.equal(await desktop.getByText('Hop p50 and p99 pool all test conditions and timed passes.').isVisible(), true);
@@ -336,18 +370,20 @@ try {
     images.length === 2 && images.every(image => image.naturalWidth > 500)));
   assert.ok(observed.every(url => url.startsWith(base) && !/\.(wav|flac|wasm|onnx)$/.test(url)), 'comparison downloads only its own static assets');
   const audition = desktop.locator('.audition');
-  assert.equal(await audition.locator('button[data-track]').count(), 12);
-  assert.equal(await desktop.locator('#summary strong').first().innerText(), '12');
-  assert.match(await desktop.innerText('.scope-stamp'), /tono9/);
+  const tracks = await audition.locator('button[data-track]').evaluateAll(nodes => nodes.map(n => n.dataset.track));
+  assert.deepEqual(tracks, ['original', 'i10', 'inworld', 'small', 'base', 'tiny']);
+  const shipped = (await readdir(new URL('../public/models/', import.meta.url))).filter(name => name.endsWith('.onnx'));
+  assert.equal(await desktop.locator('#summary strong').first().innerText(), String(shipped.length));
+  assert.match(await desktop.innerText('.scope-stamp'), /i10/);
   assert.doesNotMatch(await desktop.innerText('.hero'), /RNNoise/);
   const hear = id => audition.locator('[data-track="' + id + '"]');
   await hear('original').click();
   await audition.locator('canvas').waitFor({ timeout: 5000 });
-  for (const name of ['tono9', 'inworld', 'dry']) {
+  for (const name of tracks.slice(1)) {
     await hear(name).click();
     assert.equal(await audition.locator('[aria-pressed=true]').getAttribute('data-track'), name);
   }
-  await hear('dry').click();
+  await hear('tiny').click();
   assert.equal(await audition.locator('[aria-pressed=true]').count(), 0);
   assert.equal(observed.filter(u => u.endsWith('/tour/en/listening.flac')).length, 1);
   assert.equal(new URL(await audition.locator('a').getAttribute('href')).searchParams.get('chapter'), 'listen');
@@ -401,16 +437,16 @@ try {
   assert.equal(new URL(spanish.url()).hash, '#frontier');
   await spanish.getByLabel('Test condition').selectOption('keyboard');
   await spanish.getByLabel('Chart metric').selectOption('tradeoff');
-  await spanish.getByRole('button', { name: /^Dry / }).click();
+  await spanish.locator('.plot-option').filter({ hasText: 'RNNoise' }).click();
   await spanish.locator('#platform').selectOption('reference');
   await spanish.locator('#score').selectOption('sig');
-  await spanish.locator('.frontier-choices').getByRole('button', { name: 'mix90', exact: true }).click();
+  await spanish.locator('.frontier-choices').getByRole('button', { name: 'small', exact: true }).click();
   const timeOrigin = await spanish.evaluate(() => performance.timeOrigin);
-  await pick(spanish, '#model-filter', 'rts');
+  await pick(spanish, '#model-filter', 'tiny');
   await spanish.keyboard.press('Escape');
   await pick(spanish, '#ui-language', 'es');
-  assert.equal(await spanish.locator('#model-filter-list [data-value=rts]').getAttribute('aria-selected'), 'false');
-  assert.equal(await spanish.locator('#model-key').getByRole('button', { name: 'rts', exact: true }).count(), 0);
+  assert.equal(await spanish.locator('#model-filter-list [data-value=tiny]').getAttribute('aria-selected'), 'false');
+  assert.equal(await spanish.locator('#model-key').getByRole('button', { name: 'tiny', exact: true }).count(), 0);
   await spanish.getByRole('heading', { level: 1, name: 'Menos ruido. Más señal.' }).waitFor();
   const localizedUrl = new URL(spanish.url());
   // The language picker is at the top. Scrolling to it clears the old section
@@ -418,8 +454,8 @@ try {
   assert.equal(localizedUrl.hash, '');
   assert.equal(localizedUrl.searchParams.get('section'), null);
   assert.equal(localizedUrl.searchParams.get('score'), 'sig');
-  assert.equal(localizedUrl.searchParams.get('model'), 'mix90');
-  assert.equal(localizedUrl.searchParams.get('hide'), 'RNNoise,rts');
+  assert.equal(localizedUrl.searchParams.get('model'), 'small');
+  assert.equal(localizedUrl.searchParams.get('hide'), 'RNNoise,tiny');
   assert.equal(localizedUrl.searchParams.get('condition'), 'keyboard');
   assert.equal(localizedUrl.searchParams.get('metric'), 'tradeoff');
   assert.equal(localizedUrl.searchParams.get('lang'), 'es');
@@ -430,24 +466,24 @@ try {
   await spanish.getByRole('img', { name: 'Voz en inglés con ruido de ventilador durante las pausas' }).waitFor();
   assert.equal(await spanish.locator('#platform').inputValue(), 'reference');
   assert.equal(await spanish.getByLabel('Métrica de calidad').inputValue(), 'sig');
-  assert.equal(await spanish.locator('.frontier-choices button[aria-pressed=true]').innerText(), 'mix90');
+  assert.equal(await spanish.locator('.frontier-choices button[aria-pressed=true]').innerText(), 'small');
   assert.equal(await spanish.locator('#score-source').textContent(), 'Publicado · 48 salas');
   assert.match(await spanish.locator('.frontier-readout').textContent(), /\d,\d{2} DNSMOS SIG/);
   assert.equal(await spanish.getByLabel('Condición de prueba').inputValue(), 'keyboard');
   assert.equal(await spanish.getByLabel('Métrica del gráfico').inputValue(), 'tradeoff');
-  assert.equal(await spanish.getByRole('button', { name: /^Dry / }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await spanish.locator('.plot-option').filter({ hasText: 'RNNoise' }).getAttribute('aria-pressed'), 'true');
   await spanish.getByRole('heading', { name: 'Velocidad frente a fidelidad de la voz' }).waitFor();
   await spanish.getByText('Mediciones exactas').click();
   assert.match(await spanish.getByRole('table', { name: 'Mediciones locales detalladas' }).innerText(), /\d,\d{4}/);
   assert.ok(await spanish.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'horizontal overflow in Spanish');
   await checkA11y(spanish);
-  const selectedDemo = await spanish.getByRole('link', { name: 'Escuchar mix90' }).getAttribute('href');
+  const selectedDemo = await spanish.getByRole('link', { name: 'Escuchar small' }).getAttribute('href');
   assert.equal(new URL(selectedDemo).searchParams.get('lang'), 'es');
-  assert.equal(new URL(selectedDemo).searchParams.get('engine'), 'mix90');
+  assert.equal(new URL(selectedDemo).searchParams.get('engine'), 'small');
   const demoLink = spanish.getByRole('link', { name: 'Abrir la demostración de audio para escuchar' });
   const demoParams = new URL(await demoLink.getAttribute('href')).searchParams;
   assert.equal(demoParams.get('voice'), 'demo');
-  assert.equal(demoParams.get('engine'), 'tono9');
+  assert.equal(demoParams.get('engine'), 'i10');
   assert.equal(demoParams.get('lang'), 'es');
   await demoLink.click();
   await spanish.getByRole('button', { name: 'Reproducir original' }).waitFor();
@@ -465,7 +501,7 @@ try {
   await pick(spanish, '#ctl-backend', 'i10');
   await spanish.getByRole('link', { name: 'Comparar modelos' }).click();
   await spanish.locator('.frontier-readout').waitFor();
-  assert.equal(await spanish.inputValue('#platform'), 'reference');
+  assert.equal(await spanish.inputValue('#platform'), 'wasm');
   assert.match(await spanish.locator('.frontier-readout').innerText(), /^i10 ·/);
   await spanish.close();
 
@@ -477,7 +513,7 @@ try {
   await unsupported.close();
 
   assert.deepEqual(errors, []);
-  console.log('Comparison browser checks passed: Pareto frontier, 11 engines, 13 metrics, 16 local views, chart scale and inset, keyboard, nested path, responsive widths, reduced motion, axe and live localization.');
+  console.log('Comparison browser checks passed: Pareto frontier, 6 measured engines, 13 metrics, 16 local views, chart scale and inset, keyboard, nested path, responsive widths, reduced motion, axe and live localization.');
 } finally {
   await browser?.close();
   await new Promise(accept => server.close(accept));

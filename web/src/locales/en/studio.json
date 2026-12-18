@@ -70,7 +70,7 @@
     "reset": "Reset",
     "engine": "Engine",
     "hushDescription": "Hush loads automatically and processes speech at 16 kHz. Files are converted back to 48 kHz for playback.",
-    "measured": "BC-250 · WebAssembly",
+    "measured": "Xeon 8259CL · WebAssembly",
     "realtime": "real time",
     "runtime": "Runtime",
     "sampleRate": "Sample rate",
@@ -92,16 +92,10 @@
     },
     "off": "off",
     "models": {
-      "tono9": "Start here for noisy speech, room echo and the pauses between words.",
-      "sala75": "Listen for room reflections around the ends of words.",
-      "mix90": "Stronger room cleanup can also soften the voice.",
-      "medium-speech-v9": "For close microphones. Keeps more of the sound of the room.",
       "tiny": "The smallest model. Try this first on slower devices.",
       "base": "A lightweight option for continuous microphone use.",
       "small": "A larger alternative to Base for low CPU use.",
-      "rts": "An experimental balance between speech detail and echo reduction.",
-      "dry": "Strong echo reduction. Loud peaks can clip on export.",
-      "i10": "Voice isolation: removes background voices with little loss."
+      "i10": "The flagship: strongest noise and echo reduction of the lineup."
     },
     "isolatorDescription": "Runs on this computer’s CPU. Processing can take several times the length of the recording."
   },

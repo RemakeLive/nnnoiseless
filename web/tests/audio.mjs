@@ -47,17 +47,31 @@ try {
   assert.equal(await page.innerText('#voice-panel [role=status]'), 'No matches');
   await voiceSearch.press('Escape');
   assert.ok(await page.locator('#voice:focus').count());
+  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'i10');
+  assert.match(await page.innerText('#ctl-backend'), /i10 ★/);
+  const presets = ['tiny', 'base', 'small', 'i10'];
   const engineSearch = await openPicker(page, '#ctl-backend');
   assert.ok(await page.locator('#ctl-backend-list .group-label').count() >= 2);
   await page.click('.size-order');
   const sizes = await page.locator('#ctl-backend-list .meta').evaluateAll(nodes =>
     nodes.map(n => parseFloat(n.innerText) * (n.innerText.endsWith('MB') ? 1000 : 1)));
-  assert.ok(sizes.length >= 11 && sizes.every((size, i) => size > 0 && (!i || size >= sizes[i-1])));
+  const options = page.locator('#ctl-backend-list [role=option]');
+  const engines = await options.evaluateAll(nodes => nodes.map(n => n.dataset.value));
+  assert.deepEqual(engines.filter(name => name !== 'voice-isolator').sort(), ['hush', 'rnnoise', ...presets].sort());
+  assert.equal(sizes.length, engines.length);
+  assert.ok(sizes.every((size, i) => size > 0 && (!i || size >= sizes[i-1])));
   await engineSearch.fill('fastenhancer');
-  assert.equal(await page.locator('#ctl-backend-list [role=option]').count(), 10);
+  assert.deepEqual(await options.evaluateAll(nodes => nodes.map(n => n.dataset.value)), presets);
+  assert.match(await page.innerText('#ctl-backend-list [data-value=i10]'), /14\.7 ms/);
   await engineSearch.fill('16 khz');
   assert.match(await page.innerText('#ctl-backend-list'), /Hush/);
   await page.click('h1');
+  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'i10');
+  assert.deepEqual(requests.filter(url => url.includes('/models/')), [base + 'models/i10.onnx']);
+  // Exercise the built-in engine and its VAD controls without fetching more models.
+  const beforeRnnoise = requests.length;
+  await pick(page, '#ctl-backend', 'rnnoise');
+  await page.waitForSelector('#download:enabled');
   assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'rnnoise');
   const duration = Number(await page.locator('#seek').getAttribute('max'));
   assert.ok(duration > 1);
@@ -128,7 +142,7 @@ try {
   await page.click('#same-script');
   await page.waitForSelector('#download:enabled');
   assert.equal(await page.getAttribute('#voice', 'data-value'), 'en-us');
-  assert.ok(!requests.some(url => url.includes('/models/') || url.includes('ort-wasm')));
+  assert.ok(!requests.slice(beforeRnnoise).some(url => url.includes('/models/') || url.includes('ort-wasm')));
   await page.fill('#ctl-vad', '0.5');
   assert.equal(await page.innerText('#out-vad'), '0.50');
   await page.click('#reset');
@@ -159,10 +173,6 @@ try {
   await mic();
   assert.equal(requests.filter(url => url.endsWith('/models/hush.bin')).length, 1);
 
-  const presets = await page.locator('#ctl-backend-list [role=option]').evaluateAll(list =>
-    list.map(o => o.dataset.value).filter(name => !['rnnoise', 'hush', 'voice-isolator'].includes(name)));
-  assert.ok(presets.includes('i10'));
-  assert.equal(presets.length, 10);
   const results = new Set();
   for (const name of presets) {
     await choose(name);
@@ -175,11 +185,12 @@ try {
     if (name === 'tiny') await mic();
   }
   assert.equal(results.size, presets.length);
-  await pick(page, '#ctl-backend', 'tono9');
+  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'i10');
   await choose('rnnoise');
   assert.equal(new URL(await page.getAttribute('.compare', 'href')).searchParams.get('engine'), 'rnnoise');
   await mic();
-  assert.equal(requests.filter(url => url.endsWith('.onnx')).length, presets.length);
+  assert.deepEqual(requests.filter(url => url.endsWith('.onnx')).sort(),
+    presets.map(name => base + 'models/' + name + '.onnx').sort());
   await page.click('#btn-demo');
   await page.waitForSelector('#download:enabled');
   await page.addScriptTag({ content: axe.source });
@@ -193,6 +204,15 @@ try {
     if (width === 390) await page.keyboard.press('Escape');
     assert.deepEqual(issues.map(i => [i.id, i.nodes.map(n => n.target)]), []);
   }
+  // A retired engine link silently falls back to the flagship.
+  const beforeFallback = requests.length;
+  await page.goto(new URL('?lang=en&engine=tono9', base).href);
+  await page.waitForSelector('#download:enabled');
+  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'i10');
+  assert.equal(await page.getByRole('alert').count(), 0);
+  assert.match(await page.innerText('#process-time'), /^Processed/);
+  assert.deepEqual(requests.slice(beforeFallback).filter(url => url.includes('/models/')), [base + 'models/i10.onnx']);
+
   await page.goto(new URL('?lang=unsupported&voice=es-es#ui-language', base).href);
   await page.waitForSelector('#download:enabled');
   assert.equal(await page.locator('html').getAttribute('lang'), 'es');

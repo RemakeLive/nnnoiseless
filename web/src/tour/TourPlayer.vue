@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import Picker from '../Picker.vue';
 import { active } from '../presentation/Timeline';
 import { editions, line, rates, sequence, track, type Edition, type Language } from './editions';
-import { label } from './results';
+import { flagship, label, tourTitle } from './lineup';
 import { locale } from '../i18n';
 import { subtitleCodes, subtitleFromQuery, subtitleNames } from './subtitles';
 import { useMotion } from '../motion';
@@ -43,15 +43,15 @@ let url = '';
 let frame = 0;
 const current = computed(() => film.value && active(film.value.cues, time.value));
 const cuts = computed(() => editions.map((id, i) => ({
-  id, name: (es ? ['Principal', 'Corto', 'Reel', 'Técnico', 'Bucle', '10 modelos'] :
-    ['Main', 'Short', 'Reel', 'Technical', 'Loop', '10 models'])[i] + ' · ' + clock(sequence(id).duration),
+  id, name: (es ? ['Principal', 'Corto', 'Reel', 'Técnico', 'Bucle', 'Escuchas'] :
+    ['Main', 'Short', 'Reel', 'Technical', 'Loop', 'Samples'])[i] + ' · ' + clock(sequence(id).duration),
 })));
 const clock = (value: number) => Math.floor(value / 60) + ':' + String(Math.floor(value % 60)).padStart(2, '0');
 const chapters = computed(() => (film.value?.cues ?? []).map(({ id, start }) => {
   const sample = track(id);
   const group = sample ? (es ? 'Escucha' : 'Listen') : undefined;
   let title = sample ? label(sample) : '';
-  if (id === 'before') title = 'Original → tono9';
+  if (id === 'before') title = 'Original → ' + sample;
   else if (!sample) title = line(id)[es ? 'es' : 'en'].replace('|', ' ');
   return { value: id, label: title, group, badge: clock(start), keywords: id };
 }));
@@ -74,7 +74,7 @@ function seek(value: number) {
   updateUrl();
 }
 function jump(id: string) {
-  const target = id === 'listen' ? 'hear-tono9' : id === 'after' ? 'before' : id;
+  const target = id === 'listen' ? 'hear-' + flagship.id : id === 'after' ? 'before' : id;
   seek(film.value?.cues.find(cue => cue.id === target)?.start ?? 0);
 }
 function tick() {
@@ -128,7 +128,7 @@ async function load(chapter?: string) {
   film.value = undefined;
   failed.value = false;
   locale.value = voice.value;
-  document.title = 'FastEnhancer × Inworld · nnnoiseless';
+  document.title = tourTitle + ' · nnnoiseless';
   try {
     const result = await prepareFilm(edition.value, voice.value, signal, params.get('music') !== 'off');
     if (signal.aborted) return;
@@ -161,7 +161,7 @@ onBeforeUnmount(() => {
 
 <template>
   <main class="player" :lang="es ? 'es' : 'en'" :class="{ render, portrait: vertical }">
-    <h1 class="sr-only">FastEnhancer × Inworld</h1>
+    <h1 class="sr-only">{{ tourTitle }}</h1>
     <header v-if="!render">
       <a :href="back.href">← {{ es ? 'Laboratorio' : 'Back to lab' }}</a>
       <select class="edition" v-model="edition" :aria-label="es ? 'Edición' : 'Edition'" @change="releaseSelect($event); load()">
@@ -199,7 +199,7 @@ onBeforeUnmount(() => {
       <select v-if="!render" v-model.number="rate" :aria-label="es ? 'Velocidad' : 'Playback speed'" @change="releaseSelect($event); changeRate()">
         <option v-for="r in rates" :key="r" :value="r">{{ r }}×</option>
       </select>
-      <a v-if="!render" class="try" :href="'./index.html?engine=tono9&amp;lang=' + ui">{{ es ? 'Probar' : 'Try' }} tono9 ↗</a>
+      <a v-if="!render" class="try" :href="'./index.html?engine=' + flagship.id + '&amp;lang=' + ui">{{ es ? 'Probar' : 'Try' }} {{ flagship.id }} ↗</a>
       <button v-if="!render && stage?.requestFullscreen" type="button" :aria-label="es ? 'Pantalla completa' : 'Fullscreen'"
         @click="stage.requestFullscreen()">⛶</button>
     </div>

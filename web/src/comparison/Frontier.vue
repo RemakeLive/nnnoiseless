@@ -45,7 +45,7 @@ useQueryState(query => {
   const omitted = query.get('hide');
   const names = omitted ? omitted.split(',') : [];
   hidden.value = new Set(omitted !== null && names.every(name => knownModels.has(name)) ? names : initialHidden);
-  selected.value = query.get('model') || linkedModel?.name || 'tono9';
+  selected.value = query.get('model') || linkedModel?.name || 'i10';
   selected.value = current.value?.model.name ?? '';
 }, () => ({
   platform: platform.value === initialPlatform ? null : platform.value,

@@ -1,8 +1,7 @@
 import { ModelDownloadError } from './errors';
 
 export const presets = [
-  'tono9', 'sala75', 'mix90', 'medium-speech-v9', 'tiny', 'base', 'small', 'rts', 'dry',
-  'i10', 'rb50', 'rc05',
+  'tiny', 'base', 'small', 'i10', 'rb50', 'rc05',
 ] as const;
 
 export type Preset = typeof presets[number];

@@ -70,7 +70,7 @@
     "reset": "Ripristina",
     "engine": "Motore",
     "hushDescription": "Hush si carica automaticamente ed elabora il parlato a 16 kHz. I file vengono riconvertiti a 48 kHz per la riproduzione.",
-    "measured": "BC-250 · WebAssembly",
+    "measured": "Xeon 8259CL · WebAssembly",
     "realtime": "tempo reale",
     "runtime": "Ambiente di esecuzione",
     "sampleRate": "Frequenza di campionamento",
@@ -92,16 +92,10 @@
     },
     "off": "disattivato",
     "models": {
-      "tono9": "Parti da questo modello per trattare il parlato con rumore, l’eco della stanza e le pause tra le parole.",
-      "sala75": "Ascolta le riflessioni della stanza alla fine delle parole.",
-      "mix90": "Una riduzione più incisiva del riverbero può anche attenuare la voce.",
-      "medium-speech-v9": "Per microfoni vicini alla voce. Conserva più suono ambientale.",
       "tiny": "Il modello più piccolo. Provalo per primo sui dispositivi più lenti.",
       "base": "Un’opzione leggera per usare il microfono in modo continuo.",
-      "small": "Un’alternativa più grande a Base, con un uso contenuto della CPU.",
-      "rts": "Un compromesso sperimentale tra nitidezza del parlato e riduzione dell’eco.",
-      "dry": "Forte riduzione dell’eco. I picchi elevati possono causare clipping durante l’esportazione.",
-      "i10": "Isolamento della voce: rimuove le voci di fondo con poche perdite."
+      "small": "Occupa meno di 1 MB. Preserva al meglio la voce pulita e con il rumore resta appena 0,45 dB sotto i10.",
+      "i10": "Il nostro modello di punta da 2,1 MB offre la massima fedeltà in presenza di rumore con soli 14,7 ms di latenza."
     },
     "isolatorDescription": "Usa la CPU di questo computer. Il tempo di elaborazione può superare di diverse volte la durata della registrazione."
   },
