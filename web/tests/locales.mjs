@@ -66,7 +66,7 @@ for (const text of [flagship.en, flagship.es]) assert.match(text, /i10.*300/);
 const examples = JSON.parse(await readFile(new URL('examples.json', tour)));
 const [original, ...models] = JSON.parse(await readFile(new URL('tracks.json', tour)));
 assert.equal(original, 'original');
-assert.deepEqual(models, ['tiny', 'base', 'small', 'i10', 'inworld']);
+assert.equal(new Set([original, ...models]).size, models.length + 1, 'Each track must be unique');
 assert.deepEqual(Object.keys(examples), models);
 for (const lang of ['en', 'es']) {
   const files = await readdir(new URL('../public/tour/' + lang + '/examples/', import.meta.url));

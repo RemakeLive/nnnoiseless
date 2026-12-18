@@ -1,6 +1,6 @@
 import { timeline } from '../presentation/Timeline';
 import script from './script.json';
-import tracks from './tracks.json';
+import { flagship, modelIds } from './lineup';
 
 export type Language = 'es' | 'en';
 export const editions = ['main', 'short', 'reel', 'tech', 'loop', 'samples'] as const;
@@ -8,20 +8,21 @@ export type Edition = typeof editions[number];
 export const rates = [.85, 1, 1.15, 1.25, 1.5];
 export const backgrounds = ['fan', 'typing', 'rain', 'traffic'] as const;
 export const line = (id: string) => script.find(cue => cue.id === id)!;
-export const track = (id: string) => id === 'before' ? 'i10'
+export const track = (id: string) => id === 'before' ? flagship.id
   : id.startsWith('hear-') ? id.slice(5) : '';
 export function sequence(edition: Edition) {
   const open = ['before', 'size', 'hook'];
   const finish = ['demo', 'end'];
   const tech = edition === 'tech';
   const extra = (...ids: string[]) => tech ? ids : [];
-  const models = tracks.slice(1);
+  const samples = modelIds.map(id => 'hear-' + id);
+  // 'small' is a narrated scene ID in script.json, independent of the model it features.
   let ids: string[];
-  if (edition === 'samples') ids = tracks.slice(1).map(name => 'hear-' + name);
+  if (edition === 'samples') ids = samples;
   else if (edition === 'reel') ids = [...open, 'flagship', 'room', 'shortEnd'];
   else if (edition === 'short') ids = [...open, 'study', 'flagship', 'mix', 'small', 'room', 'local', 'shortEnd'];
   else ids = [...open, 'study', ...extra('method', 'metric', 'map'), 'flagship', 'mix', ...extra('small', 'compact'),
-    ...models.map(id => 'hear-' + id), ...extra('clean'), 'echo', 'room',
+    ...samples, ...extra('clean'), 'echo', 'room',
     ...extra('isolator'), 'local', 'platform', ...extra('speed', 'latency', 'memory', 'caveat', 'choice'), ...finish];
   return timeline(ids, id => id.startsWith('hear-') ? 2.5 : line(id).seconds);
 }

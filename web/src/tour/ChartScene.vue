@@ -6,14 +6,15 @@ import { scoreModels, layout } from '../comparison/frontier';
 import { color } from '../comparison/platforms';
 import { clamp, easeOut } from '../reveal';
 import ChartCamera from '../presentation/ChartCamera.vue';
-import { reference, pairedTono, clips } from './results';
+import { reference, clips } from './results';
+import { flagship, teacher } from './lineup';
 
 const props = defineProps<{ seconds: number; vertical: boolean; es: boolean; map: boolean; reduced: boolean }>();
 const points = scoreModels(reference, 'quality');
-const tono = points.find(p => p.model.name === 'i10')!;
+const lead = points.find(p => p.model.name === flagship.id)!;
 const fill = computed(() => easeOut((props.seconds - .32) / 2.08));
 const width = computed(() => props.vertical ? 560 : 915);
-const dot = computed(() => layout(points, width.value, true).dots.find(d => d.names.includes('i10'))!);
+const dot = computed(() => layout(points, width.value, true).dots.find(d => d.names.includes(flagship.id))!);
 const zoom = computed(() => props.map || props.reduced ? 1 : 1 + .29 * easeOut((props.seconds-.12)/.68) * (1-easeOut((props.seconds-1.24)/.62)));
 const n = (x: number, d: number) => x.toLocaleString(props.es ? 'es' : 'en', { minimumFractionDigits: d, maximumFractionDigits: d });
 </script>
@@ -24,17 +25,17 @@ const n = (x: number, d: number) => x.toLocaleString(props.es ? 'es' : 'en', { m
     <div class="map-body">
       <ChartCamera :x="dot.x/width" :y="dot.y/429" :zoom="zoom" class="graphic">
         <FrontierPlot :width="width" :progress="map ? clamp(seconds / 1.2) : 1" :points="points"
-          :guides="clamp(seconds / 1.2)" metric="quality" :selected="map ? '' : 'i10'"/>
+          :guides="clamp(seconds / 1.2)" metric="quality" :selected="map ? '' : flagship.id"/>
       </ChartCamera>
-      <aside :style="{ '--color': color(tono.model) }">
+      <aside :style="{ '--color': color(lead.model) }">
         <template v-if="!map">
-          <h3>i10</h3>
-          <div><strong>{{ n(tono.score, 2) }}</strong><span>SI-SDR · dB</span></div>
-          <div><strong>+{{ n(pairedTono.mean, 3) }}</strong><span>dB vs. Inworld</span></div>
-          <small><AnimatedNumber :value="pairedTono.wins" :progress="fill" :lang="es ? 'es' : 'en'"/> / {{ clips }} {{ es ? 'victorias' : 'wins' }}</small>
+          <h3>{{ flagship.id }}</h3>
+          <div><strong>{{ n(lead.score, 2) }}</strong><span>SI-SDR · dB</span></div>
+          <div><strong>+{{ n(flagship.paired.mean, 3) }}</strong><span>dB vs. {{ teacher.label }}</span></div>
+          <small><AnimatedNumber :value="flagship.paired.wins" :progress="fill" :lang="es ? 'es' : 'en'"/> / {{ clips }} {{ es ? 'victorias' : 'wins' }}</small>
           <svg class="matrix" viewBox="0 0 264 66" aria-hidden="true">
             <rect v-for="i in clips" :key="i" :x="(i-1)%44*6" :y="Math.floor((i-1)/44)*6" width="4.5" height="4.5"
-              :fill="i <= Math.round(pairedTono.wins * fill) ? '#e1f49f' : '#645f6d'"/>
+              :fill="i <= Math.round(flagship.paired.wins * fill) ? '#e1f49f' : '#645f6d'"/>
           </svg>
         </template>
         <template v-else>
@@ -45,7 +46,7 @@ const n = (x: number, d: number) => x.toLocaleString(props.es ? 'es' : 'en', { m
         </template>
       </aside>
     </div>
-    <footer>Xeon · p257 · Inworld = Voice Isolator</footer>
+    <footer>Xeon · p257 · {{ teacher.label }} = {{ teacher.name }}</footer>
   </div>
 </template>
 

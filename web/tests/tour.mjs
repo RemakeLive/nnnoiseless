@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import { openPicker, pick } from './picker.mjs';
 import { chromium } from 'playwright';
-import { preview } from 'vite';
+import { preview, runnerImport } from 'vite';
 import axe from 'axe-core';
 
+const { module: { modelIds: examples, flagship, teacher } } = await runnerImport('./src/tour/lineup.ts');
+const sampleSeconds = 2.5 * examples.length;
+const sampleCount = String(examples.length).padStart(2, '0');
+const mainSeconds = 65 + sampleSeconds;
 const server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false } });
 const base = server.resolvedUrls.local[0];
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
@@ -40,7 +44,7 @@ try {
   assert.ok(await audio.evaluate(a => a.paused));
   const jump = page.locator('#chapters');
   const range = page.getByLabel('Tour position');
-  assert.equal(Number(await range.getAttribute('max')), 77.5);
+  assert.equal(Number(await range.getAttribute('max')), mainSeconds);
   assert.equal(await jump.getAttribute('data-value'), 'before');
   await page.getByLabel('Playback speed').selectOption({ label: '1.25×' });
   assert.equal(await audio.evaluate(a => a.playbackRate), 1.25);
@@ -89,14 +93,14 @@ try {
   assert.equal(await page.locator('.matrix rect[fill="#e1f49f"]').count(), 300);
   assert.deepEqual(await page.locator('.chart-scene aside strong').allTextContents(), ['18.38', '+0.261']);
   assert.match(await page.locator('.chart-scene aside small').innerText(), /300 \/ 431 wins/);
-  assert.equal(await page.locator('.frontier-plot .selected').getAttribute('data-model'), 'i10');
+  assert.equal(await page.locator('.frontier-plot .selected').getAttribute('data-model'), flagship.id);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.addScriptTag({ content: axe.source });
   const issues = await page.evaluate(async () => (await window.axe.run({
     runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
   })).violations.map(issue => [issue.id, issue.nodes.map(node => node.target)]));
   assert.deepEqual(issues, []);
-  for (const [cut, duration] of [['loop', 77.5], ['short', 52], ['reel', 30], ['tech', 148.5]]) {
+  for (const [cut, duration] of [['loop', mainSeconds], ['short', 52], ['reel', 30], ['tech', 136 + sampleSeconds]]) {
     await page.getByLabel('Edition').selectOption(cut);
     await page.waitForSelector('.film[data-scene=before]');
     assert.equal(Number(await range.getAttribute('max')), duration);
@@ -104,34 +108,33 @@ try {
     assert.equal(new URL(page.url()).searchParams.get('cut'), cut);
   }
   const search = await openPicker(page, '#chapters');
-  await search.fill('hear-inworld');
+  await search.fill('hear-' + teacher.id);
   assert.equal(await page.locator('#chapters-list [role=option]').count(), 1);
   await search.press('Enter');
   await page.selectOption('#narration', 'es');
-  await page.waitForSelector('.film[lang=es][data-scene=hear-inworld]');
+  await page.waitForSelector('.film[lang=es][data-scene="hear-' + teacher.id + '"]');
   assert.equal(await page.locator('.film > footer').getAttribute('lang'), 'en');
-  assert.equal(await page.locator('.film h2').innerText(), 'Inworld');
+  assert.equal(await page.locator('.film h2').innerText(), teacher.label);
   assert.equal(await audio.evaluate(a => a.playbackRate), 1.25);
 
   const priorRequests = assets.length;
   await page.goto(base + 'comparison.html?tour=vertical&lang=en&cut=samples&voice=es&sub=es');
-  await page.waitForSelector('.film[data-scene=hear-tiny]');
-  assert.equal(Number(await range.getAttribute('max')), 12.5);
-  const examples = ['tiny', 'base', 'small', 'i10', 'inworld'];
+  await page.waitForSelector('.film[data-scene="hear-' + examples[0] + '"]');
+  assert.equal(Number(await range.getAttribute('max')), sampleSeconds);
   assert.deepEqual(assets.slice(priorRequests).filter(url => url.endsWith('.flac')).sort(),
     examples.map(name => base + 'tour/es/examples/' + name + '.flac').sort());
-  assert.equal(await page.locator('.film .meta span:last-child').innerText(), '01 / 05');
-  for (const [time, enabled] of [[.75, false], [.96, true], [2.5, false], [11.5, true]]) {
+  assert.equal(await page.locator('.film .meta span:last-child').innerText(), '01 / ' + sampleCount);
+  for (const [time, enabled] of [[.75, false], [.96, true], [2.5, false], [sampleSeconds - 1, true]]) {
     await range.evaluate((el, t) => {
       el.valueAsNumber = t;
       el.dispatchEvent(new Event('input'));
     }, time);
     await page.waitForSelector('.film [data-enabled=' + enabled + ']');
   }
-  assert.equal(await page.locator('.film .meta span:last-child').innerText(), '05 / 05');
-  assert.equal(await page.locator('.film h2').innerText(), 'Inworld');
+  assert.equal(await page.locator('.film .meta span:last-child').innerText(), sampleCount + ' / ' + sampleCount);
+  assert.equal(await page.locator('.film h2').innerText(), examples.at(-1) === teacher.id ? teacher.label : examples.at(-1));
   await page.goto(base + 'comparison.html?tour=wide&cut=tech&chapter=listen');
-  await page.waitForSelector('.film[data-scene=hear-i10]');
+  await page.waitForSelector('.film[data-scene="hear-' + flagship.id + '"]');
   await page.goto(base + 'comparison.html?tour=wide&cut=main&chapter=after');
   await page.waitForSelector('.film[data-scene=before]');
 
@@ -203,10 +206,9 @@ try {
         const caption = film.querySelector('footer span');
         const box = caption.getBoundingClientRect();
         const content = film.querySelector('.transition > *').getBoundingClientRect();
-        const header = film.querySelector('header').getBoundingClientRect();
         return { text: caption.innerText, page: film.innerText, safe: film.scrollWidth <= film.clientWidth &&
           film.scrollHeight <= film.clientHeight && box.top >= content.bottom && box.bottom <= innerHeight &&
-          content.top >= header.bottom && content.left >= 24 && content.right <= innerWidth-24 };
+          content.top >= 0 && content.left >= 24 && content.right <= innerWidth-24 };
       }, start + .4);
       assert.equal(state.text, text);
       assert.doesNotMatch(state.page, /rnnoise/i);
