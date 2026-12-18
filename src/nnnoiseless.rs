@@ -131,7 +131,13 @@ struct RawSampleIter<R: Read> {
 
 impl<R: Read> RawSampleIter<R> {
     fn new(reader: R) -> Self {
-        Self { reader, buf: [0; 8192], len: 0, pos: 0, eof: false }
+        Self {
+            reader,
+            buf: [0; 8192],
+            len: 0,
+            pos: 0,
+            eof: false,
+        }
     }
 }
 
