@@ -25,7 +25,7 @@
     "original": "原始音频",
     "before": "英语语音，停顿时能听到风扇声",
     "denoised": "降噪后",
-    "after": "经 tono9 处理后，词语之间更安静",
+    "after": "经 i10 处理后，词语之间更安静",
     "caption": "英语 · 风扇声 · +6 dB SNR",
     "openDemo": "打开音频演示试听",
     "listen": "试听"
@@ -155,7 +155,7 @@
   },
   "footer": {
     "brand": "降噪实验室",
-    "tryTono9": "试用 tono9",
+    "tryTono9": "试用 i10",
     "models": "下载模型"
   },
   "krisp": {

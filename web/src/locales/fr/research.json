@@ -25,7 +25,7 @@
     "original": "Original",
     "before": "Parole en anglais avec bruit de ventilateur pendant les pauses",
     "denoised": "Débruité",
-    "after": "Sortie de tono9 avec moins de bruit entre les mots",
+    "after": "Sortie de i10 avec moins de bruit entre les mots",
     "caption": "Anglais · Ventilateur · +6 dB de RSB",
     "openDemo": "Ouvrir la démo audio pour écouter",
     "listen": "Écouter"
@@ -155,7 +155,7 @@
   },
   "footer": {
     "brand": "Laboratoire de débruitage",
-    "tryTono9": "Essayer tono9",
+    "tryTono9": "Essayer i10",
     "models": "Télécharger les modèles"
   },
   "krisp": {

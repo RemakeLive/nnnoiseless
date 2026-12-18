@@ -25,7 +25,7 @@
     "original": "Original",
     "before": "English speech with fan noise during pauses",
     "denoised": "Denoised",
-    "after": "tono9 output with quieter spaces between words",
+    "after": "i10 output with quieter spaces between words",
     "caption": "English · Fan · +6 dB SNR",
     "openDemo": "Open the audio demo to listen",
     "listen": "Listen"
@@ -155,7 +155,7 @@
   },
   "footer": {
     "brand": "Denoising Lab",
-    "tryTono9": "Try tono9",
+    "tryTono9": "Try i10",
     "models": "Download models"
   },
   "krisp": {

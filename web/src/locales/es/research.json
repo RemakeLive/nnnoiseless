@@ -25,7 +25,7 @@
     "original": "Original",
     "before": "Voz en inglés con ruido de ventilador durante las pausas",
     "denoised": "Sin ruido",
-    "after": "Resultado de tono9 con menos ruido entre las palabras",
+    "after": "Resultado de i10 con menos ruido entre las palabras",
     "caption": "Inglés · Ventilador · +6 dB de SNR",
     "openDemo": "Abrir la demostración de audio para escuchar",
     "listen": "Escuchar"
@@ -155,7 +155,7 @@
   },
   "footer": {
     "brand": "Laboratorio de reducción de ruido",
-    "tryTono9": "Probar tono9",
+    "tryTono9": "Probar i10",
     "models": "Descargar modelos"
   },
   "krisp": {

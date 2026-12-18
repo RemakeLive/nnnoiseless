@@ -25,7 +25,7 @@
     "original": "元の音声",
     "before": "発話の合間にファンの音が聞こえる英語の音声",
     "denoised": "ノイズ除去後",
-    "after": "tono9 で発話の合間のノイズを抑えた音声",
+    "after": "i10 で発話の合間のノイズを抑えた音声",
     "caption": "英語 · ファン · +6 dB SNR",
     "openDemo": "音声デモを開いて聴く",
     "listen": "聴く"
@@ -155,7 +155,7 @@
   },
   "footer": {
     "brand": "ノイズ除去ラボ",
-    "tryTono9": "tono9 を試す",
+    "tryTono9": "i10 を試す",
     "models": "モデルをダウンロード"
   },
   "krisp": {

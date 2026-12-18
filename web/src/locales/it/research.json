@@ -25,7 +25,7 @@
     "original": "Originale",
     "before": "Parlato in inglese con rumore di ventilatore durante le pause",
     "denoised": "Con riduzione del rumore",
-    "after": "Uscita di tono9 con meno rumore tra le parole",
+    "after": "Uscita di i10 con meno rumore tra le parole",
     "caption": "Inglese · Ventilatore · +6 dB di SNR",
     "openDemo": "Apri la demo audio per ascoltare",
     "listen": "Ascolta"
@@ -155,7 +155,7 @@
   },
   "footer": {
     "brand": "Laboratorio di riduzione del rumore",
-    "tryTono9": "Prova tono9",
+    "tryTono9": "Prova i10",
     "models": "Scarica i modelli"
   },
   "krisp": {
