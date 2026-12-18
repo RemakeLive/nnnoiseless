@@ -105,20 +105,20 @@ pub(super) mod wasm {
         f32x4_add(f32x4_mul(a, b), sum)
     }
 
-    /// Use 6x8 tiles (12 accumulators) to keep the inner loop in registers.
+    /// Both 4x12 and 6x8 tiles use 12 independent vector accumulators.
     /// A final 6x4 tile handles widths not divisible by eight.
     ///
-    /// SAFETY: the caller supplies six rows of K weights and enough space
+    /// SAFETY: the caller supplies ROWS rows of K weights and enough space
     /// for V vectors in each output row. Each RHS row has N + TAPS - 1
     /// entries so the last load, shifted by TAPS - 1, stays within the row.
-    unsafe fn block128<const V: usize, const PACKED: bool, const TAPS: usize>(
+    unsafe fn block128<const ROWS: usize, const V: usize, const PACKED: bool, const TAPS: usize>(
         a: *const f32,
         b: *const f32,
         c: *mut f32,
         k: usize,
         n: usize,
     ) {
-        let mut sums = [[f32x4_splat(0.); V]; 6];
+        let mut sums = [[f32x4_splat(0.); V]; ROWS];
         for ch in 0..k / TAPS {
             for tap in 0..TAPS {
                 let p = ch * TAPS + tap;
@@ -127,15 +127,15 @@ pub(super) mod wasm {
                 for j in 0..V {
                     rhs[j] = v128_load(b.add(offset + j * 4) as *const v128)
                 }
-                for i in 0..6 {
-                    let lhs = f32x4_splat(*a.add(if PACKED { p * 6 + i } else { i * k + p }));
+                for i in 0..ROWS {
+                    let lhs = f32x4_splat(*a.add(if PACKED { p * ROWS + i } else { i * k + p }));
                     for j in 0..V {
                         sums[i][j] = madd(lhs, rhs[j], sums[i][j])
                     }
                 }
             }
         }
-        for i in 0..6 {
+        for i in 0..ROWS {
             for j in 0..V {
                 v128_store(c.add(i * n + j * 4) as *mut v128, sums[i][j])
             }
@@ -149,15 +149,33 @@ pub(super) mod wasm {
         k: usize,
         n: usize,
     ) {
-        for i in (0..a.len() / k).step_by(6) {
+        // For the 24-, 72- and 216-wide attention and GRU matrices,
+        // reuse each broadcast across three vectors. Packed convolution
+        // weights must retain the six-row grouping used by ConvWeights.
+        let m = a.len() / k;
+        if !PACKED && m.is_multiple_of(4) && n.is_multiple_of(12) {
+            for i in (0..m).step_by(4) {
+                for j in (0..n).step_by(12) {
+                    block128::<4, 3, false, TAPS>(
+                        a.as_ptr().add(i * k),
+                        b.as_ptr().add(j),
+                        c.as_mut_ptr().add(i * n + j),
+                        k,
+                        n,
+                    );
+                }
+            }
+            return;
+        }
+        for i in (0..m).step_by(6) {
             let (a, c) = (a.as_ptr().add(i * k), c.as_mut_ptr().add(i * n));
             let mut j = 0;
             while j + 8 <= n {
-                block128::<2, PACKED, TAPS>(a, b.as_ptr().add(j), c.add(j), k, n);
+                block128::<6, 2, PACKED, TAPS>(a, b.as_ptr().add(j), c.add(j), k, n);
                 j += 8;
             }
             while j + 4 <= n {
-                block128::<1, PACKED, TAPS>(a, b.as_ptr().add(j), c.add(j), k, n);
+                block128::<6, 1, PACKED, TAPS>(a, b.as_ptr().add(j), c.add(j), k, n);
                 j += 4;
             }
         }
@@ -180,10 +198,10 @@ mod x86 {
     use std::arch::x86_64::*;
 
     macro_rules! kernel {
-        ($name:ident,$features:literal,$lanes:literal,$zero:ident,$load:ident,$splat:ident,$fma:ident,$store:ident) => {
+        ($name:ident,$features:literal,$zero:ident,$load:ident,$splat:ident,$fma:ident,$store:ident) => {
             #[target_feature(enable=$features)]
             #[inline]
-            unsafe fn $name<const V: usize>(
+            unsafe fn $name<const V: usize, const STEP: usize>(
                 a: *const f32,
                 b: *const f32,
                 c: *mut f32,
@@ -194,7 +212,7 @@ mod x86 {
                 for p in 0..k {
                     let mut rhs = [$zero(); V];
                     for j in 0..V {
-                        rhs[j] = $load(b.add(p * n + j * $lanes))
+                        rhs[j] = $load(b.add(p * n + j * STEP))
                     }
                     for i in 0..6 {
                         let lhs = $splat(*a.add(i * k + p));
@@ -205,7 +223,7 @@ mod x86 {
                 }
                 for i in 0..6 {
                     for j in 0..V {
-                        $store(c.add(i * n + j * $lanes), sums[i][j])
+                        $store(c.add(i * n + j * STEP), sums[i][j])
                     }
                 }
             }
@@ -214,7 +232,6 @@ mod x86 {
     kernel!(
         block512,
         "avx512f",
-        16,
         _mm512_setzero_ps,
         _mm512_loadu_ps,
         _mm512_set1_ps,
@@ -224,7 +241,6 @@ mod x86 {
     kernel!(
         block256,
         "avx2,fma",
-        8,
         _mm256_setzero_ps,
         _mm256_loadu_ps,
         _mm256_set1_ps,
@@ -234,19 +250,41 @@ mod x86 {
 
     #[target_feature(enable = "avx512f,avx2,fma")]
     pub(super) unsafe fn wide(a: &[f32], b: &[f32], c: &mut [f32], k: usize, n: usize) {
-        for i in (0..a.len() / k).step_by(6) {
-            let (a, c) = (a.as_ptr().add(i * k), c.as_mut_ptr().add(i * n));
-            let mut j = 0;
-            while j + 64 <= n {
-                block512::<4>(a, b.as_ptr().add(j), c.add(j), k, n);
-                j += 64;
+        // Reuse each 64-column panel of B across all six-row tiles of A.
+        // For the 72x216 projections a panel takes 18 KiB, fitting in L1.
+        let m = a.len() / k;
+        let mut j = 0;
+        while j + 64 <= n {
+            for i in (0..m).step_by(6) {
+                block512::<4, 16>(
+                    a.as_ptr().add(i * k),
+                    b.as_ptr().add(j),
+                    c.as_mut_ptr().add(i * n + j),
+                    k,
+                    n,
+                );
             }
+            j += 64;
+        }
+        if j == n {
+            return;
+        }
+        for i in (0..m).step_by(6) {
+            let (a, c) = (a.as_ptr().add(i * k), c.as_mut_ptr().add(i * n));
+            // Widths 24 and 216 end in 24 columns. Overlap the two loads
+            // and stores by eight lanes to cover them in one pass over K.
+            // Both copies of each shared lane see the same ordered FMAs.
+            if j + 24 == n {
+                block512::<2, 8>(a, b.as_ptr().add(j), c.add(j), k, n);
+                continue;
+            }
+            let mut j = j;
             while j + 16 <= n {
-                block512::<1>(a, b.as_ptr().add(j), c.add(j), k, n);
+                block512::<1, 16>(a, b.as_ptr().add(j), c.add(j), k, n);
                 j += 16;
             }
             if j < n {
-                block256::<1>(a, b.as_ptr().add(j), c.add(j), k, n)
+                block256::<1, 8>(a, b.as_ptr().add(j), c.add(j), k, n)
             }
         }
     }
@@ -257,11 +295,11 @@ mod x86 {
             let (a, c) = (a.as_ptr().add(i * k), c.as_mut_ptr().add(i * n));
             let mut j = 0;
             while j + 16 <= n {
-                block256::<2>(a, b.as_ptr().add(j), c.add(j), k, n);
+                block256::<2, 8>(a, b.as_ptr().add(j), c.add(j), k, n);
                 j += 16;
             }
             if j < n {
-                block256::<1>(a, b.as_ptr().add(j), c.add(j), k, n)
+                block256::<1, 8>(a, b.as_ptr().add(j), c.add(j), k, n)
             }
         }
     }

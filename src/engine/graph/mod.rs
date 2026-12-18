@@ -26,6 +26,25 @@ use stft::Spectral;
 const C: usize = 96;
 const F: usize = 128;
 
+// Each 128-wide convolution row spans eight cache lines. Align the two
+// reused right operands so AVX-512 loads never straddle a line. Reserve up
+// to 15 extra floats at construction, leaving other targets unchanged.
+const PAD: usize = if cfg!(all(target_arch = "x86_64", not(feature = "reference"))) {
+    15
+} else {
+    0
+};
+
+fn conv_buffer(storage: &mut [f32]) -> &mut [f32] {
+    let len = storage.len() - PAD;
+    let start = if PAD == 0 {
+        0
+    } else {
+        storage.as_ptr().align_offset(64)
+    };
+    &mut storage[start..start + len]
+}
+
 // The largest user of cols is the width-three convolution. Wasm only
 // materializes the padded input, other kernels need three full tap rows.
 #[cfg(all(
@@ -110,6 +129,11 @@ impl Conv {
             not(feature = "reference")
         )))]
         {
+            #[cfg(all(target_arch = "x86_64", not(feature = "reference")))]
+            if silu && is_x86_feature_detected!("avx512f") {
+                // SAFETY: runtime detection above and the kernel checks row width.
+                return unsafe { simd::silu(out, &self.bias) };
+            }
             let width = out.len() / self.bias.len();
             for (row, &bias) in out.chunks_exact_mut(width).zip(&self.bias) {
                 for v in row {
@@ -117,11 +141,6 @@ impl Conv {
                 }
             }
             if silu {
-                #[cfg(all(target_arch = "x86_64", not(feature = "reference")))]
-                if is_x86_feature_detected!("avx512f") {
-                    // SAFETY: the runtime check above guarantees AVX-512F.
-                    return unsafe { simd::silu(out) };
-                }
                 for v in out {
                     *v *= rf::sigmoid(*v)
                 }
@@ -301,8 +320,8 @@ impl FrameEngine {
             post: Conv::load(&mut w, "model.rf_post.1", C, D, 1)?,
             deconv: Deconv::load(&mut w)?,
             skips: std::array::from_fn(|_| vec![0.; C * F]),
-            cols: vec![0.; COLS],
-            concat: vec![0.; 2 * C * F],
+            cols: vec![0.; COLS + PAD],
+            concat: vec![0.; 2 * C * F + PAD],
             tmp: vec![0.; C * F],
             features: vec![0.; D * D],
             work: Workspace::new(),
@@ -315,42 +334,38 @@ impl FrameEngine {
     /// precede the input. Append zero hops to flush the tail of a finite clip.
     /// This method does no allocation, clipping or finiteness checks.
     pub fn process_frame(&mut self, input: &[f32; HOP], out: &mut [f32; HOP]) {
-        self.spectral
-            .analyze(&mut self.state, input, &mut self.cols);
-        self.encoder[0].apply(&self.cols[..16 * F], &mut self.skips[0], true);
+        let cols = conv_buffer(&mut self.cols);
+        let concat = conv_buffer(&mut self.concat);
+        self.spectral.analyze(&mut self.state, input, cols);
+        self.encoder[0].apply(&cols[..16 * F], &mut self.skips[0], true);
         for i in 1..4 {
             let (src, dst) = self.skips.split_at_mut(i);
-            self.encoder[i].padded(&src[i - 1], &mut self.cols, &mut dst[0]);
+            self.encoder[i].padded(&src[i - 1], cols, &mut dst[0]);
         }
 
         // Switch from [channel,frequency] to [frequency,hidden] for the GRUs.
         gemm(&self.skips[3], &self.reduce, &mut self.tmp[..C * D], F);
         self.pre
-            .apply(&self.tmp[..C * D], &mut self.cols[..D * D], false);
-        transpose(&self.cols[..D * D], &mut self.features, D);
+            .apply(&self.tmp[..C * D], &mut cols[..D * D], false);
+        transpose(&cols[..D * D], &mut self.features, D);
         for (block, h) in self.blocks.iter().zip(&mut self.state.hidden) {
             block.apply(&mut self.features, &mut h[..], &mut self.work);
         }
-        transpose(&self.features, &mut self.cols[..D * D], D);
-        gemm(&self.cols[..D * D], &self.expand, &mut self.tmp[..D * F], D);
-        let (current, _) = self.concat.split_at_mut(C * F);
+        transpose(&self.features, &mut cols[..D * D], D);
+        gemm(&cols[..D * D], &self.expand, &mut self.tmp[..D * F], D);
+        let (current, _) = concat.split_at_mut(C * F);
         self.post.apply(&self.tmp[..D * F], current, false);
 
         for i in 0..4 {
-            self.concat[C * F..].copy_from_slice(&self.skips[3 - i]);
-            self.decoder[2 * i].apply(&self.concat, &mut self.tmp, true);
+            concat[C * F..].copy_from_slice(&self.skips[3 - i]);
+            self.decoder[2 * i].apply(concat, &mut self.tmp, true);
             if i < 3 {
-                self.decoder[2 * i + 1].padded(
-                    &self.tmp,
-                    &mut self.cols,
-                    &mut self.concat[..C * F],
-                );
+                self.decoder[2 * i + 1].padded(&self.tmp, cols, &mut concat[..C * F]);
             }
         }
-        self.deconv
-            .apply(&self.tmp, &mut self.cols, &mut self.concat[..1024]);
+        self.deconv.apply(&self.tmp, cols, &mut concat[..1024]);
         self.spectral
-            .synthesize(&mut self.state, &self.concat[..1024], out);
+            .synthesize(&mut self.state, &concat[..1024], out);
     }
 }
 
