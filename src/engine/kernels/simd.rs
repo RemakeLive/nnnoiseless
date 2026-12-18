@@ -43,15 +43,20 @@ fn tanh(x: __m512) -> __m512 {
     _mm512_mask_sub_ps(y, !neg, _mm512_setzero_ps(), y)
 }
 
-/// Apply SiLU to complete 16-lane vectors.
+/// Apply channel bias and SiLU together for rows of complete vectors.
 ///
 /// # Safety
 /// The target must support AVX-512F.
 #[target_feature(enable = "avx512f")]
-pub unsafe fn silu(values: &mut [f32]) {
-    for v in values.as_chunks_mut::<16>().0 {
-        let x = _mm512_loadu_ps(v.as_ptr());
-        _mm512_storeu_ps(v.as_mut_ptr(), _mm512_mul_ps(x, sigmoid(x)));
+pub unsafe fn silu(values: &mut [f32], bias: &[f32]) {
+    let n = values.len() / bias.len();
+    assert!(n.is_multiple_of(16) && n * bias.len() == values.len());
+    for (row, &b) in values.chunks_exact_mut(n).zip(bias) {
+        let b = _mm512_set1_ps(b);
+        for v in row.as_chunks_mut::<16>().0 {
+            let x = _mm512_add_ps(_mm512_loadu_ps(v.as_ptr()), b);
+            _mm512_storeu_ps(v.as_mut_ptr(), _mm512_mul_ps(x, sigmoid(x)));
+        }
     }
 }
 
@@ -72,8 +77,12 @@ pub unsafe fn softmax(scores: &mut [f32]) {
         }
         let peak = _mm512_set1_ps(_mm512_reduce_max_ps(max));
         let mut sum = _mm512_setzero_ps();
-        for x in &mut v {
-            *x = exponential(_mm512_sub_ps(*x, peak)).0;
+        for (i, x) in v.iter_mut().enumerate() {
+            let mask = if i == 4 { 0xff } else { 0xffff };
+            // Inactive lanes need -infinity for max but zero for sum.
+            // Avoid underflow in scalef by evaluating exp(0) there.
+            let shifted = _mm512_maskz_sub_ps(mask, *x, peak);
+            *x = _mm512_maskz_mov_ps(mask, exponential(shifted).0);
             sum = _mm512_add_ps(sum, *x);
         }
         let inv = _mm512_set1_ps(1. / _mm512_reduce_add_ps(sum));
