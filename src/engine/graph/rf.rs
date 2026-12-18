@@ -52,13 +52,23 @@ impl Workspace {
         not(feature = "reference")
     )))]
     fn pack_head(&mut self, head: usize, scale: f32) {
-        for (i, row) in self.gates.as_chunks::<{ 3 * D }>().0.iter().enumerate() {
-            let p = &row[head * 3 * WIDTH..];
+        // Establish full matrix bounds once so the inner loop can scale Q
+        // and transpose K without checking each workspace access.
+        let q = &mut self.q[..D * WIDTH];
+        let kt = &mut self.kt[..WIDTH * D];
+        let v = &mut self.v[..D * STRIDE];
+        for (i, row) in self.gates[..D * 3 * D]
+            .as_chunks::<{ 3 * D }>()
+            .0
+            .iter()
+            .enumerate()
+        {
+            let p = &row[head * 3 * WIDTH..][..3 * WIDTH];
             for j in 0..WIDTH {
-                self.q[i * WIDTH + j] = p[j] * scale;
-                self.kt[j * D + i] = p[WIDTH + j] * scale;
+                q[i * WIDTH + j] = p[j] * scale;
+                kt[j * D + i] = p[WIDTH + j] * scale;
             }
-            self.v[i * STRIDE..i * STRIDE + WIDTH].copy_from_slice(&p[2 * WIDTH..3 * WIDTH]);
+            v[i * STRIDE..i * STRIDE + WIDTH].copy_from_slice(&p[2 * WIDTH..]);
         }
     }
 
