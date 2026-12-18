@@ -42,7 +42,7 @@ const echoSource = httpsSource(reverberation.source);
       </div>
       <p class="section-deck">{{ t('research.published.description') }}</p>
     </div>
-    <div class="evidence-grid grid gap-4 lg:grid-cols-2">
+    <div class="evidence-grid">
       <article id="validation" class="evidence-card" aria-labelledby="speech-title">
         <header>
           <p class="kicker evidence-kicker">A / VoiceBank–DEMAND p257</p>
