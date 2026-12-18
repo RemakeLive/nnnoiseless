@@ -105,7 +105,7 @@ pub(super) mod wasm {
         f32x4_add(f32x4_mul(a, b), sum)
     }
 
-    /// Both 4x12 and 6x8 tiles use 12 independent vector accumulators.
+    /// A 3x12 tile uses nine vector accumulators, a 6x8 tile uses twelve.
     /// A final 6x4 tile handles widths not divisible by eight.
     ///
     /// SAFETY: the caller supplies ROWS rows of K weights and enough space
@@ -150,13 +150,15 @@ pub(super) mod wasm {
         n: usize,
     ) {
         // For the 24-, 72- and 216-wide attention and GRU matrices,
-        // reuse each broadcast across three vectors. Packed convolution
-        // weights must retain the six-row grouping used by ConvWeights.
+        // reuse each broadcast across three vectors. Three rows leave room
+        // for the RHS and broadcast alongside the accumulators. The caller
+        // checks that m is a multiple of six. Keep packed weights in groups
+        // of six rows to match ConvWeights.
         let m = a.len() / k;
-        if !PACKED && m.is_multiple_of(4) && n.is_multiple_of(12) {
-            for i in (0..m).step_by(4) {
+        if !PACKED && n.is_multiple_of(12) {
+            for i in (0..m).step_by(3) {
                 for j in (0..n).step_by(12) {
-                    block128::<4, 3, false, TAPS>(
+                    block128::<3, 3, false, TAPS>(
                         a.as_ptr().add(i * k),
                         b.as_ptr().add(j),
                         c.as_mut_ptr().add(i * n + j),

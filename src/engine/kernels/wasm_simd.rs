@@ -15,7 +15,9 @@ fn exponential(x: v128) -> (v128, v128) {
     let zero = f32x4_splat(0.);
     let x = f32x4_pmax(x, f32x4_splat(-88.));
     let n = f32x4_nearest(f32x4_mul(x, f32x4_splat(std::f32::consts::LOG2_E)));
-    let hi = f32x4_sub(x, f32x4_mul(n, f32x4_splat(0.6933594)));
+    // The high part of ln(2) is 355/512, so its product with the
+    // integer n is exact here, even when relaxed madd is unfused.
+    let hi = madd(n, f32x4_splat(-0.6933594), x);
     let r = madd(n, f32x4_splat(0.00021219444), hi);
     let one = f32x4_splat(1.);
     let mut p = f32x4_splat(1. / 40320.);
@@ -127,28 +129,25 @@ pub unsafe fn gru(h: &mut [f32], gates: &[f32], rec: &[f32], b: &[f32]) {
         h.len() == D * D && gates.len() == 3 * D * D && rec.len() == 3 * D * D && b.len() == 6 * D
     );
     for i in 0..D {
+        // z and reset occupy adjacent columns and use the same sigmoid.
+        // Compute them together so the candidate loop only needs one tanh
+        // and two saved vectors per iteration.
+        let mut zr = [f32x4_splat(0.); 2 * D / 4];
+        for j in (0..2 * D).step_by(4) {
+            let k = i * 3 * D + j;
+            let x = f32x4_add(load(gates.as_ptr().add(k)), load(rec.as_ptr().add(k)));
+            let bias = f32x4_add(load(b.as_ptr().add(j)), load(b.as_ptr().add(3 * D + j)));
+            zr[j / 4] = sigmoid_v(f32x4_add(x, bias));
+        }
         for j in (0..D).step_by(4) {
             let p = h.as_mut_ptr().add(i * D + j);
-            let x = gates.as_ptr().add(i * 3 * D + j);
-            let r = rec.as_ptr().add(i * 3 * D + j);
-            let b = b.as_ptr().add(j);
-            macro_rules! loadm {
-                ($ptr:ident, $idx:expr) => {
-                    load($ptr.add($idx * D))
-                };
-            }
-            let z = sigmoid_v(f32x4_add(
-                f32x4_add(loadm!(x, 0), loadm!(r, 0)),
-                f32x4_add(loadm!(b, 0), loadm!(b, 3)),
-            ));
-            let reset = sigmoid_v(f32x4_add(
-                f32x4_add(loadm!(x, 1), loadm!(r, 1)),
-                f32x4_add(loadm!(b, 1), loadm!(b, 4)),
-            ));
-            let rh = f32x4_add(loadm!(r, 2), loadm!(b, 5));
+            let k = i * 3 * D + 2 * D + j;
+            let z = zr[j / 4];
+            let reset = zr[(D + j) / 4];
+            let rh = f32x4_add(load(rec.as_ptr().add(k)), load(b.as_ptr().add(5 * D + j)));
             let candidate = tanh_v(f32x4_add(
-                f32x4_add(f32x4_mul(reset, rh), loadm!(x, 2)),
-                loadm!(b, 2),
+                f32x4_add(f32x4_mul(reset, rh), load(gates.as_ptr().add(k))),
+                load(b.as_ptr().add(2 * D + j)),
             ));
             let y = f32x4_add(
                 f32x4_mul(f32x4_sub(f32x4_splat(1.), z), candidate),

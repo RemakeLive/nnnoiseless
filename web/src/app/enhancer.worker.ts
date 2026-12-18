@@ -25,28 +25,16 @@ const ENGINE_DELAY = 704;
 
 function createEngineStream(bytes: Uint8Array) {
   const denoiser = new I10Denoiser(bytes);
-  // The worklet contract is one output frame per input frame. The engine
-  // holds its 704-sample delay internally, so pre-seed the queue with the
-  // delay in zeros: from then on every hop drains in order, and the startup
-  // transient (0, 0, 256, then 320 samples per hop) aligns exactly.
-  const queue = new Float32Array(ENGINE_HOP * 4);
-  queue.fill(0);
-  let length = ENGINE_DELAY;
-  let read = 0;
-  function produced(samples: Float32Array) {
-    for (const sample of samples) {
-      queue[(read + length++) % queue.length] = sample;
-    }
-  }
   async function run(frame: Float32Array) {
-    produced(denoiser.push(frame));
+    if (frame.length !== ENGINE_HOP) throw new Error('Invalid input frame size');
+    // With one hop per call, push returns 0, 0, 256, then 320 samples.
+    // Left-pad only the startup frames to restore the 704-sample delay.
+    // After that the wasm binding already returns an owned, transferable buffer.
+    const samples = denoiser.push(frame);
+    if (!samples.every(Number.isFinite)) throw new Error('Invalid model output');
+    if (samples.length === ENGINE_HOP) return samples;
     const output = new Float32Array(ENGINE_HOP);
-    for (let i = 0; i < ENGINE_HOP && length > 0; i++) {
-      output[i] = queue[read];
-      read = (read + 1) % queue.length;
-      length--;
-    }
-    if (!output.every(Number.isFinite)) throw new Error('Invalid model output');
+    output.set(samples, ENGINE_HOP - samples.length);
     return output;
   }
   return { hop: ENGINE_HOP, delay: ENGINE_DELAY, run };
@@ -57,28 +45,26 @@ function renderOffline(
   progress: (percent: number) => void,
 ) {
   const denoiser = new I10Denoiser(bytes);
-  const parts: Float32Array[] = [];
   const started = performance.now();
+  const output = new Float32Array(samples.length);
+  let offset = 0;
+  function append(part: Float32Array) {
+    output.set(part, offset);
+    offset += part.length;
+  }
   let last = started;
-  let done = 0;
   // The engine buffers and delay-compensates internally, so chunk boundaries
   // do not matter and finish() preserves the exact input duration.
   const chunk = 64 * ENGINE_HOP;
   for (let i = 0; i < samples.length; i += chunk) {
-    parts.push(denoiser.push(samples.subarray(i, i + chunk)));
-    done = i + chunk;
+    const input = samples.subarray(i, i + chunk);
+    append(denoiser.push(input));
     if (performance.now() - last > 150) {
-      progress(Math.floor(100 * done / samples.length));
+      progress(Math.floor(100 * (i + input.length) / samples.length));
       last = performance.now();
     }
   }
-  parts.push(denoiser.finish());
-  const output = new Float32Array(samples.length);
-  let offset = 0;
-  for (const part of parts) {
-    output.set(part.subarray(0, output.length - offset), offset);
-    offset += part.length;
-  }
+  append(denoiser.finish());
   if (offset !== output.length || !output.every(Number.isFinite)) {
     throw new Error('Invalid model output');
   }

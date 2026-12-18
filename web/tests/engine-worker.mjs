@@ -56,6 +56,34 @@ const result = await page.evaluate(async workerPath => {
   }
   const i10 = await load('i10');
   const engine = await render('i10', i10, samples);
+  // The worklet receives a full delayed hop even during startup. Compare
+  // across the partial third hop and several steady-state buffer transfers.
+  await new Promise((resolve, reject) => {
+    const worker = new Worker(workerPath, { type: 'module' });
+    const { port1, port2 } = new MessageChannel();
+    const fail = message => { worker.terminate(); reject(new Error(message)); };
+    worker.onerror = event => fail(event.message);
+    worker.onmessage = ({ data }) => { if (data.error) fail(data.error); };
+    let offset = 0;
+    port1.onmessage = ({ data }) => {
+      if (data.hop === 320) {
+        for (let i = 0; i < 16 * 320; i += 320) port1.postMessage(samples.slice(i, i + 320));
+        return;
+      }
+      if (data.length !== 320) return fail('unexpected live hop length');
+      for (const sample of data) {
+        const expected = offset < 704 ? 0 : engine.output[offset - 704];
+        if (sample !== expected) return fail('live alignment mismatch at ' + offset);
+        offset++;
+      }
+      if (offset === 16 * 320) {
+        port1.close();
+        worker.terminate();
+        resolve();
+      }
+    };
+    worker.postMessage({ bytes: i10, name: 'i10', port: port2 }, [port2]);
+  });
   // Anonymous name forces the ONNX Runtime fallback on the same bytes.
   const fallback = await render('tiny', await load('tiny'), samples);
   const ortOnI10Bytes = await render('tono9', i10, samples);
