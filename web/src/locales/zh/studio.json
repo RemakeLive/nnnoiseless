@@ -70,7 +70,7 @@
     "reset": "重置",
     "engine": "引擎",
     "hushDescription": "Hush 会自动加载，并以 16 kHz 处理语音。播放时，文件会转换回 48 kHz。",
-    "measured": "BC-250 · WebAssembly",
+    "measured": "Xeon 8259CL · WebAssembly",
     "realtime": "（相对实时速度）",
     "runtime": "运行时",
     "sampleRate": "采样率",

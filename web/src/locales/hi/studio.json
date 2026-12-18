@@ -70,7 +70,7 @@
     "reset": "रीसेट करें",
     "engine": "इंजन",
     "hushDescription": "Hush अपने आप लोड होता है और 16 kHz पर आवाज़ प्रोसेस करता है। सुनने के लिए फ़ाइलें फिर से 48 kHz में बदली जाती हैं।",
-    "measured": "BC-250 · WebAssembly",
+    "measured": "Xeon 8259CL · WebAssembly",
     "realtime": "रियल टाइम",
     "runtime": "रनटाइम",
     "sampleRate": "सैंपल दर",

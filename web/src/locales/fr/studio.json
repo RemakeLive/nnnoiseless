@@ -70,7 +70,7 @@
     "reset": "Réinitialiser",
     "engine": "Moteur",
     "hushDescription": "Hush se charge automatiquement et traite la parole à 16 kHz. Les fichiers sont reconvertis à 48 kHz pour la lecture.",
-    "measured": "BC-250 · WebAssembly",
+    "measured": "Xeon 8259CL · WebAssembly",
     "realtime": "temps réel",
     "runtime": "Environnement d’exécution",
     "sampleRate": "Fréquence d’échantillonnage",

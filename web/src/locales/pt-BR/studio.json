@@ -70,7 +70,7 @@
     "reset": "Redefinir",
     "engine": "Mecanismo",
     "hushDescription": "O Hush carrega automaticamente e processa a fala a 16 kHz. Os arquivos voltam a 48 kHz para a reprodução.",
-    "measured": "BC-250 · WebAssembly",
+    "measured": "Xeon 8259CL · WebAssembly",
     "realtime": "tempo real",
     "runtime": "Ambiente de execução",
     "sampleRate": "Taxa de amostragem",

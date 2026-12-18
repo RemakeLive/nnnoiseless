@@ -70,7 +70,7 @@
     "reset": "Zurücksetzen",
     "engine": "Engine",
     "hushDescription": "Hush wird automatisch geladen und verarbeitet Sprache mit 16 kHz. Zur Wiedergabe werden die Dateien wieder auf 48 kHz umgerechnet.",
-    "measured": "BC-250 · WebAssembly",
+    "measured": "Xeon 8259CL · WebAssembly",
     "realtime": "Echtzeit",
     "runtime": "Laufzeitumgebung",
     "sampleRate": "Abtastrate",
