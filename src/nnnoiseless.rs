@@ -203,6 +203,36 @@ fn raw_samples<R: Read + 'static>(r: R, channels: usize, sample_rate: f64) -> Bo
     ))
 }
 
+fn is_wav_path(name: &str) -> bool {
+    Path::new(name)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("wav"))
+}
+
+/// Reject output paths that alias the input before the output is created and
+/// truncates it: canonical equality covers symlinks, device and inode numbers
+/// cover hard links.
+fn aliases_input(in_name: &str, in_meta: &std::fs::Metadata, out_name: &str) -> bool {
+    let Ok(out_meta) = std::fs::metadata(out_name) else {
+        // A missing output cannot alias anything yet.
+        return false;
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if in_meta.dev() == out_meta.dev() && in_meta.ino() == out_meta.ino() {
+            return true;
+        }
+    }
+    match (
+        std::fs::canonicalize(in_name).ok(),
+        std::fs::canonicalize(out_name).ok(),
+    ) {
+        (Some(in_canonical), Some(out_canonical)) => in_canonical == out_canonical,
+        _ => false,
+    }
+}
+
 fn wav_samples<R: Read + 'static>(wav: WavReader<R>) -> Box<dyn FrameSource> {
     let sample_rate = wav.spec().sample_rate as f64;
     let channels = wav.spec().channels as usize;
@@ -336,10 +366,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         File::open(in_name)
             .with_context(|| format!("Failed to open input file \"{}\"", in_name))?,
     );
-    let in_wav =
-        matches.is_present("wav-in") || Path::new(in_name).extension() == Some("wav".as_ref());
-    let out_wav =
-        matches.is_present("wav-out") || Path::new(out_name).extension() == Some("wav".as_ref());
+    let in_wav = matches.is_present("wav-in") || is_wav_path(in_name);
+    let out_wav = matches.is_present("wav-out") || is_wav_path(out_name);
 
     let (mut samples, channels) = if in_wav {
         let wav_reader = WavReader::new(in_file)?;
@@ -382,31 +410,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         None
     };
 
-    let out_file = BufWriter::new(
-        File::create(out_name)
-            .with_context(|| format!("Failed to open output file \"{}\"", out_name))?,
-    );
-    let mut frame_writer: Box<dyn FrameWriter> = if out_wav {
-        let spec = WavSpec {
-            channels,
-            sample_rate: 48_000,
-            bits_per_sample: 16,
-            sample_format: SampleFormat::Int,
-        };
-        let writer = WavWriter::new(out_file, spec)?;
-        Box::new(WavFrameWriter { writer })
-    } else {
-        Box::new(RawFrameWriter {
-            writer: out_file,
-            buf: Vec::new(),
-        })
-    };
-
-    #[cfg(all(feature = "fastenhancer", not(target_arch = "wasm32")))]
-    if let Some(model) = fastenhancer {
-        return Ok(fastenhance(model, samples.as_mut(), frame_writer.as_mut())?);
-    }
-
     let model = if let Some(model_path) = matches.value_of("model") {
         let data = std::fs::read(model_path).context("Failed to open model file")?;
         RnnModel::from_bytes(&data).context("Failed to parse model file")?
@@ -436,6 +439,45 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(n) = matches.value_of("pitch-interval") {
         params = params.pitch_interval(n.parse()?);
     }
+
+    // Everything fallible is validated above. Only now may the output be
+    // created, and only after proving it is not the input itself: creating it
+    // truncates the file before a single sample is read.
+    let in_meta = std::fs::metadata(in_name)
+        .with_context(|| format!("Failed to inspect input file \"{}\"", in_name))?;
+    if aliases_input(in_name, &in_meta, out_name) {
+        return Err(anyhow!(
+            "output \"{}\" is the same file as the input; refusing to truncate it",
+            out_name
+        )
+        .into());
+    }
+
+    let out_file = BufWriter::new(
+        File::create(out_name)
+            .with_context(|| format!("Failed to open output file \"{}\"", out_name))?,
+    );
+    let mut frame_writer: Box<dyn FrameWriter> = if out_wav {
+        let spec = WavSpec {
+            channels,
+            sample_rate: 48_000,
+            bits_per_sample: 16,
+            sample_format: SampleFormat::Int,
+        };
+        let writer = WavWriter::new(out_file, spec)?;
+        Box::new(WavFrameWriter { writer })
+    } else {
+        Box::new(RawFrameWriter {
+            writer: out_file,
+            buf: Vec::new(),
+        })
+    };
+
+    #[cfg(all(feature = "fastenhancer", not(target_arch = "wasm32")))]
+    if let Some(model) = fastenhancer {
+        return Ok(fastenhance(model, samples.as_mut(), frame_writer.as_mut())?);
+    }
+
     let link = match matches.value_of("link-channels").unwrap_or("max") {
         "independent" => ChannelLink::Independent,
         "mean" => ChannelLink::Mean,
