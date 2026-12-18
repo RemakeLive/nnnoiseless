@@ -19,7 +19,7 @@ def studio_take(path, seconds):
     rate = 48000
     pcm = ['-ar', str(rate), '-ac', '1', '-f', 'f32le']
     raw = subprocess.check_output([*FF, '-i', path, *pcm, '-'])
-    x = enhance(np.frombuffer(raw, '<f4'), 'tono9')
+    x = enhance(np.frombuffer(raw, '<f4'), 'i10')
     # Leave space around consonants but exclude synthesized room tone.
     active = np.flatnonzero(np.abs(x) > .009 * np.max(np.abs(x)))
     if not active.size:
@@ -80,7 +80,7 @@ if __name__ == '__main__':
     parser.add_argument('--lang', choices=['es', 'en'])
     parser.add_argument('--only')
     parser.add_argument('--narration', action='store_true', help='Skip the matched sample and retired listening cue')
-    parser.add_argument('--studio', action='store_true', help='Clean narration with tono9 and export at 48 kHz')
+    parser.add_argument('--studio', action='store_true', help='Clean narration with i10 and export at 48 kHz')
     args = parser.parse_args()
     if args.studio and not args.narration:
         parser.error('--studio requires --narration')

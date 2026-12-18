@@ -139,7 +139,6 @@ def main():
     sample.add_argument("--per-scenario", type=int, default=2)
     sample.add_argument("--full", action="store_true")
     parser.add_argument("--model", default="tiny", choices=("tiny", "base", "small",
-                        "tono9", "sala75", "mix90", "medium-speech-v9", "rts", "dry",
                         "i10", "rb50", "rc05"))
     parser.add_argument("--probe", default="rust", choices=("rust", "python"),
                         help="rust uses the compiled platform_probe example; python uses "

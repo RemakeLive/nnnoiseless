@@ -10,7 +10,7 @@
   "intro": "Achte auf Punkte am oberen linken Rand. Sie stehen für höhere Qualität bei kürzerer Verarbeitungszeit.",
   "runtime": "CPU und Laufzeitumgebung",
   "score": "Qualitätsmaß",
-  "decisionLabel": "Wahl zwischen FastEnhancer und Inworld Inworld Voice Isolator",
+  "decisionLabel": "Wahl zwischen FastEnhancer und Inworld Voice Isolator",
   "reference": "Xeon · Referenz",
   "quadrant": "Hohe Qualität und Echtzeit",
   "pareto": "Pareto-Front",
@@ -25,27 +25,27 @@
   "change": "Unterschied zu Voice Isolator",
   "speech": {
     "title": "Verrauschte Sprache",
-    "detail": "Bei verrauschter Sprache liegen tono9, sala75, mix90 und v9 über dem Mittelwert von Inworld. tono9 gewinnt bei 278 von 431 Aufnahmen und erreicht im Mittel 0,207 dB mehr."
+    "detail": "Bei verrauschter Sprache erreicht i10 im Mittel 18,38 dB, Inworld 18,12 dB. i10 gewinnt bei 300 von 431 Aufnahmen und liegt im Schnitt 0,261 dB vorn."
   },
   "echo": {
     "title": "Nachhall und Pausen",
-    "detail": "Mit tono9 bleiben 68 % weniger Nachhall und 59 % weniger Störgeräusche in Sprechpausen übrig, gemessen als RMS-Pegel. In einem separaten Test mit 140 Fällen lässt dry weniger Nachhall als rts, übersteuert aber 47 Abtastwerte gegenüber null. In einem separaten Test mit 140 Fällen lässt dry weniger Nachhall als rts, übersteuert aber 47 Abtastwerte gegenüber null."
+    "detail": "Von allen getesteten Modellen hat i10 den kürzesten Nachhall. Der RMS-Wert des späten Nachhalls beträgt 3,42 × 10⁻⁷."
   },
   "clean": {
     "title": "Störungsfreie Sprache",
-    "detail": "tono9 bewahrt mehr vom ursprünglichen Sprachsignal (39,5 gegenüber 26,7 dB). Der Test ergab 0 statt 263 übersteuerte Abtastwerte."
+    "detail": "Bei störungsfreier Sprache bewahrt small das Original am besten und erreicht 49,0 dB."
   },
   "live": {
     "title": "Livestreaming",
-    "detail": "Auf dem Xeon braucht Inworld für eine Sekunde Audio 8,33 s und tono9 0,40 s. Die Modellverzögerungen liegen bei 63 bzw. 21 ms."
+    "detail": "In Rust erreicht i10 das 3,556-Fache der Echtzeit, Voice Isolator das 0,051-Fache. Damit ist i10 rund 70-mal so schnell. Im Browser erreicht i10 mit WebAssembly das 1,27-Fache der Echtzeit. Die Modelllatenz beträgt 14,7 ms."
   },
   "lowPower": {
     "title": "Leistungsschwache Geräte",
-    "detail": "Bei p257 liegt small 0,19 dB hinter Inworld. base erreicht 17,71 dB und tiny 17,37 dB. Auf dem Xeon schafft tiny mit 0,14 MB das 21,5-Fache der Echtzeit."
+    "detail": "Mit weniger als 1 MB erreicht small auf p257 17,93 dB. Das sind 0,45 dB weniger als bei i10 und 0,19 dB weniger als bei Inworld. base erreicht 17,71 dB und tiny 17,37 dB."
   },
   "room": {
     "title": "Natürlicher Raumklang",
-    "detail": "In 48 Räumen führt Inworld bei der geschätzten Gesamtqualität (2,99) vor rts (2,74). DNSMOS schätzt die Qualität ohne Hörtest."
+    "detail": "Bei der geschätzten Gesamtqualität im Raum liegt Inworld knapp vor i10. Bei der Sprachqualität liegen beide gleichauf. DNSMOS schätzt die Qualität ohne Hörtest."
   },
   "measurements": "Einzelne Messwerte vergleichen",
   "axes": {
@@ -64,7 +64,7 @@
   "onFrontier": "Pareto-Front",
   "offFrontier": "Außerhalb der Pareto-Front",
   "files": "VoiceBank–DEMAND p257 · 431 Dateien",
-  "referenceFiles": "VoiceBank–DEMAND p257 · 431 Dateien · 6 veröffentlicht + 4 lokal",
+  "referenceFiles": "VoiceBank–DEMAND p257 · 431 Dateien · Veröffentlichte und lokale Messwerte",
   "publishedRooms": "Veröffentlicht · 48 Räume",
   "localRooms": "Lokal · 12 simulierte Räume",
   "xeon": "Xeon 8259CL · Geschwindigkeit von RNNoise geschätzt",

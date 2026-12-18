@@ -1,4 +1,4 @@
-// Optional directory receives the dry/noise/mix stems and a blind listening page.
+// Optional directory receives the speech/noise/mix stems and a blind listening page.
 import assert from 'node:assert/strict';
 import { createHash, randomInt } from 'node:crypto';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -120,14 +120,14 @@ try {
             const options = { scene, seed, snr, renderer };
             const selected = Object.fromEntries(assets(options).map(key => [key, bank[key]]));
             const { samples, noise, gain, noiseGain } = renderScene(voice, options, selected);
-            const dry = voice.map(x => x * gain);
+            const speech = voice.map(x => x * gain);
             const active = measure(voice, noise);
             const measured = 10 * Math.log10(active.voice * gain ** 2 / active.background);
             const max = peak(samples);
             check(samples.length === voice.length && max <= .95 && max > .01 && noise.every(Number.isFinite), id + scene);
-            check(samples.every((x,i) => Math.abs(x - dry[i] - noise[i]) < 2e-7), 'stem sum');
+            check(samples.every((x,i) => Math.abs(x - speech[i] - noise[i]) < 2e-7), 'stem sum');
             if (renderer !== 'legacy') check(Math.abs(snr - measured) < .001 && peak(noise) <= .95, 'SNR or solo peak');
-            else check(Math.abs(snr - 10 * Math.log10(power(dry) / power(noise))) < .001, 'legacy SNR');
+            else check(Math.abs(snr - 10 * Math.log10(power(speech) / power(noise))) < .001, 'legacy SNR');
             rows.push({ id, ...options, measured, gain, noiseGain, rate, duration: voice.length / rate,
               peak: max, clipped: samples.filter(x => Math.abs(x) >= 1).length, pauseRms: active.pauseRms });
             if (snr !== 6) continue;
@@ -139,7 +139,7 @@ try {
             }
             if (window.save && ['en-us','es-mx','ja'].includes(id) && seed === 731) {
               const base = [id, scene, renderer].join('-');
-              for (const [name, stem] of Object.entries({dry, noise, mix: samples})) await save(base + '-' + name, stem);
+              for (const [name, stem] of Object.entries({speech, noise, mix: samples})) await save(base + '-' + name, stem);
             }
           }
         }

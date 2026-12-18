@@ -10,10 +10,10 @@ import { reference, pairedTono, clips } from './results';
 
 const props = defineProps<{ seconds: number; vertical: boolean; es: boolean; map: boolean; reduced: boolean }>();
 const points = scoreModels(reference, 'quality');
-const tono = points.find(p => p.model.name === 'tono9')!;
+const tono = points.find(p => p.model.name === 'i10')!;
 const fill = computed(() => easeOut((props.seconds - .32) / 2.08));
 const width = computed(() => props.vertical ? 560 : 915);
-const dot = computed(() => layout(points, width.value, true).dots.find(d => d.names.includes('tono9'))!);
+const dot = computed(() => layout(points, width.value, true).dots.find(d => d.names.includes('i10'))!);
 const zoom = computed(() => props.map || props.reduced ? 1 : 1 + .29 * easeOut((props.seconds-.12)/.68) * (1-easeOut((props.seconds-1.24)/.62)));
 const n = (x: number, d: number) => x.toLocaleString(props.es ? 'es' : 'en', { minimumFractionDigits: d, maximumFractionDigits: d });
 </script>
@@ -24,11 +24,11 @@ const n = (x: number, d: number) => x.toLocaleString(props.es ? 'es' : 'en', { m
     <div class="map-body">
       <ChartCamera :x="dot.x/width" :y="dot.y/429" :zoom="zoom" class="graphic">
         <FrontierPlot :width="width" :progress="map ? clamp(seconds / 1.2) : 1" :points="points"
-          :guides="clamp(seconds / 1.2)" metric="quality" :selected="map ? '' : 'tono9'"/>
+          :guides="clamp(seconds / 1.2)" metric="quality" :selected="map ? '' : 'i10'"/>
       </ChartCamera>
       <aside :style="{ '--color': color(tono.model) }">
         <template v-if="!map">
-          <h3>tono9</h3>
+          <h3>i10</h3>
           <div><strong>{{ n(tono.score, 2) }}</strong><span>SI-SDR · dB</span></div>
           <div><strong>+{{ n(pairedTono.mean, 3) }}</strong><span>dB vs. Inworld</span></div>
           <small><AnimatedNumber :value="pairedTono.wins" :progress="fill" :lang="es ? 'es' : 'en'"/> / {{ clips }} {{ es ? 'victorias' : 'wins' }}</small>

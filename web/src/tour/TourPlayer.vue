@@ -51,7 +51,7 @@ const chapters = computed(() => (film.value?.cues ?? []).map(({ id, start }) => 
   const sample = track(id);
   const group = sample ? (es ? 'Escucha' : 'Listen') : undefined;
   let title = sample ? label(sample) : '';
-  if (id === 'before') title = 'Original → tono9';
+  if (id === 'before') title = 'Original → i10';
   else if (!sample) title = line(id)[es ? 'es' : 'en'].replace('|', ' ');
   return { value: id, label: title, group, badge: clock(start), keywords: id };
 }));
@@ -74,7 +74,7 @@ function seek(value: number) {
   updateUrl();
 }
 function jump(id: string) {
-  const target = id === 'listen' ? 'hear-tono9' : id === 'after' ? 'before' : id;
+  const target = id === 'listen' ? 'hear-i10' : id === 'after' ? 'before' : id;
   seek(film.value?.cues.find(cue => cue.id === target)?.start ?? 0);
 }
 function tick() {
@@ -199,7 +199,7 @@ onBeforeUnmount(() => {
       <select v-if="!render" v-model.number="rate" :aria-label="es ? 'Velocidad' : 'Playback speed'" @change="releaseSelect($event); changeRate()">
         <option v-for="r in rates" :key="r" :value="r">{{ r }}×</option>
       </select>
-      <a v-if="!render" class="try" :href="'./index.html?engine=tono9&amp;lang=' + ui">{{ es ? 'Probar' : 'Try' }} tono9 ↗</a>
+      <a v-if="!render" class="try" :href="'./index.html?engine=i10&amp;lang=' + ui">{{ es ? 'Probar' : 'Try' }} i10 ↗</a>
       <button v-if="!render && stage?.requestFullscreen" type="button" :aria-label="es ? 'Pantalla completa' : 'Fullscreen'"
         @click="stage.requestFullscreen()">⛶</button>
     </div>

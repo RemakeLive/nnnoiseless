@@ -15,7 +15,7 @@
     "kicker": "The denoising lab",
     "first": "Less noise.",
     "second": "More signal.",
-    "description": "Compare nine FastEnhancer models with Inworld. Hear how they handle speech and see how much CPU time they need.",
+    "description": "Compare four FastEnhancer models with Inworld. Hear how they handle speech and see how much CPU time they need.",
     "tour": "Watch tour",
     "explore": "Explore the benchmark",
     "how": "How we tested"
@@ -25,7 +25,7 @@
     "original": "Original",
     "before": "English speech with fan noise during pauses",
     "denoised": "Denoised",
-    "after": "tono9 output with quieter spaces between words",
+    "after": "i10 output with quieter spaces between words",
     "caption": "English · Fan · +6 dB SNR",
     "openDemo": "Open the audio demo to listen",
     "listen": "Listen"
@@ -155,8 +155,8 @@
   },
   "footer": {
     "brand": "Denoising Lab",
-    "tryTono9": "Try tono9",
-    "models": "Download models"
+    "models": "Download models",
+    "tryI10": "Try i10"
   },
   "krisp": {
     "title": "Krisp Voice Isolation benchmark",

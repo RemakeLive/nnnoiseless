@@ -15,7 +15,7 @@
     "kicker": "Le laboratoire de débruitage",
     "first": "Moins de bruit.",
     "second": "Plus de signal.",
-    "description": "Comparez les neuf modèles FastEnhancer à Inworld. Écoutez le résultat et comparez les temps de traitement.",
+    "description": "Comparez les quatre modèles FastEnhancer à Inworld. Écoutez le résultat et comparez les temps de traitement.",
     "tour": "Voir la visite",
     "explore": "Explorer le test de performance",
     "how": "Comment nous avons testé"
@@ -25,7 +25,7 @@
     "original": "Original",
     "before": "Parole en anglais avec bruit de ventilateur pendant les pauses",
     "denoised": "Débruité",
-    "after": "Sortie de tono9 avec moins de bruit entre les mots",
+    "after": "Voix traitée par i10 avec moins de bruit entre les mots",
     "caption": "Anglais · Ventilateur · +6 dB de RSB",
     "openDemo": "Ouvrir la démo audio pour écouter",
     "listen": "Écouter"
@@ -106,7 +106,7 @@
     "speechTitle": "Fidélité de la parole bruitée",
     "speechMeta": "{count} fichiers · SI-SDR moyen · plus c’est élevé, mieux c’est",
     "speechChart": "Fidélité moyenne de la parole publiée",
-    "speechNote": "L’écart moyen de Medium Speech v9 par rapport à Voice Isolator en flux continu est de {mean} (intervalle à 95 % de {low} à {high} dB).",
+    "speechNote": "i10 a devancé Voice Isolator en flux continu sur 300 des 431 extraits, avec une avance moyenne de {mean} (intervalle à 95 % de {low} à {high} dB).",
     "speechScores": "Tableau des scores de parole",
     "mean": "Moyenne",
     "median": "Médiane",
@@ -116,7 +116,7 @@
     "echoTitle": "Écho résiduel de la pièce",
     "echoMeta": "{count} cas · RMS de la fin de réverbération · plus c’est bas, mieux c’est",
     "echoChart": "RMS communiqué de la fin de réverbération",
-    "echoNote": "RTS a laissé davantage de réverbération résiduelle que Dry, mais aucun échantillon à pleine échelle dans ce jeu. Cela ne garantit pas l’absence d’écrêtage.",
+    "echoNote": "i10 laisse la réverbération la plus courte mesurée (RMS de 3,42 × 10⁻⁷). Sur la parole sans bruit, small préserve le mieux la voix d’origine (49,0 dB).",
     "echoScores": "Tableau des scores de réverbération",
     "tailRms": "RMS de la fin de réverbération",
     "directGain": "Gain de la parole directe",
@@ -155,8 +155,8 @@
   },
   "footer": {
     "brand": "Laboratoire de débruitage",
-    "tryTono9": "Essayer tono9",
-    "models": "Télécharger les modèles"
+    "models": "Télécharger les modèles",
+    "tryI10": "Essayer i10"
   },
   "krisp": {
     "title": "Benchmark Krisp Voice Isolation",

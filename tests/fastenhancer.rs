@@ -59,13 +59,13 @@ fn duo_presets_are_registered() {
         assert_eq!(preset.hop_size(), hop);
         assert_eq!(preset.delay_samples(), delay);
     }
-    assert_eq!(FastEnhancerPreset::ALL.len(), 12);
+    assert_eq!(FastEnhancerPreset::ALL.len(), 6);
 }
 
 #[test]
 fn rejects_wrong_model_before_runtime_initialization() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
-    let error = FastEnhancer::from_path(FastEnhancerPreset::Mix90, path)
+    let error = FastEnhancer::from_path(FastEnhancerPreset::Small, path)
         .err()
         .expect("not the pinned ONNX graph");
     assert!(error.to_string().contains("SHA-256 mismatch"));
@@ -210,18 +210,18 @@ fn cli_matches_reference_and_keeps_default() {
     }
 
     let bad_output = fixtures.join("cli-bad-model.wav");
-    let mut bytes = fs::read(models.join("tono9.onnx")).unwrap();
+    let mut bytes = fs::read(models.join("i10.onnx")).unwrap();
     bytes[0] ^= 1;
     let corrupted = fixtures.join("corrupted.onnx");
     fs::write(&corrupted, bytes).unwrap();
-    let error = FastEnhancer::from_path(FastEnhancerPreset::Tono9, corrupted)
+    let error = FastEnhancer::from_path(FastEnhancerPreset::I10, corrupted)
         .err()
         .expect("reject a one-bit change");
     assert!(error.to_string().contains("SHA-256 mismatch"));
 
     let result = Command::new(bin)
-        .args(["--fastenhancer", "mix90", "--fastenhancer-model"])
-        .arg(models.join("sala75.onnx"))
+        .args(["--fastenhancer", "small", "--fastenhancer-model"])
+        .arg(models.join("base.onnx"))
         .arg(&input)
         .arg(&bad_output)
         .output()
@@ -231,7 +231,7 @@ fn cli_matches_reference_and_keeps_default() {
     assert!(!bad_output.exists());
 
     let result = Command::new(bin)
-        .args(["--fastenhancer", "mix90"])
+        .args(["--fastenhancer", "small"])
         .arg(&input)
         .arg(&bad_output)
         .output()
@@ -240,8 +240,8 @@ fn cli_matches_reference_and_keeps_default() {
     assert!(String::from_utf8_lossy(&result.stderr).contains("--fastenhancer-model"));
 
     let result = Command::new(bin)
-        .args(["--fastenhancer", "mix90", "--fastenhancer-model"])
-        .arg(models.join("mix90.onnx"))
+        .args(["--fastenhancer", "i10", "--fastenhancer-model"])
+        .arg(models.join("small.onnx"))
         .arg("--phase-compensation")
         .arg(&input)
         .arg(&bad_output)

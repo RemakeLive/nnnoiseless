@@ -15,7 +15,7 @@
     "kicker": "Audiolabor für Rauschunterdrückung",
     "first": "Weniger Rauschen.",
     "second": "Mehr Signal.",
-    "description": "Vergleiche die neun FastEnhancer-Modelle mit Inworld. Hör dir die Ergebnisse an und vergleiche die CPU-Zeit.",
+    "description": "Vergleiche die vier FastEnhancer-Modelle mit Inworld. Hör dir die Ergebnisse an und vergleiche die CPU-Zeit.",
     "tour": "Tour ansehen",
     "explore": "Benchmark ansehen",
     "how": "So haben wir getestet"
@@ -25,7 +25,7 @@
     "original": "Original",
     "before": "Englische Sprache mit Ventilatorgeräuschen in den Sprechpausen",
     "denoised": "Rauschreduziert",
-    "after": "tono9-Ausgabe mit leiseren Pausen zwischen Wörtern",
+    "after": "i10-Ausgabe mit leiseren Pausen zwischen Wörtern",
     "caption": "Englisch · Ventilator · +6 dB SNR",
     "openDemo": "Audiodemo zum Anhören öffnen",
     "listen": "Anhören"
@@ -106,7 +106,7 @@
     "speechTitle": "Sprachsignaltreue bei Störgeräuschen",
     "speechMeta": "{count} Dateien · mittlerer SI-SDR-Wert · höher ist besser",
     "speechChart": "Veröffentlichte mittlere Sprachsignaltreue",
-    "speechNote": "Medium Speech v9 lag im Mittel um {mean} vor Voice Isolator im Streaming-Modus (95-%-Intervall: {low} bis {high} dB).",
+    "speechNote": "Bei 300 von 431 Aufnahmen lag i10 vor Voice Isolator im Streaming-Modus. Der mittlere Vorsprung betrug {mean} (95-%-Intervall von {low} bis {high} dB).",
     "speechScores": "Tabelle zur Sprachqualität",
     "mean": "Mittelwert",
     "median": "Median",
@@ -116,7 +116,7 @@
     "echoTitle": "Verbleibender Raumhall",
     "echoMeta": "{count} Fälle · RMS des späten Nachhalls · niedriger ist besser",
     "echoChart": "Berichteter RMS-Wert des späten Nachhalls",
-    "echoNote": "RTS ließ mehr Nachhall übrig als Dry, erreichte in diesem Datensatz aber bei keinem Abtastwert den maximalen Pegel. Übersteuerungen sind trotzdem möglich.",
+    "echoNote": "i10 hat den kürzesten gemessenen Nachhall (RMS 3,42 × 10⁻⁷). Bei störungsfreier Sprache bewahrt small das Original am besten (49,0 dB).",
     "echoScores": "Tabelle zum Raumhall",
     "tailRms": "Nachhallpegel (RMS)",
     "directGain": "Verstärkung des direkten Sprachsignals",
@@ -155,8 +155,8 @@
   },
   "footer": {
     "brand": "Audiolabor für Rauschunterdrückung",
-    "tryTono9": "tono9 ausprobieren",
-    "models": "Modelle herunterladen"
+    "models": "Modelle herunterladen",
+    "tryI10": "i10 ausprobieren"
   },
   "krisp": {
     "title": "Krisp-Voice-Isolation-Benchmark",

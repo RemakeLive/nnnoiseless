@@ -11,13 +11,10 @@ const backend = defineModel<Backend>({ required: true });
 defineProps<{ disabled: boolean }>();
 const bySize = ref(false);
 // Browser availability comes from shipped presets, not benchmark coverage.
-// The retired 516K research variants stay in the comparison charts but no
-// longer clutter the studio picker: i10 dominates them all at the same cost.
-const retired = new Set(['tono9', 'sala75', 'mix90', 'v9', 'rts', 'dry']);
 const studioModels = [...datasets.wasm, ...datasets.reference.filter(model =>
   presets.some(preset => preset === studioEngine(model)) &&
   !datasets.wasm.some(measured => measured.name === model.name)
-)].filter(model => !retired.has(model.name));
+)];
 const options = computed(() => {
   const models = hasIsolator ? [...studioModels, localIsolator] : studioModels;
   const engines = models.map(model => {

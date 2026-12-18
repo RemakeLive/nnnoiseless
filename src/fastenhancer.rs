@@ -20,7 +20,7 @@ macro_rules! presets {
         }
         impl FastEnhancerPreset {
             /// All supported exports, in order of increasing model size.
-            pub const ALL: [Self; 12] = [$(Self::$variant,)+];
+            pub const ALL: [Self; 6] = [$(Self::$variant,)+];
             /// The CLI name and model filename stem.
             pub const fn name(self) -> &'static str {
                 match self { $(Self::$variant => $name,)+ }
@@ -57,12 +57,6 @@ presets! {
     Tiny, "tiny", "e1cbd1ee493dd5ee3a2168925b197769d8a287cc5bfd403a1961bf92769af81e", 512, 512, 4;
     Base, "base", "1875884b9643d5e41024cd108cf180a6223e7a499d3252f03fd9afa9d8ea703d", 512, 512, 5;
     Small, "small", "02986810bd4ecfa0b1faf3d69cf874739068ab8579f6e8ebf0671cd102f0bf86", 512, 512, 5;
-    Tono9, "tono9", "6719406c2cf523446a444d626dd18c16aa0a6ee699849122b991ee9b911f70c8", 320, 704, 6;
-    Sala75, "sala75", "043dc8e21cfeb628b98477514e0b51d46536a5dcbab847ab3dbcd9639bc83320", 320, 704, 6;
-    Mix90, "mix90", "5ccb219e92ca15ec3226d8f89745ef89f4c2abc4bf71465c1fd123ec9bf8b7e6", 320, 704, 6;
-    SpeechV9, "medium-speech-v9", "215aa4308321ffb2d5beb08320df4e6b2570033dd9b52b7f80fd666d812da315", 320, 704, 6;
-    Rts, "rts", "f91f3c61167415a5db5421b0147489c473f0730e810349aeec8115cd6f4968d5", 320, 704, 6;
-    Dry, "dry", "d35280a6c1aca6b7f89d97df8a2db44acdd15dde39bf7921b05d74f733003660", 320, 704, 6;
     I10, "i10", "1eefebfee4f1f2ce1c8227649d2f4b2873e61323b7c03128cf44762cad828000", 320, 704, 6;
     Rb50, "rb50", "1228ab7860fcc03eb436ebcca21dc9b90a5e9cc1bff026aff5ddaec68328a880", 320, 704, 6;
     Rc05, "rc05", "e46321769b5e76e44f35a95536a7c0cf3353f08d9cafa5cdc445acff0ec9b7b2", 320, 704, 6;

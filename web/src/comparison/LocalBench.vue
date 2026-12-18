@@ -6,7 +6,7 @@ import BarChart from './BarChart.vue';
 import DataPanel from './DataPanel.vue';
 import DataTable from './DataTable.vue';
 import TradeoffChart from './TradeoffChart.vue';
-import local from './bc250.json';
+import local from './xeon.json';
 import { tones, type ChartRow } from './chart';
 import { count, format, localModelName, signed } from './ui';
 
@@ -106,7 +106,7 @@ const timings = computed(() => items.value.map(({ model, label }) => [
             <option v-for="(spec, id) in metrics" :key="id" :value="id">{{ t('research.bench.' + spec.option) }}</option>
           </select>
         </label>
-        <span class="instrument-badge">BC-250 <span>/</span> CPU</span>
+        <span class="instrument-badge">Xeon 8259CL <span>/</span> CPU</span>
       </div>
       <p id="chart-status" class="sr-only" aria-live="polite">
         {{ announce ? [condition, metricName, finding].join('. ') : '' }}

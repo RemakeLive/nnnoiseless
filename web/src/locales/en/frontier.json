@@ -25,27 +25,27 @@
   "change": "What changes compared with Voice Isolator",
   "speech": {
     "title": "Noisy speech",
-    "detail": "On noisy speech, tono9, sala75, mix90 and v9 beat the Inworld mean. tono9 gains 0.207 dB on average and wins on 278 of 431 clips."
+    "detail": "On noisy speech, i10 beats the Inworld mean: it wins 300 of 431 clips with an average gain of 0.261 dB. small stays within 0.19 dB of Inworld."
   },
   "echo": {
     "title": "Echo and pauses",
-    "detail": "tono9 leaves 68% less residual echo and 59% less noise during pauses, measured by RMS. In a separate 140-case test, dry leaves less late echo than rts but clips 47 samples compared with zero. In a separate 140-case test, dry leaves less late echo than rts but clips 47 samples compared with zero."
+    "detail": "i10 leaves the shortest measured late-echo tail, at 3.4e-7 RMS. The pause residual drops to 0.0011. Both are medians over the same rooms for every system."
   },
   "clean": {
     "title": "Clean speech",
-    "detail": "tono9 preserves more of the original voice (39.5 vs. 26.7 dB). The test recorded zero clipped samples vs. 263."
+    "detail": "small preserves the original voice best (49.0 dB SI-SDR), ahead of i10 (43.8) and Inworld (26.7). Inworld clipped 263 samples in the test."
   },
   "live": {
     "title": "Live streaming",
-    "detail": "On the Xeon, one second of audio takes 8.33 s with Inworld and 0.40 s with tono9. Their model delays are 63 and 21 ms respectively."
+    "detail": "On the Xeon, one second of audio takes 19.6 s with Inworld and 0.28 s with i10. Their model delays are 63 and 14.7 ms respectively."
   },
   "lowPower": {
     "title": "Low-power devices",
-    "detail": "On p257, small trails Inworld by 0.19 dB. base scores 17.71 dB and tiny 17.37 dB. On the Xeon, tiny runs at 21.5× real time with 0.14 MB."
+    "detail": "On p257, small trails Inworld by 0.19 dB. base scores 17.71 dB and tiny 17.37 dB. On the Xeon, tiny runs at 23.2× realtime natively."
   },
   "room": {
     "title": "Natural room sound",
-    "detail": "Inworld leads on predicted overall quality across 48 rooms (2.99). rts comes closest (2.74). DNSMOS predicts perception without a listening panel."
+    "detail": "Inworld leads on predicted overall quality across 48 rooms (2.99). i10 ties its voice score (3.24) and follows closely (2.89). DNSMOS predicts perception without a listening panel."
   },
   "measurements": "Compare each measurement",
   "axes": {

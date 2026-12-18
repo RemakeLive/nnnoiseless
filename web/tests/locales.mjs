@@ -37,6 +37,9 @@ const placeholders = text => [...new Set([...text.matchAll(/\{(\w+)\}/g)].map(ma
 for (const [locale, catalog] of Object.entries(messages)) {
   const localized = new Map(entries(catalog));
   assert.deepEqual([...localized.keys()].sort(), [...english.keys()].sort(), locale);
+  for (const id of ['fan', 'typing', 'rain', 'traffic']) {
+    assert.ok(catalog.studio.library.scenes[id].trim(), locale + ' ' + id);
+  }
   composer.locale.value = locale;
   for (const [key, text] of localized) {
     const names = placeholders(text);
@@ -52,14 +55,28 @@ console.log('Checked ' + english.size + ' Vue I18n messages in ' + Object.keys(m
 const tour = new URL('../src/tour/', import.meta.url);
 const script = JSON.parse(await readFile(new URL('script.json', tour)));
 const captions = Object.fromEntries(script.map(({ id, en }) => [id, en]));
+for (const { id, en, es } of script) {
+  const english = en.split('|');
+  const spanish = es.split('|');
+  assert.equal(spanish.length, english.length, id);
+  assert.ok([...english, ...spanish].every(part => part.trim()), id);
+}
+const flagship = script.find(cue => cue.id === 'flagship');
+for (const text of [flagship.en, flagship.es]) assert.match(text, /i10.*300/);
 const examples = JSON.parse(await readFile(new URL('examples.json', tour)));
-const models = JSON.parse(await readFile(new URL('tracks.json', tour))).slice(1);
+const [original, ...models] = JSON.parse(await readFile(new URL('tracks.json', tour)));
+assert.equal(original, 'original');
+assert.deepEqual(models, ['tiny', 'base', 'small', 'i10', 'inworld']);
 assert.deepEqual(Object.keys(examples), models);
+for (const lang of ['en', 'es']) {
+  const files = await readdir(new URL('../public/tour/' + lang + '/examples/', import.meta.url));
+  assert.deepEqual(files.filter(name => name.endsWith('.flac')).sort(),
+    ['before', ...models].map(name => name + '.flac').sort(), lang);
+}
 for (const name of models) {
   assert.ok(examples[name].length === 2 && examples[name].every(text => text.trim()));
   captions['hear-' + name] = examples[name][1];
 }
-for (const id of ['fan', 'typing', 'rain', 'traffic']) captions[id] = messages.en.studio.library.scenes[id];
 const files = (await readdir(new URL('subtitles/', tour))).filter(name => name.endsWith('.json'));
 for (const file of files) {
   const code = file.slice(0, -5);
@@ -67,10 +84,13 @@ for (const file of files) {
   assert.ok(!['en', 'es', 'off', 'all', 'voice'].includes(code));
   const lines = JSON.parse(await readFile(new URL('subtitles/' + file, tour)));
   assert.deepEqual(Object.keys(lines).sort(), Object.keys(captions).sort(), file);
+  assert.match(lines.flagship, /i10.*300/, file);
+  // A translation can supply whole scenes or match the narration's cue breaks throughout.
+  const segmented = Object.values(lines).some(line => line.includes('|'));
   for (const [id, source] of Object.entries(captions)) {
     const parts = lines[id].split('|');
     assert.ok(parts.every(part => part.trim()), file + ' ' + id);
-    assert.equal(parts.length, source.split('|').length, file + ' ' + id);
+    assert.equal(parts.length, segmented ? source.split('|').length : 1, file + ' ' + id);
   }
 }
 console.log('Checked subtitle coverage and cue breaks in ' + files.length + ' additional languages.');

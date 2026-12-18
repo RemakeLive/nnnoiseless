@@ -92,16 +92,10 @@
     },
     "off": "aus",
     "models": {
-      "tono9": "Ein guter Einstieg bei verrauschter Sprache, Raumhall und Störgeräuschen in Sprechpausen.",
-      "sala75": "Achte auf den Nachhall am Ende von Wörtern.",
-      "mix90": "Unterdrückt Raumhall stärker, kann aber auch die Stimme weicher klingen lassen.",
-      "medium-speech-v9": "Für Mikrofone in Mundnähe. Lässt mehr vom natürlichen Raumklang übrig.",
       "tiny": "Das kleinste Modell. Probiere es zuerst auf langsameren Geräten.",
       "base": "Eine ressourcenschonende Option für den dauerhaften Mikrofoneinsatz.",
-      "small": "Eine größere Alternative zu Base mit geringer CPU-Last.",
-      "rts": "Ein experimenteller Kompromiss zwischen Sprachdetails und Hallunterdrückung.",
-      "dry": "Starke Hallunterdrückung. Laute Spitzen können beim Export übersteuern.",
-      "i10": "Stimmisolierung: entfernt Hintergrundstimmen mit geringen Verlusten."
+      "small": "Unter 1 MB groß. Bewahrt störungsfreie Sprache am besten und liegt bei Rauschen nur 0,45 dB hinter i10.",
+      "i10": "Unser Spitzenmodell mit 2,1 MB. Höchste Klangtreue bei Rauschen und nur 14,7 ms Latenz."
     },
     "isolatorDescription": "Läuft auf der CPU dieses Computers. Die Verarbeitung kann ein Vielfaches der Aufnahmedauer beanspruchen."
   },

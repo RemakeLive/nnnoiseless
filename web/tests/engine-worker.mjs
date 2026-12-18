@@ -56,9 +56,9 @@ const result = await page.evaluate(async workerPath => {
   }
   const i10 = await load('i10');
   const engine = await render('i10', i10, samples);
-  // Anonymous name forces the ONNX Runtime fallback on the same bytes.
   const fallback = await render('tiny', await load('tiny'), samples);
-  const ortOnI10Bytes = await render('tono9', i10, samples);
+  // A non-i10 preset name routes the same i10 bytes through ONNX Runtime.
+  const ortOnI10Bytes = await render('small', i10, samples);
   return {
     engine: { output: [...engine.output.slice(0, 4096)], elapsed: engine.elapsed, length: engine.output.length },
     ortOnI10: { output: [...ortOnI10Bytes.output.slice(0, 4096)], elapsed: ortOnI10Bytes.elapsed, length: ortOnI10Bytes.output.length },

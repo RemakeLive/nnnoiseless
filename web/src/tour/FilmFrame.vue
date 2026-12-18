@@ -31,7 +31,7 @@ const seconds = computed(() => props.reduced || props.still ? cue.value.duration
 const chapter = computed(() => {
   if (audio.value) return es.value ? 'ESCUCHA' : 'LISTEN';
   if (end.value || id.value === 'demo') return es.value ? 'TU TURNO' : 'YOUR TURN';
-  if (['v9','room','echo','sala','dry','quality'].includes(id.value)) return es.value ? 'ACÚSTICA' : 'ACOUSTICS';
+  if (['room','echo','clean'].includes(id.value)) return es.value ? 'ACÚSTICA' : 'ACOUSTICS';
   if (['isolator','local','platform','speed','memory','latency','size','caveat'].includes(id.value)) return 'CPU / 48 kHz';
   return es.value ? 'PRUEBAS' : 'BENCHMARKS';
 });
@@ -44,7 +44,7 @@ const chapter = computed(() => {
       <AudioComparison v-if="audio" :model="label(audio)" :samples="film.clips[id]"
         :position="examples.indexOf(cue) + 1" :total="examples.length" :seconds="elapsed"
         :reduced="reduced" :es="es" :vertical="vertical"/>
-      <ChartScene v-else-if="id === 'map' || id === 'tono9'" :map="id === 'map'" :es="es" :seconds="seconds"
+      <ChartScene v-else-if="id === 'map' || id === 'flagship'" :map="id === 'map'" :es="es" :seconds="seconds"
         :vertical="vertical" :reduced="reduced"/>
       <AutoDemo v-else-if="id === 'demo'" :es="es" :seconds="seconds"
         :clips="film.clips" :reduced="reduced"/>

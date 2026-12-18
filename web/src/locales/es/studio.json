@@ -92,16 +92,10 @@
     },
     "off": "desactivado",
     "models": {
-      "tono9": "Prueba este modelo con voz ruidosa, eco de sala y pausas entre palabras.",
-      "sala75": "Escucha las reflexiones de la sala al final de las palabras.",
-      "mix90": "Una reducción más intensa del ruido ambiente también puede atenuar la voz.",
-      "medium-speech-v9": "Para micrófonos cercanos. Conserva más sonido ambiente.",
       "tiny": "El modelo más pequeño. Pruébalo primero en dispositivos lentos.",
       "base": "Una opción ligera para el uso continuo del micrófono.",
       "small": "Una alternativa a Base de mayor tamaño y bajo consumo de CPU.",
-      "rts": "Un equilibrio experimental entre el detalle de la voz y la reducción del eco.",
-      "dry": "Reducción intensa del eco. Los picos fuertes pueden saturar al exportar.",
-      "i10": "Aislamiento de voz: quita voces de fondo con pocas pérdidas."
+      "i10": "El modelo insignia: la mayor reducción de ruido y eco de la gama."
     },
     "isolatorDescription": "Se ejecuta en la CPU de este equipo. El procesamiento puede tardar varias veces lo que dura la grabación."
   },

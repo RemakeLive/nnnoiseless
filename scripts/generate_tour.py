@@ -8,16 +8,14 @@ import wave
 from generate_voices import CACHE, MODEL, RATE, TOKENIZER, WEB, asset, np, ort, render
 
 NAMES = {
-    "es": {"Inworld": "Ín güorld", "tono9": "tono nueve", "sala75": "sala setenta y cinco",
-           "mix90": "mix noventa", "v9": "uve nueve", "RTS": "erre te ese", "CPU": "ce pe u",
-           "431": "cuatrocientas treinta y una", "278": "doscientos setenta y ocho", "289": "doscientos ochenta y nueve",
-           "0,19": "cero coma diecinueve", "68 %": "sesenta y ocho por ciento", "44": "cuarenta y cuatro",
-           "233": "doscientos treinta y tres", "small": "esmol", "tiny": "táini", "dry": "drái", "base y": "beis y",
+    "es": {"Inworld": "Ín güorld", "i10": "y diez", "CPU": "ce pe u",
+           "431": "cuatrocientas treinta y una", "300": "trescientos", "0,45": "cero coma cuarenta y cinco",
+           "0,3": "cero coma tres", "20": "veinte", "44": "cuarenta y cuatro",
+           "233": "doscientos treinta y tres", "small": "esmol", "tiny": "táini", "base": "beis",
            "Xeon": "Xeón", "Rust": "Rast"},
-    "en": {"tono9": "tono nine", "sala75": "sala seventy five", "mix90": "mix ninety", "v9": "vee nine",
-           "RTS": "R T S", "CPU": "C P U", "431": "four hundred and thirty one",
-           "278": "two hundred and seventy eight", "289": "two hundred and eighty nine",
-           "0.19": "zero point one nine", "68%": "sixty eight percent", "44": "forty four",
+    "en": {"i10": "eye ten", "CPU": "C P U", "431": "four hundred and thirty one",
+           "300": "three hundred", "0.45": "zero point four five", "0.3": "zero point three",
+           "20": "twenty", "44": "forty four",
            "233": "two hundred and thirty three", "Xeon": "zee on"},
 }
 

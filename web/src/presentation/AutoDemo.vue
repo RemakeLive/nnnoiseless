@@ -14,7 +14,7 @@ const movement = computed(() => easeOut((props.seconds - 1.65) / .9));
     <h2>{{ es ? 'Prueba tu voz' : 'Try your voice' }}</h2>
     <div class="desk">
       <div class="options">
-        <div class="input" :class="{ selected: !mic }">{{ seconds < .8 ? (es ? 'Modelo' : 'Model') : 'FastEnhancer · tono9' }} <b>⌄</b></div>
+        <div class="input" :class="{ selected: !mic }">{{ seconds < .8 ? (es ? 'Modelo' : 'Model') : 'FastEnhancer · i10' }} <b>⌄</b></div>
         <div class="input mic" :class="{ selected: mic }">
           <svg viewBox="0 0 24 24" width="30" fill="none" stroke="currentColor" stroke-width="1.8">
             <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 1 0 14 0M12 17v5m-5 0h10"/>
@@ -28,7 +28,7 @@ const movement = computed(() => easeOut((props.seconds - 1.65) / .9));
       </div>
       <div class="preview">
         <p>{{ es ? 'Ejemplo local' : 'Local example' }} · 48 kHz</p>
-        <Waveform :samples="clips[mic ? 'tono9' : 'original']" :track="!mic ? 'before' : 'after'"/>
+        <Waveform :samples="clips[mic ? 'i10' : 'original']" :track="!mic ? 'before' : 'after'"/>
       </div>
     </div>
     <p>{{ es ? 'En tu equipo · Sin subir audio' : 'On your device · No uploads' }}</p>

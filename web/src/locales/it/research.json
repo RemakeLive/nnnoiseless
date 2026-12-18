@@ -15,7 +15,7 @@
     "kicker": "Il laboratorio di riduzione del rumore",
     "first": "Meno rumore.",
     "second": "Più segnale.",
-    "description": "Confronta i nove modelli FastEnhancer con Inworld. Ascolta il risultato e confronta i tempi di elaborazione.",
+    "description": "Confronta i quattro modelli FastEnhancer con Inworld. Ascolta il risultato e confronta i tempi di elaborazione.",
     "tour": "Guarda il tour",
     "explore": "Esplora i test di prestazioni",
     "how": "Come abbiamo condotto i test"
@@ -25,7 +25,7 @@
     "original": "Originale",
     "before": "Parlato in inglese con rumore di ventilatore durante le pause",
     "denoised": "Con riduzione del rumore",
-    "after": "Uscita di tono9 con meno rumore tra le parole",
+    "after": "Uscita di i10 con meno rumore tra le parole",
     "caption": "Inglese · Ventilatore · +6 dB di SNR",
     "openDemo": "Apri la demo audio per ascoltare",
     "listen": "Ascolta"
@@ -106,7 +106,7 @@
     "speechTitle": "Fedeltà del parlato con rumore",
     "speechMeta": "{count} file · SI-SDR medio · più alto è meglio",
     "speechChart": "Fedeltà media del parlato pubblicata",
-    "speechNote": "La differenza media tra Medium Speech v9 e Voice Isolator in streaming è di {mean} (intervallo al 95% da {low} a {high} dB).",
+    "speechNote": "Su 431 clip, i10 ha battuto la versione streaming di Voice Isolator 300 volte, con un vantaggio medio di {mean} (intervallo al 95% da {low} a {high} dB).",
     "speechScores": "Tabella dei punteggi del parlato",
     "mean": "Media",
     "median": "Mediana",
@@ -116,7 +116,7 @@
     "echoTitle": "Eco residuo della stanza",
     "echoMeta": "{count} casi · RMS della coda tardiva · più basso è meglio",
     "echoChart": "RMS della coda tardiva riportato",
-    "echoNote": "RTS ha lasciato una coda più lunga di Dry, ma senza campioni a fondo scala in questo insieme di dati. Ciò non garantisce l’assenza di clipping.",
+    "echoNote": "Tra i modelli testati, i10 lascia la coda di riverbero più breve (RMS di 3,42 × 10⁻⁷). Nelle registrazioni senza rumore, small conserva meglio la voce originale (49,0 dB).",
     "echoScores": "Tabella dei punteggi di riverbero",
     "tailRms": "RMS della coda",
     "directGain": "Guadagno del parlato diretto",
@@ -155,8 +155,8 @@
   },
   "footer": {
     "brand": "Laboratorio di riduzione del rumore",
-    "tryTono9": "Prova tono9",
-    "models": "Scarica i modelli"
+    "models": "Scarica i modelli",
+    "tryI10": "Prova i10"
   },
   "krisp": {
     "title": "Benchmark Krisp Voice Isolation",

@@ -20,7 +20,6 @@ export type Model = Omit<Row, RoomsKeys> & Record<RoomsKeys, number | null> & {
 const metadata = [
   ...published,
   { name: 'Hush', params: '~1.8M', latency: 20 },
-  { name: 'dry', params: '516K', latency: 21 },
 ];
 const colors = ['#ee385e', '#8a51cb', '#008b7e', '#1463e3', '#dd6e05', '#39914e',
   '#526ab5', '#a34281', '#25232c', '#535454', '#008ac2', '#91602a'];
