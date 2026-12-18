@@ -137,13 +137,7 @@ if __name__ == '__main__':
     from streaming import Stream
 
     evaluate_set = rooms if args.rooms else evaluate
-    if args.model == 'Hush':
-        from probe import probe
-        checked_sha(ROOT / 'web/public/models/hush.bin',
-                    '45632ccaa82b71bb743d6caa7c78e983fe2f2790a3af7f6ec48e6ed7ba085df6')
-        with probe('Hush') as (_, process):
-            result = evaluate_set(args, lambda x: process(x)[0])
-    elif args.model == 'RNNoise':
+    if args.model == 'RNNoise':
         checked_sha(ROOT / 'src/weights.rnn', NATIVE_SHA)
         with TemporaryDirectory() as temp:
             probe = native(ROOT / 'benchmarks/target/release/native_probe', Path(temp))

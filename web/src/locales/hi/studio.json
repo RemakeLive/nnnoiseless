@@ -58,7 +58,6 @@
     "starting": "इंजन शुरू हो रहा है…",
     "decodeFailed": "ऑडियो डिकोड नहीं हो सका। कोई WAV फ़ाइल आज़माएँ।",
     "sampleUnavailable": "यह नमूना उपलब्ध नहीं है। कोई और आवाज़ चुनें।",
-    "loadingHush": "Hush लोड हो रहा है…",
     "loadingEnhancer": "{engine} और ONNX Runtime लोड हो रहे हैं…",
     "progress": "प्रोसेसिंग · {progress}",
     "complete": "प्रोसेसिंग में {elapsed} ms लगे · रियल टाइम की {speed} गुना गति",
@@ -69,7 +68,6 @@
     "title": "शोर कम करना",
     "reset": "रीसेट करें",
     "engine": "इंजन",
-    "hushDescription": "Hush अपने आप लोड होता है और 16 kHz पर आवाज़ प्रोसेस करता है। सुनने के लिए फ़ाइलें फिर से 48 kHz में बदली जाती हैं।",
     "measured": "Xeon 8259CL · WebAssembly",
     "realtime": "रियल टाइम",
     "runtime": "रनटाइम",
@@ -103,7 +101,6 @@
     "title": "लाइव माइक्रोफ़ोन",
     "headphones": "ऑडियो फ़ीडबैक से बचने के लिए हेडफ़ोन पहनें।",
     "speechEstimate": "बोलने की आवाज़ होने की संभावना",
-    "signalQuality": "सिग्नल की गुणवत्ता",
     "outputPeak": "आउटपुट का अधिकतम स्तर",
     "bypass": "शोर घटाना रोकें",
     "status": {

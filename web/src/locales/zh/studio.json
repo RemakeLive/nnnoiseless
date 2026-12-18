@@ -58,7 +58,6 @@
     "starting": "正在启动引擎…",
     "decodeFailed": "无法解码音频。请尝试使用 WAV 文件。",
     "sampleUnavailable": "无法加载示例。请尝试其他语音。",
-    "loadingHush": "正在加载 Hush…",
     "loadingEnhancer": "正在加载 {engine} 和 ONNX Runtime…",
     "progress": "正在处理 · {progress}",
     "complete": "处理耗时 {elapsed} ms · 实时速度的 {speed} 倍",
@@ -69,7 +68,6 @@
     "title": "降噪",
     "reset": "重置",
     "engine": "引擎",
-    "hushDescription": "Hush 会自动加载，并以 16 kHz 处理语音。播放时，文件会转换回 48 kHz。",
     "measured": "Xeon 8259CL · WebAssembly",
     "realtime": "（相对实时速度）",
     "runtime": "运行时",
@@ -103,7 +101,6 @@
     "title": "实时麦克风",
     "headphones": "请佩戴耳机，以免出现啸叫。",
     "speechEstimate": "语音存在概率",
-    "signalQuality": "信号质量",
     "outputPeak": "输出峰值",
     "bypass": "绕过降噪",
     "status": {

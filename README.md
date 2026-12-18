@@ -32,8 +32,7 @@ Read the [benchmark methodology](docs/comparison.md) or listen to the
 The studio includes 27 recordings in nine languages, [four recorded backgrounds](docs/noise-scenes.md),
 local file processing and live microphone monitoring. Listen to the noise
 on its own or [share a repeatable mix](https://nglmercer.github.io/nnnoiseless/?voice=es-mx&scene=traffic&mix=recorded&snr=6&seed=732).
-Select Hush or one
-of the nine FastEnhancer presets to load the model automatically.
+Select a FastEnhancer preset to load the model automatically.
 Both pages support [all nine interface languages](docs/i18n.md).
 For file processing on a local CPU, [set up Voice Isolator](web/README.md#local-voice-isolator).
 
@@ -46,7 +45,7 @@ FastEnhancer students use Inworld Voice Isolator as their distillation teacher.
 ## Explore
 
 - [Documentation index](docs/README.md): usage, development, and research.
-- [Model catalog](docs/models.md): native RNNoise presets, optional Hush,
+- [Model catalog](docs/models.md): native RNNoise presets
   and the [optional FastEnhancer Students backend](docs/fastenhancer.md).
 - [Browser guide](web/README.md) for building, testing and publishing the demo.
 

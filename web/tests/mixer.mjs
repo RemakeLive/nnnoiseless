@@ -49,14 +49,14 @@ try {
   await page.tap('#ui-language');
   await page.tap('#ui-language-list [data-value=ja]');
   await page.tap('#ctl-backend');
-  await page.tap('#ctl-backend-list [data-value=hush]');
+  await page.tap('#ctl-backend-list [data-value=tiny]');
   await ready();
   assert.equal(await wave(),mixed);
   assert.equal(await page.inputValue('#seek'),position);
   await page.tap('#share');
   const link = new URL(await page.evaluate(() => window.shared));
   assert.deepEqual(Object.fromEntries(link.searchParams), {
-    voice: 'es-mx', scene:'fan', seed:'732', snr:'3.5', mix:'recorded', engine:'hush', lang:'ja',
+    voice: 'es-mx', scene:'fan', seed:'732', snr:'3.5', mix:'recorded', engine:'tiny', lang:'ja',
   });
   await page.tap('[data-scene=typing]');
   await ready();

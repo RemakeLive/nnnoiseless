@@ -26,7 +26,7 @@ assert.equal(viTiming.threads, 1);
 assert.equal(viTiming.ms.length, 3);
 assert.equal(viTiming.medianMs, [...viTiming.ms].sort((a, b) => a - b)[1]);
 const isolator = students.find(m => m.name === 'Voice Isolator');
-const engines = [...students.filter(m => m !== isolator), { name: 'Hush', latency: 20 }];
+const engines = students.filter(m => m !== isolator);
 const measured = runtime => engines.filter(m => studio.rooms[m.name] && studio[runtime][m.name]).map(m => ({
   ...m, mb: studio.mb[m.name], ...studio.rooms[m.name], ...studio[runtime][m.name],
   quality: studio.quality[m.name], narrow: studio.narrow[m.name],
@@ -44,7 +44,7 @@ assert.equal(flagship.quality, 18.38);
 // Retain the full precision of the Xeon runs before the UI rounds to two decimals.
 const speeds = {
   tiny: [23.17, 6.526], base: [15.099, 4.296], small: [10.641, 2.639], i10: [3.556, 1.274],
-  RNNoise: [252.913, 150.991], Hush: [6.558, 3.31],
+  RNNoise: [252.913, 150.991],
 };
 for (const runtime of ['rust', 'wasm']) {
   assert.deepEqual(measured(runtime).map(m => m.name).sort(), Object.keys(speeds).sort());
@@ -70,7 +70,7 @@ for (const m of rooms) {
     assert.equal(+(scores.reduce((a, x) => a + x[index], 0) / scores.length).toFixed(2), m[metric]);
   }
   assert.deepEqual([m.speed, studio.wasm[engine].speed], speeds[engine], engine);
-  if (engine !== 'Hush') assert.equal(students.find(row => row.name === engine).speed, m.speed);
+  assert.equal(students.find(row => row.name === engine).speed, m.speed);
   for (const runtime of ['rust', 'wasm']) {
     const run = timing.models[engine][runtime];
     const median = [...run.ms].sort((a, b) => a - b)[1];
@@ -135,17 +135,17 @@ try {
   const platform = desktop.locator('#platform');
   assert.equal(await platform.inputValue(), 'reference');
   await platform.selectOption('rust');
-  await desktop.locator('.frontier-choices').getByText('Hush').click();
-  assert.match(await desktop.locator('.frontier-readout').innerText(), /^Hush .*MiB RSS/);
+  await desktop.locator('.frontier-choices').getByText('tiny').click();
+  assert.match(await desktop.locator('.frontier-readout').innerText(), /^tiny .*MiB RSS/);
   const listen = desktop.locator('.listen-link');
-  assert.equal(new URL(await listen.getAttribute('href')).searchParams.get('engine'), 'hush');
+  assert.equal(new URL(await listen.getAttribute('href')).searchParams.get('engine'), 'tiny');
   const legend = desktop.locator('#model-key');
   const toggle = name => desktop.locator('#model-filter-list [data-value="' + name + '"]');
   const dot = name => desktop.locator(`.frontier-plot [data-model="${name}"]`);
   const line = () => desktop.locator('.pareto').getAttribute('points');
   const initialLine = await line();
   assert.equal(await toggle('RNNoise').getAttribute('aria-selected'), 'false');
-  assert.match(await desktop.innerText('#model-filter'), /6 \/ 7/);
+  assert.match(await desktop.innerText('#model-filter'), /5 \/ 6/);
   assert.equal(await dot('RNNoise').count(), 0);
   assert.equal(await dot('Voice Isolator').count(), 1);
   assert.equal(await desktop.locator('[data-metric="quality"] .dimension-row').count(), rooms.length - 1);
@@ -513,7 +513,7 @@ try {
   await unsupported.close();
 
   assert.deepEqual(errors, []);
-  console.log('Comparison browser checks passed: Pareto frontier, 6 measured engines, 13 metrics, 16 local views, chart scale and inset, keyboard, nested path, responsive widths, reduced motion, axe and live localization.');
+  console.log('Comparison browser checks passed: Pareto frontier, 5 measured engines, 13 metrics, 16 local views, chart scale and inset, keyboard, nested path, responsive widths, reduced motion, axe and live localization.');
 } finally {
   await browser?.close();
   await new Promise(accept => server.close(accept));

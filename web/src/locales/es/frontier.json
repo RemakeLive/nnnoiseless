@@ -15,7 +15,7 @@
   "quadrant": "Alta puntuación y tiempo real",
   "pareto": "Frontera de Pareto",
   "bandTitle": "Dos anchos de banda.",
-  "bands": "Todos reciben audio a 48 kHz. Hush trabaja a 16 kHz. Elige 16 kHz para comparar la salida y la referencia en la misma banda de voz.",
+  "bands": "Todos reciben audio a 48 kHz. Elige 16 kHz para comparar la salida y la referencia en la misma banda de voz.",
   "howTitle": "Cómo leer el gráfico.",
   "how": "La línea conecta los modelos en los que mejorar una métrica empeora la otra. Los puntos más grandes indican modelos más grandes. El área verde comienza en el punto medio del rango de puntuaciones y termina en un segundo de tiempo de CPU.",
   "platformTitle": "Rust y WebAssembly.",

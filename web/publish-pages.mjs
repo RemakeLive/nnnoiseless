@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dist = fileURLToPath(new URL('./dist/', import.meta.url));
-for (const file of ['.nojekyll', 'index.html', 'comparison.html', 'models/hush.bin', 'models/tono9.onnx']) {
+for (const file of ['.nojekyll', 'index.html', 'comparison.html', 'models/i10.onnx']) {
   accessSync(join(dist, file));
 }
 const { clips } = JSON.parse(readFileSync(join(dist, 'noise/credits.json'), 'utf8'));

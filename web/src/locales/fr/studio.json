@@ -58,7 +58,6 @@
     "starting": "Démarrage du moteur…",
     "decodeFailed": "Impossible de décoder l’audio. Essayez un fichier WAV.",
     "sampleUnavailable": "Extrait indisponible. Essayez une autre voix.",
-    "loadingHush": "Chargement de Hush…",
     "loadingEnhancer": "Chargement de {engine} et d’ONNX Runtime…",
     "progress": "Traitement · {progress}",
     "complete": "Traité en {elapsed} ms · {speed}× la vitesse du temps réel",
@@ -69,7 +68,6 @@
     "title": "Débruitage",
     "reset": "Réinitialiser",
     "engine": "Moteur",
-    "hushDescription": "Hush se charge automatiquement et traite la parole à 16 kHz. Les fichiers sont reconvertis à 48 kHz pour la lecture.",
     "measured": "Xeon 8259CL · WebAssembly",
     "realtime": "temps réel",
     "runtime": "Environnement d’exécution",
@@ -103,7 +101,6 @@
     "title": "Micro en direct",
     "headphones": "Portez un casque pour éviter l’effet Larsen.",
     "speechEstimate": "Probabilité de parole",
-    "signalQuality": "Qualité du signal",
     "outputPeak": "Crête de sortie",
     "bypass": "Contourner le débruitage",
     "status": {

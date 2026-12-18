@@ -107,7 +107,7 @@ browser-guide commands.
   The latter's late-tail RMS and full-scale sample counts describe only
   those test signals. Neither set provides a native RNNoise baseline.
 - **Local speech and rooms** cover 431 p257 pairs and 12 synthetic room cases
-  per engine across RNNoise, Hush and the ten FastEnhancer presets.
+  per engine across RNNoise and the four FastEnhancer presets in the dashboard.
 - **Test bench quality:** The same four licensed speech excerpts and deterministic
   corruptions are passed to all four models. The recorded speech is real;
   the added fan/keyboard noise and reverberation are simulated. A small

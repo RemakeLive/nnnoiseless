@@ -58,7 +58,6 @@
     "starting": "Engine wird gestartet…",
     "decodeFailed": "Die Audiodatei konnte nicht dekodiert werden. Probiere eine WAV-Datei.",
     "sampleUnavailable": "Dieses Beispiel ist nicht verfügbar. Wähle eine andere Stimme.",
-    "loadingHush": "Hush wird geladen…",
     "loadingEnhancer": "{engine} und ONNX Runtime werden geladen…",
     "progress": "Verarbeitung · {progress}",
     "complete": "In {elapsed} ms verarbeitet · {speed}× Echtzeit",
@@ -69,7 +68,6 @@
     "title": "Rauschunterdrückung",
     "reset": "Zurücksetzen",
     "engine": "Engine",
-    "hushDescription": "Hush wird automatisch geladen und verarbeitet Sprache mit 16 kHz. Zur Wiedergabe werden die Dateien wieder auf 48 kHz umgerechnet.",
     "measured": "Xeon 8259CL · WebAssembly",
     "realtime": "Echtzeit",
     "runtime": "Laufzeitumgebung",
@@ -103,7 +101,6 @@
     "title": "Live-Mikrofon",
     "headphones": "Setze Kopfhörer auf, um Rückkopplungen zu vermeiden.",
     "speechEstimate": "Geschätzte Sprachwahrscheinlichkeit",
-    "signalQuality": "Signalqualität",
     "outputPeak": "Ausgangsspitzenpegel",
     "bypass": "Rauschunterdrückung umgehen",
     "status": {

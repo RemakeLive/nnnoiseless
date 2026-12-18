@@ -15,7 +15,7 @@ import onnxruntime as ort
 from probe import ROOT, probe
 from studio import RATE, pairs
 
-MODELS = ['RNNoise', 'Hush', 'tiny', 'base', 'small']
+MODELS = ['RNNoise', 'tiny', 'base', 'small']
 
 
 def profile(samples, model, folder):

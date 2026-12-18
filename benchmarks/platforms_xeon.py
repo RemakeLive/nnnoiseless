@@ -14,7 +14,7 @@ import numpy as np
 from probe import ROOT, probe
 RATE = 48000
 
-MODELS = ['RNNoise', 'Hush', 'tiny', 'base', 'small', 'i10']
+MODELS = ['RNNoise', 'tiny', 'base', 'small', 'i10']
 FIXTURE = Path('/home/ubuntu/xeon-i10/engine/p257_001.f32')
 
 

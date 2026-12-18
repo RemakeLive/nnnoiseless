@@ -17,13 +17,9 @@ export type Model = Omit<Row, RoomsKeys> & Record<RoomsKeys, number | null> & {
   mib?: number;
 };
 
-const metadata = [
-  ...published,
-  { name: 'Hush', params: '~1.8M', latency: 20 },
-];
 const colors = ['#ee385e', '#8a51cb', '#008b7e', '#1463e3', '#dd6e05', '#39914e',
   '#526ab5', '#a34281', '#25232c', '#535454', '#008ac2', '#91602a'];
-export const color = (model: Model) => colors[metadata.findIndex(row => row.name === model.name)];
+export const color = (model: Model) => colors[published.findIndex(row => row.name === model.name)];
 export const localReference = new Set(published.filter(m => m.quality === null).map(m => m.name));
 const wins = new Map(Object.entries(studio.wins));
 const sizes = new Map(Object.entries(studio.mb));
@@ -33,7 +29,7 @@ const rooms = new Map(Object.entries(studio.rooms));
 
 function measured(platform: 'rust' | 'wasm'): Model[] {
   const timings = new Map(Object.entries(studio[platform]));
-  return metadata
+  return published
     .filter(m => m.name !== 'Voice Isolator' && rooms.has(m.name) && timings.has(m.name))
     .map(m => ({
       ...m, ...rooms.get(m.name)!, ...timings.get(m.name)!,

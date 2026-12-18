@@ -4,7 +4,7 @@
 
 This Vue 3 and Vite demo compares an original recording with its denoised output
 and supports a live microphone through an AudioWorklet. RNNoise runs at
-48 kHz. [Hush](../docs/hush.md) runs at 16 kHz. The ten
+48 kHz. The
 [FastEnhancer students](../docs/models.md) run at 48 kHz through ONNX Runtime Web.
 All audio processing happens on the device.
 
@@ -13,7 +13,7 @@ Visit the [comparison dashboard](../docs/comparison.md) at
 Choose **Compare models** in the studio to inspect the selected engine in
 the WebAssembly chart. Select a supported model and choose **Listen** to
 open it in the studio. The studio also shows the recorded BC-250 benchmark
-for Hush and FastEnhancer alongside the current clip's measured speed.
+for RNNoise and FastEnhancer alongside the current clip's measured speed.
 The dashboard runs without downloading model files or accessing the microphone.
 
 Open **Engine** to search by name, runtime or sample rate. The menu shows
@@ -282,24 +282,19 @@ and automatic gain control in the microphone constraints.
 ## Engines
 
 RNNoise starts immediately without fetching external model files. Select
-**Hush** or a **FastEnhancer** preset to load it automatically from the site's
+a **FastEnhancer** preset to load it automatically from the site's
 own `models/` directory. The demo reuses each download for the lifetime of the page.
-Use `?engine=tono9&voice=es-mx` to open a particular combination.
+Use `?engine=i10&voice=es-mx` to open a particular combination.
 
-- Start with **tono9** for noisy speech and room echo. Try **sala75** and
-  **mix90** on the same recording. **Tiny** is the lightest live option.
+- Start with **i10** for noisy speech and room echo. Try **base** and
+  **small** on the same recording. **Tiny** is the lightest live option.
 - ONNX Runtime and its WebAssembly module load only for FastEnhancer.
   A dedicated worker keeps the model's state and compensates for its delay
   on files. Live audio uses a bounded queue. If inference cannot keep up,
   monitoring stops and suggests a smaller model. The meter shows output peak.
-- Hush resamples files to 16 kHz and back. Live audio requests 16 kHz
-  directly. The meter shows the model's signal quality estimate.
-- The attenuation limit applies to RNNoise and Hush. Speech gate and file
-  lookahead are RNNoise controls.
+- Attenuation limit, speech gate and file lookahead are RNNoise controls.
 
-See [model sources and notices](public/licenses/models.txt). Hush's archive
-uses a `.bin` extension to prevent transparent HTTP gzip decoding.
-The contents match the [released archive](../docs/hush.md).
+See [model sources and notices](public/licenses/models.txt).
 
 ## Production build and smoke tests
 
@@ -313,8 +308,8 @@ npm run preview
 The build regenerates both WebAssembly targets, checks Vue templates and
 TypeScript with `vue-tsc`, builds the site, validates all translation
 catalogs and runs a Node smoke test. After compiling WebAssembly,
-run `npm test` to repeat the checks. They verify model SHA-256 digests,
-exercise RNNoise and Hush, and use the bundled Hush model by default.
+run `npm test` to repeat the checks. They verify model SHA-256 digests and
+exercise RNNoise and the i10 engine.
 
 ## Publish to GitHub Pages
 
@@ -348,7 +343,6 @@ The worklet has no `fetch`. The main thread compiles the module and
 passes it to the worklet, which initializes it synchronously using the
 generated glue. Neither generated directory is committed. Vite can
 deduplicate the WebAssembly assets when their contents are identical.
-Hush's Tract runtime is compiled into WebAssembly. The model is fetched separately.
 
 ## Source layout
 

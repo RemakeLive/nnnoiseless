@@ -15,7 +15,7 @@
   "quadrant": "High score & real time",
   "pareto": "Pareto frontier",
   "bandTitle": "Two scoring bands.",
-  "bands": "All engines receive 48 kHz audio. Hush works internally at 16 kHz. Choose 16 kHz to score both output and reference in the same speech band.",
+  "bands": "All engines receive 48 kHz audio. Choose 16 kHz to score both output and reference in the same speech band.",
   "howTitle": "How to read it.",
   "how": "The line joins models where improving one metric costs you the other. Larger points indicate larger models. The green area starts at the midpoint of the displayed score range and ends at one second of CPU time.",
   "platformTitle": "Rust & WebAssembly.",

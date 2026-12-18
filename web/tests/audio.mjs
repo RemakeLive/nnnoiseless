@@ -57,14 +57,14 @@ try {
     nodes.map(n => parseFloat(n.innerText) * (n.innerText.endsWith('MB') ? 1000 : 1)));
   const options = page.locator('#ctl-backend-list [role=option]');
   const engines = await options.evaluateAll(nodes => nodes.map(n => n.dataset.value));
-  assert.deepEqual(engines.filter(name => name !== 'voice-isolator').sort(), ['hush', 'rnnoise', ...presets].sort());
+  assert.deepEqual(engines.filter(name => name !== 'voice-isolator').sort(), ['rnnoise', ...presets].sort());
   assert.equal(sizes.length, engines.length);
   assert.ok(sizes.every((size, i) => size > 0 && (!i || size >= sizes[i-1])));
   await engineSearch.fill('fastenhancer');
   assert.deepEqual(await options.evaluateAll(nodes => nodes.map(n => n.dataset.value)), presets);
   assert.match(await page.innerText('#ctl-backend-list [data-value=i10]'), /14\.7 ms/);
-  await engineSearch.fill('16 khz');
-  assert.match(await page.innerText('#ctl-backend-list'), /Hush/);
+  await engineSearch.fill('48 khz');
+  assert.match(await page.innerText('#ctl-backend-list'), /RNNoise/);
   await page.click('h1');
   assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'i10');
   assert.deepEqual(requests.filter(url => url.includes('/models/')), [base + 'models/i10.onnx']);
@@ -169,10 +169,6 @@ try {
     await page.click('#btn-mic');
     await page.getByText('Start microphone').waitFor();
   };
-  await choose('hush');
-  await mic();
-  assert.equal(requests.filter(url => url.endsWith('/models/hush.bin')).length, 1);
-
   const results = new Set();
   for (const name of presets) {
     await choose(name);
@@ -223,7 +219,7 @@ try {
 
   await page.setInputFiles('#file-input', { name: 'short.wav', mimeType: 'audio/wav', buffer: short });
   await page.getByText('short.wav').waitFor();
-  await pick(page, '#ctl-backend', 'hush');
+  await pick(page, '#ctl-backend', 'tiny');
   await page.waitForSelector('#download:enabled');
   await page.click('#wave-before');
   const seek = await page.inputValue('#seek');
@@ -238,7 +234,7 @@ try {
   assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin);
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
   assert.equal(await page.getByText('short.wav').count(), 1);
-  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'hush');
+  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'tiny');
   assert.equal(await page.inputValue('#seek'), seek);
   assert.ok(await page.isEnabled('#download'));
   assert.match(await page.innerText('#process-time'), /^Processed in .* [0-9]+\.[0-9]{1,2}×/);

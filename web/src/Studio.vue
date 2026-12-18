@@ -38,21 +38,18 @@ const comparison = computed(() => localizedHref(engineChosen.value
   ? './comparison.html?engine=' + settings.backend + '#frontier'
   : './comparison.html#frontier'));
 const usesRnnoise = computed(() => settings.backend === 'rnnoise');
-const usesHush = computed(() => settings.backend === 'hush');
 const usesIsolator = computed(() => settings.backend === 'voice-isolator');
 const modelName = computed(() => {
   if (usesIsolator.value) return 'Voice Isolator · FP16';
-  if (usesHush.value) return 'Hush · 16 kHz';
   return 'FastEnhancer · ' + settings.backend;
 });
 const modelDescription = computed(() => {
   if (usesIsolator.value) return t('studio.settings.isolatorDescription');
-  if (usesHush.value) return t('studio.settings.hushDescription');
   return t(`studio.settings.models.${settings.backend}`);
 });
 const meterLabel = computed(() => t(usesRnnoise.value
   ? 'studio.mic.speechEstimate'
-  : usesHush.value ? 'studio.mic.signalQuality' : 'studio.mic.outputPeak'));
+  : 'studio.mic.outputPeak'));
 const isSample = computed(() => !localFile.value);
 const clipName = computed(() => localFile.value?.name ?? t('studio.clip.sampleName', {
   language: voice.value.title || voice.value.language,
@@ -81,9 +78,7 @@ const processText = computed(() => {
       return '';
     case 'loadingModel':
       if (status.engine === 'voice-isolator') return t('studio.processing.loadingIsolator');
-      return status.engine === 'hush'
-        ? t('studio.processing.loadingHush')
-        : t('studio.processing.loadingEnhancer', { engine: status.engine });
+      return t('studio.processing.loadingEnhancer', { engine: status.engine });
     case 'processing':
       return t('studio.processing.progress', {
         progress: formatNumber(status.percent / 100, { style: 'percent' }),
@@ -295,14 +290,14 @@ onMounted(async () => {
         </div>
       </section>
       <section class="settings" aria-labelledby="settings-title">
-        <div class="row"><h2 id="settings-title">{{ t('studio.settings.title') }}</h2><button id="reset" type="button" :hidden="!usesRnnoise && !usesHush" @click="resetSettings">{{ t('studio.settings.reset') }}</button></div>
+        <div class="row"><h2 id="settings-title">{{ t('studio.settings.title') }}</h2><button id="reset" type="button" :hidden="!usesRnnoise" @click="resetSettings">{{ t('studio.settings.reset') }}</button></div>
         <label for="ctl-backend">{{ t('studio.settings.engine') }}</label>
         <EnginePicker v-model="settings.backend" :disabled="micStatus === 'starting'" @update:model-value="engineChosen = true" />
         <div id="model-card" :hidden="usesRnnoise">
           <template v-if="!usesRnnoise">
             <strong id="model-name">{{ modelName }}</strong>
             <p id="model-description">{{ modelDescription }}</p>
-            <dl id="model-specs" v-if="!usesHush">
+            <dl id="model-specs">
               <div><dt>{{ t('studio.settings.runtime') }}</dt><dd>{{ usesIsolator ? 'ONNX Runtime · CPU' : 'ONNX Runtime Web' }}</dd></div>
               <div><dt>{{ t('studio.settings.sampleRate') }}</dt><dd>48 kHz</dd></div>
               <div><dt>{{ t('studio.settings.processing') }}</dt><dd>{{ t('studio.settings.onDevice') }}</dd></div>
@@ -316,7 +311,7 @@ onMounted(async () => {
             </a>
           </template>
         </div>
-        <div v-for="slider in sliders" :key="slider.id" class="field" :hidden="!usesRnnoise && !(usesHush && slider.id === 'attenuation')">
+        <div v-for="slider in sliders" :key="slider.id" class="field" :hidden="!usesRnnoise">
           <div class="row">
             <label :for="`ctl-${slider.id}`">{{ t(`studio.settings.${slider.id}.label`) }}</label>
             <output :id="`out-${slider.id}`" :for="`ctl-${slider.id}`">{{ sliderValue(slider.field) }}</output>
@@ -328,7 +323,7 @@ onMounted(async () => {
             min="0"
             :max="slider.max"
             :step="slider.step"
-            :disabled="!usesRnnoise && !(usesHush && slider.id === 'attenuation')"
+            :disabled="!usesRnnoise"
             :style="{ '--level': percentOf(settings[slider.field], slider.max) }"
           >
           <p>{{ t(`studio.settings.${slider.id}.description`) }}</p>

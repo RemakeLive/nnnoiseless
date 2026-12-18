@@ -1,6 +1,4 @@
 [workspace]
-members = ["hush"]
-default-members = ["."]
 exclude = ["benches/criterion", "benchmarks", "gpu"]
 resolver = "2"
 
@@ -46,6 +44,10 @@ crate-type = ["cdylib", "rlib"]
 name = "nnnoiseless"
 path = "src/nnnoiseless.rs"
 required-features = ["bin"]
+
+[[example]]
+name = "platform_probe"
+required-features = ["fastenhancer"]
 
 [[example]]
 name = "mic_denoise"

@@ -29,7 +29,7 @@ These are speech enhancement models trained on the
 [FastEnhancer architecture](https://github.com/aask1357/fastenhancer), with
 [Inworld Voice Isolator](https://github.com/inworld-ai/voice-isolator) as the
 distillation reference. They are **not** native RNNoise models. They cannot
-be loaded by `nnnoiseless --model`, `RnnModel`, or the Hush backend.
+be loaded by `nnnoiseless --model` or `RnnModel`.
 Use the [FastEnhancer feature and CLI](fastenhancer.md) to run the nine
 pinned ONNX exports, including `tono9` and `sala75`. The research weights
 below remain separate from the crate.
@@ -77,14 +77,6 @@ FastEnhancer MIT license and Inworld Apache-2.0 teacher. Preserve the
 upstream notices. The source does not provide a complete per-file
 training-data manifest. Its acoustic quality figures are not independently
 reproduced by the inference smoke tests.
-
-## Hush (separate 16 kHz runtime)
-
-Use the optional [Hush backend](hush.md) with its matching DeepFilterNet
-ONNX archive. It expects normalized mono float32 samples at 16 kHz and
-uses 160-sample frames. The [audio demo](../web/README.md#engines) fetches the
-bundled archive on demand. Native users supply its path. Hush requires
-its own archive format.
 
 [student-source]: https://github.com/hernan-lc/fastenhancer-students/tree/ce43457df4972d99a1b379c1e97b5c6000712c89
 

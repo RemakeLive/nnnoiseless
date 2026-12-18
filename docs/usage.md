@@ -94,7 +94,6 @@ uses a header and wider dimensions. Both require 42 input features,
 Use `RnnModel::from_static_bytes` for models embedded in your app.
 
 FastEnhancer ONNX and PyTorch files cannot be loaded through this API.
-Hush has a [different streaming contract](hush.md).
 
 ## Record and process a microphone sample
 
