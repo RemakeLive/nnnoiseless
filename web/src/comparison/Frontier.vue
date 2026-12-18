@@ -20,11 +20,11 @@ const platform = ref<Platform>(initialPlatform);
 const initialHidden = linkedModel?.name === 'RNNoise' ? [] : ['RNNoise'];
 const hidden = ref(new Set(initialHidden));
 const metric = ref<Metric>('quality');
-const selected = ref(linkedModel?.name ?? 'tono9');
+const selected = ref(linkedModel?.name ?? 'i10');
 const reference = computed(() => platform.value === 'reference');
 const speech = computed(() => metric.value === 'quality' || metric.value === 'narrow');
 const platformName = computed(() => reference.value ? t('frontier.reference') :
-  platform.value === 'rust' ? 'BC-250 · Rust' : 'BC-250 · WebAssembly');
+  platform.value === 'rust' ? 'Xeon 8259CL · Rust' : 'Xeon 8259CL · WebAssembly');
 watch(platform, () => {
   if (reference.value && metric.value === 'narrow') metric.value = 'quality';
 }, { flush: 'sync' });
@@ -51,7 +51,7 @@ useQueryState(query => {
   platform: platform.value === initialPlatform ? null : platform.value,
   score: metric.value === 'quality' ? null : metric.value,
   hide: [...hidden.value].join(',') === initialHidden.join(',') ? null : [...hidden.value].join(','),
-  model: selected.value && selected.value !== (linkedModel?.name ?? 'tono9') ? selected.value : null,
+  model: selected.value && selected.value !== (linkedModel?.name ?? 'i10') ? selected.value : null,
 }));
 
 const engine = computed(() => current.value && studioEngine(current.value.model));
@@ -71,7 +71,7 @@ function setVisible(visible: boolean) {
 
 function resetModels() {
   hidden.value = new Set(initialHidden);
-  selected.value = linkedModel?.name ?? 'tono9';
+  selected.value = linkedModel?.name ?? 'i10';
 }
 
 function openReference() {
@@ -133,8 +133,8 @@ const links = {
           </div>
           <div class="research-controls">
             <select id="platform" v-model="platform" :aria-label="t('frontier.runtime')">
-              <option value="rust">BC-250 · Rust</option>
-              <option value="wasm">BC-250 · WebAssembly</option>
+              <option value="rust">Xeon 8259CL · Rust</option>
+              <option value="wasm">Xeon 8259CL · WebAssembly</option>
               <option value="reference">{{ t('frontier.reference') }}</option>
             </select>
             <select id="score" v-model="metric" :aria-label="t('frontier.score')">

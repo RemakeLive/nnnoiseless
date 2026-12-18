@@ -114,8 +114,8 @@ export function resultCards(lang: Language) {
       cpu + ' · RSS', [model, 'Rust', 'WASM'], dual('mib')),
     caveat: card(t('Mismo modelo', 'Same model'), 'tono9', t('Distintos equipos y programas', 'Different hardware and runtimes'),
       t('Rendimiento · Mayor es mejor', 'Throughput · Higher is better'), ['CPU', 'Runtime', speed],
-      [[xeon.split(' ')[0], t('Referencia', 'Reference'), rt(tono.speed)], ['BC-250', 'Rust', run('rust', 'speed', 'tono9')],
-        ['BC-250', 'WASM', run('wasm', 'speed', 'tono9')]].map(([name, value, detail]) => ({ name, value, detail, color: color(tono) }))),
+      [[xeon.split(' ')[0], t('Referencia', 'Reference'), rt(tono.speed)], ['Xeon 8259CL', 'Rust', run('rust', 'speed', 'tono9')],
+        ['Xeon 8259CL', 'WASM', run('wasm', 'speed', 'tono9')]].map(([name, value, detail]) => ({ name, value, detail, color: color(tono) }))),
     choice: card(t('¿Cuál elegir?', 'Which one?'), '9 + 1', t('Según tu grabación y tu CPU', 'Match the recording and CPU'),
       'FastEnhancer × Inworld', [model, t('Prioridad', 'Priority'), t('Prueba', 'Test')], [
         row(ref('tiny'), 'CPU', 'WASM'), row(ref('small'), t('Equilibrio', 'Balance'), 'WASM'),
