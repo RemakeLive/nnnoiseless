@@ -121,31 +121,68 @@ impl<I: Iterator<Item = Result<f32, Error>>> FrameSource for SampleReader<I> {
 // TODO: support either endianness
 struct RawSampleIter<R: Read> {
     reader: R,
+    // Bulk-read buffer: two `read` calls per sample would otherwise dominate
+    // the cost of piping raw PCM through the CLI.
+    buf: [u8; 8192],
+    len: usize,
+    pos: usize,
+    eof: bool,
+}
+
+impl<R: Read> RawSampleIter<R> {
+    fn new(reader: R) -> Self {
+        Self { reader, buf: [0; 8192], len: 0, pos: 0, eof: false }
+    }
 }
 
 impl<R: Read> Iterator for RawSampleIter<R> {
     type Item = Result<f32, Error>;
 
     fn next(&mut self) -> Option<Result<f32, Error>> {
-        let mut first = [0u8; 1];
-        match self.reader.read(&mut first) {
-            Ok(0) => return None,
-            Ok(1) => {}
-            Ok(_) => unreachable!("a one-byte read cannot return more than one byte"),
-            Err(e) => return Some(Err(e.into())),
-        }
-
-        let mut second = [0u8; 1];
-        if let Err(e) = self.reader.read_exact(&mut second) {
-            if e.kind() == std::io::ErrorKind::UnexpectedEof {
-                return Some(Err(anyhow!(
-                    "Unexpected end of input (expected an even number of bytes)"
-                )));
+        if self.pos + 2 > self.len {
+            if self.eof {
+                if self.pos < self.len {
+                    self.pos = self.len;
+                    return Some(Err(anyhow!(
+                        "Unexpected end of input (expected an even number of bytes)"
+                    )));
+                }
+                return None;
             }
-            return Some(Err(e.into()));
+            // Carry the odd trailing byte, if any, into the next refill.
+            let leftover = self.len - self.pos;
+            self.buf.copy_within(self.pos..self.len, 0);
+            self.len = leftover;
+            self.pos = 0;
+            loop {
+                match self.reader.read(&mut self.buf[self.len..]) {
+                    Ok(0) => {
+                        self.eof = true;
+                        if self.len == 0 {
+                            return None;
+                        }
+                        if self.len % 2 != 0 {
+                            self.len = 0;
+                            return Some(Err(anyhow!(
+                                "Unexpected end of input (expected an even number of bytes)"
+                            )));
+                        }
+                        break;
+                    }
+                    Ok(n) => {
+                        self.len += n;
+                        if self.len >= 2 {
+                            break;
+                        }
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(e) => return Some(Err(e.into())),
+                }
+            }
         }
-
-        Some(Ok(i16::from_le_bytes([first[0], second[0]]) as f32))
+        let sample = i16::from_le_bytes([self.buf[self.pos], self.buf[self.pos + 1]]) as f32;
+        self.pos += 2;
+        Some(Ok(sample))
     }
 }
 
@@ -197,7 +234,7 @@ impl<W: Write + Seek> FrameWriter for WavFrameWriter<W> {
 
 fn raw_samples<R: Read + 'static>(r: R, channels: usize, sample_rate: f64) -> Box<dyn FrameSource> {
     Box::new(SampleReader::new(
-        RawSampleIter { reader: r },
+        RawSampleIter::new(r),
         channels,
         sample_rate,
     ))
