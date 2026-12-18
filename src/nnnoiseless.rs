@@ -167,7 +167,7 @@ impl<R: Read> Iterator for RawSampleIter<R> {
                         if self.len == 0 {
                             return None;
                         }
-                        if self.len % 2 != 0 {
+                        if !self.len.is_multiple_of(2) {
                             self.len = 0;
                             return Some(Err(anyhow!(
                                 "Unexpected end of input (expected an even number of bytes)"
