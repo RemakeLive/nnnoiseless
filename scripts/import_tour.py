@@ -25,7 +25,7 @@ def studio_take(path, seconds):
     if not active.size:
         raise ValueError(f'No speech in {path}')
     x = x[max(0, active[0] - 2400):active[-1] + 3840]
-    count = rate * seconds
+    count = int(rate * seconds)
     tempo = max(1., len(x) / (count - int(.32 * rate)))
     if tempo > 1.35:
         raise ValueError(f'{path} needs a shorter reading ({tempo:.2f}x)')

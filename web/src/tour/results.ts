@@ -55,8 +55,8 @@ export function resultCards(lang: Language) {
   const reverbs = (ids: string[]) => group(ids, m => rms(m.tail!), score);
   const reduction = (key: 'pause' | 'tail') => '−' + n(100 * (1 - tono[key]! / teacher[key]!), 0) + '%';
   return {
-    study: card(t('Voz con ruido', 'Noisy speech'), '4 / 9', t('superan la media de Inworld', 'beat the Inworld mean'),
-      bank, speech, group([...students, 'v9', vi], score, delta)),
+    study: card(t('Voz con ruido', 'Noisy speech'), '5 / 9', t('superan la media de Inworld', 'beat the Inworld mean'),
+      bank, speech, group(['i10', ...students, 'v9', vi], score, delta)),
     metric: card('SI-SDR', '48 kHz', t('Mayor puntuación, más fidelidad', 'Higher scores mean closer matches'),
       bank, [model, 'SI-SDR ↑', 'Δ ' + t('entrada', 'input')], validation.rows.map(m => ({
         name: m.id === 'vi' ? 'Inworld' : m.id === 'input' ? t('Entrada', 'Input') : m.id,
@@ -80,10 +80,9 @@ export function resultCards(lang: Language) {
     clean: card(t('Voz limpia', 'Clean speech'), db(ref('mix90').clean!), 'mix90 · SI-SDR',
       t('Prueba de voz limpia y saturación', 'Clean speech and clipping test'), [model, 'SI-SDR ↑', t('Picos ↓', 'Clips ↓')],
       group(['mix90', 'sala75', 'tono9', vi], m => db(m.clean!), m => String(m.clip))),
-    echo: card(t('Eco y pausas', 'Echo and pauses'), reduction('tail'), t('Eco tardío con tono9', 'Late echo with tono9'),
-      echo, [model, t('Eco ↓', 'Tail ↓'), t('Pausas ↓', 'Pauses ↓')], [
-        ...group(['tono9', 'sala75', vi], m => rms(m.tail!), m => rms(m.pause!)),
-        { name: 'tono9 Δ', value: reduction('tail'), detail: reduction('pause'), color: color(tono) }]),
+    echo: card(t('Eco y pausas', 'Echo and pauses'), '−' + n(100 * (1 - ref('i10').tail! / tono.tail!), 0) + '%', t('Eco tardío: i10 frente a tono9', 'Late echo: i10 vs. tono9'),
+      echo, [model, t('Eco ↓', 'Tail ↓'), t('Pausas ↓', 'Pauses ↓')],
+      group(['i10', 'tono9', 'sala75'], m => rms(m.tail!), m => rms(m.pause!))),
     room: card(t('Calidad en sala', 'Room quality'), n(teacher.ovrl!), 'Inworld · DNSMOS OVRL',
       room, [model, t('Global ↑', 'Overall ↑'), t('Voz ↑', 'Speech ↑')],
       [vi, 'rts', 'tono9', 'sala75', 'mix90', 'v9'].map(ref).map(m => row(m, n(m.ovrl!), n(m.sig!), m.ovrl! / 5))),

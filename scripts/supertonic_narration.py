@@ -15,12 +15,12 @@ SPOKEN = {
            "289": "doscientos ochenta y nueve", "0,19": "cero coma diecinueve",
            "68 %": "sesenta y ocho por ciento", "44": "cuarenta y cuatro",
            "233": "doscientos treinta y tres", "small": "esmol", "tiny": "táini",
-           "dry": "drái", "base y": "Béis y", "Xeon": "Síon", "Rust": "Rast"},
+           "dry": "drái", "base y": "Béis y", "Xeon": "Síon", "Rust": "Rast", "i10": "y diez"},
     "en": {"tono9": "tono nine", "sala75": "sala seventy five", "mix90": "mix ninety",
            "v9": "vee nine", "RTS": "R T S", "CPU": "C P U", "431": "four hundred and thirty one",
            "278": "two hundred and seventy eight", "289": "two hundred and eighty nine",
            "0.19": "zero point one nine", "68%": "sixty eight percent", "44": "forty four",
-           "233": "two hundred and thirty three", "Xeon": "zee on", "two-megabyte": "two megabyte"},
+           "233": "two hundred and thirty three", "Xeon": "zee on", "two-megabyte": "two megabyte", "i10": "I ten"},
 }
 
 

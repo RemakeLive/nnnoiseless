@@ -15,13 +15,13 @@ export function sequence(edition: Edition) {
   const finish = ['demo', 'end'];
   const tech = edition === 'tech';
   const extra = (...ids: string[]) => tech ? ids : [];
-  const models = tech ? tracks.slice(1) : ['tiny', 'small', 'inworld'];
+  const models = tech ? tracks.slice(1) : ['tiny', 'base', 'small'];
   let ids: string[];
   if (edition === 'samples') ids = tracks.slice(1).map(name => 'hear-' + name);
   else if (edition === 'reel') ids = [...open, 'tono9', 'room', 'shortEnd'];
   else if (edition === 'short') ids = [...open, 'study', 'tono9', 'mix', 'small', 'room', 'local', 'shortEnd'];
-  else ids = [...open, 'study', ...extra('method', 'metric', 'map'), 'tono9', 'mix', ...extra('small', 'compact', 'paired'),
-    ...models.map(id => 'hear-' + id), ...extra('v9', 'sala', 'clean'), 'echo', 'room', ...extra('quality'),
+  else ids = [...open, 'study', ...extra('method', 'metric', 'map'), 'tono9', ...extra('mix', 'small', 'compact', 'paired'),
+    ...models.map(id => 'hear-' + id), ...extra('v9', 'sala', 'clean'), 'echo', ...extra('room', 'quality'),
     ...extra('dry', 'isolator'), 'local', 'platform', ...extra('speed', 'latency', 'memory', 'caveat', 'choice'), ...finish];
   return timeline(ids, id => id.startsWith('hear-') ? 2.5 : line(id).seconds);
 }
