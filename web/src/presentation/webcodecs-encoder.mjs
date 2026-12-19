@@ -104,7 +104,10 @@ async function* sound(url, rate, samples) {
 
 export async function encode(options, audioUrl, readShot, writeMp4) {
   const { width, height, fps, frames, rate } = options;
-  const videoConfig = { codec: 'avc1.640028', width, height, framerate: fps, bitrate: 6_000_000,
+  // 0.1 bits per pixel-frame: 6.2 Mbps at 1080p30, scaling with the actual
+  // viewport instead of a hardcoded target.
+  const bitrate = Math.round(width * height * fps * 0.1);
+  const videoConfig = { codec: 'avc1.640028', width, height, framerate: fps, bitrate,
     hardwareAcceleration: 'prefer-software', avc: { format: 'avc' } };
   const audioConfig = { codec: 'opus', sampleRate, numberOfChannels: 2, bitrate: 160_000,
     opus: { frameDuration: 20000 } };

@@ -85,12 +85,18 @@ and 1.5. Use 1× for listening comparisons. The default
 `--encoder=ffmpeg` preserves pitch when changing speed.
 
 Experimental `--encoder=webcodecs` encodes one H.264 picture per run of
-identical frames (6 Mbps target) and uses stereo Opus (160 kbps) because
-headless Chromium lacks AAC encoding. Mediabunny builds a fast-start MP4
-in browser memory. Some players lack Opus-in-MP4 support. File size and
-quality can differ from libx264 CRF 16. Changing speed resamples the mix
-and changes pitch. If browser encoding fails, the exporter logs the error
-and runs FFmpeg with the same captures.
+identical frames (0.1 bits per pixel-frame, scaling with resolution) and
+uses stereo Opus (160 kbps) because headless Chromium lacks AAC encoding.
+Mediabunny builds a fast-start MP4 in browser memory. Some players lack
+Opus-in-MP4 support. File size and quality can differ from libx264 CRF 16.
+Changing speed resamples the mix and changes pitch. Two format notes: the
+video is variable-frame-rate because runs of identical frames collapse
+into single long-duration pictures (the timeline is exact; editors that
+demand constant frame rate should use the ffmpeg encoder), and color is
+full-range with correct container tags — players honoring the tags render
+correct colors, but pipelines that assume tv-range without reading tags
+shift brightness slightly. If browser encoding fails, the exporter logs
+the error and runs FFmpeg with the same captures.
 
 Each export in `web/exports/` includes an MP4, a PNG cover and timed SRT
 files. The default `--sub=all` writes one SRT per language. FFmpeg also
