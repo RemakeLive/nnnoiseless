@@ -9,18 +9,24 @@ import { exportVideo } from '../src/presentation/VideoExporter.mjs';
 const { positionals, values } = parseArgs({ allowPositionals: true, options: {
   output: { type: 'string' }, cut: { type: 'string', default: 'main' }, lang: { type: 'string', default: 'en' },
   sub: { type: 'string', default: 'all' }, 'srt-only': { type: 'boolean' }, 'no-music': { type: 'boolean' },
+  encoder: { type: 'string', default: 'ffmpeg' },
   fps: { type: 'string', default: '30' }, speed: { type: 'string', default: '1' },
 } });
 const format = positionals[0] ?? 'both';
 const fps = Number(values.fps), rate = Number(values.speed);
 if (positionals.length > 1 || !['wide', 'vertical', 'auto', 'both'].includes(format)) throw Error('Use wide, vertical, auto or both');
 if (!['es', 'en', 'both'].includes(values.lang)) throw Error('Use --lang=es, en or both');
+if (!['ffmpeg', 'webcodecs'].includes(values.encoder)) throw Error('Use --encoder=ffmpeg or webcodecs');
 if (![30, 60].includes(fps)) throw Error('Use --fps=30 or 60');
 
 const output = values.output ? resolve(values.output) + sep : fileURLToPath(new URL('../exports/', import.meta.url));
 await mkdir(output, { recursive: true });
 const tmp = await mkdtemp(output + '.render-');
-const server = await createServer({ server: { host: '127.0.0.1', port: 0, open: false, hmr: false, watch: null } });
+const server = await createServer({
+  server: { host: '127.0.0.1', port: 0, open: false, hmr: false, watch: null },
+  // The page imports the encoder after capture. Avoid a late Vite reload.
+  optimizeDeps: values.encoder === 'webcodecs' ? { include: ['mediabunny'] } : undefined,
+});
 let browser;
 try {
   await server.listen();
@@ -45,7 +51,7 @@ try {
         const name = ['nnnoiseless', lang, cut, !srtOnly && tour,
           !srtOnly && subs !== lang && 'cc-' + subs, !srtOnly && values['no-music'] && 'dry',
           !srtOnly && fps === 60 && '60fps', rate !== 1 && rate + 'x'].filter(Boolean).join('-');
-        await exportVideo({ browser, url, viewport, fps, rate, tmp, output: output + name, cache, subs, names, srtOnly,
+        await exportVideo({ encoder: values.encoder, browser, url, viewport, fps, rate, tmp, output: output + name, cache, subs, names, srtOnly,
           // The model counter in the short selection differs from the ten-model set.
           frameKey: (cue, t) => (cue.id.startsWith('hear-') && ['main', 'loop'].includes(cut) ? 'three-' : '') + frameKey(cue, t) });
       }
