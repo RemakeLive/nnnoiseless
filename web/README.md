@@ -72,6 +72,7 @@ npm run video -- auto --lang=es --sub=voice --cut=main,reel --output=exports/imp
 npm run video -- auto --cut=all --lang=en --sub=all
 npm run video -- vertical --cut=reel,short --lang=en --sub=es
 npm run video -- wide --cut=main --lang=en --sub=voice --no-music
+npm run video -- wide --cut=short --lang=en --encoder=webcodecs
 npm run video -- --cut=all --srt-only
 ```
 
@@ -80,13 +81,22 @@ Use `wide` for 1920×1080, `vertical` for 1080×1920, or `both` to force
 both layouts. Choose `es`, `en`, or `both` for the language. Provide a
 comma-separated list of cuts or `all` for the five distinct edits.
 Exporting `loop` yields one cycle. Available speeds are 0.85, 1, 1.15, 1.25
-and 1.5. Use 1× for listening comparisons. The other speeds change speech
-timing with FFmpeg's pitch-preserving tempo filter.
+and 1.5. Use 1× for listening comparisons. The default
+`--encoder=ffmpeg` preserves pitch when changing speed.
+
+Experimental `--encoder=webcodecs` encodes one H.264 picture per run of
+identical frames (6 Mbps target) and uses stereo Opus (160 kbps) because
+headless Chromium lacks AAC encoding. Mediabunny builds a fast-start MP4
+in browser memory. Some players lack Opus-in-MP4 support. File size and
+quality can differ from libx264 CRF 16. Changing speed resamples the mix
+and changes pitch. If browser encoding fails, the exporter logs the error
+and runs FFmpeg with the same captures.
 
 Each export in `web/exports/` includes an MP4, a PNG cover and timed SRT
-files. The default `--sub=all` embeds selectable captions and writes one
-SRT per language. For YouTube, upload each SRT under its corresponding
-language. For fixed captions on social media, pass a language such as
+files. The default `--sub=all` writes one SRT per language. FFmpeg also
+embeds selectable captions. WebCodecs keeps them as sidecars only.
+For YouTube, upload each SRT under its corresponding language. For fixed
+captions on social media, pass a language such as
 `--sub=es` or use `--sub=voice` to match the narration. With `--sub=off`
 the MP4 has no captions and the voice transcript stays in a separate SRT.
 `--no-music` removes the score. Repeating a configuration replaces its exports.
