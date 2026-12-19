@@ -25,7 +25,7 @@ const options = computed(() => {
     const rate = '48 kHz';
     return {
       value, order: wasm ? 0 : model.comparisonOnly ? 2 : 1, size: model.mb, color: color(model), badge: modelSize(model),
-      label: title + (value === 'i10' ? ' ★' : ''),
+      label: title + (value === 'large' ? ' ★' : ''),
       group: bySize.value ? undefined : family,
       detail: [bySize.value ? family : '', rate, t('frontier.delay', { value: model.latency })].filter(Boolean).join(' · '),
       keywords: [family, model.name, rate, model.params].join(' '),

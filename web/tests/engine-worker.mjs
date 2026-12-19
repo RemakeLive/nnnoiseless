@@ -1,4 +1,4 @@
-// Verify the i10 engine path inside a real browser: the enhancer worker must
+// Verify the large engine path inside a real browser: the enhancer worker must
 // render through the hand-written wasm engine bit-exactly (within float noise
 // of the Node measurement) and faster than the ONNX Runtime fallback, which
 // must still serve the other presets. Run after npm run build.
@@ -24,7 +24,7 @@ const server = createServer(async (req, res) => {
 await new Promise(done => server.listen(0, done));
 const port = server.address().port;
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
 const page = await browser.newPage();
 const failures = [];
 page.on('console', msg => {
@@ -54,36 +54,36 @@ const result = await page.evaluate(async workerPath => {
     const t = i / rate;
     samples[i] = 0.2 * Math.sin(2 * Math.PI * 170 * t) + 0.05 * Math.sin(2 * Math.PI * 3300 * t) + 0.03 * Math.sin(i * 12.9898 % 3);
   }
-  const i10 = await load('i10');
-  const engine = await render('i10', i10, samples);
-  const fallback = await render('tiny', await load('tiny'), samples);
-  // A non-i10 preset name routes the same i10 bytes through ONNX Runtime.
-  const ortOnI10Bytes = await render('small', i10, samples);
+  const large = await load('large');
+  const engine = await render('large', large, samples);
+  const fallback = await render('nano', await load('nano'), samples);
+  // A non-large preset name routes the same large bytes through ONNX Runtime.
+  const ortOnLargeBytes = await render('mini', large, samples);
   return {
     engine: { output: [...engine.output.slice(0, 4096)], elapsed: engine.elapsed, length: engine.output.length },
-    ortOnI10: { output: [...ortOnI10Bytes.output.slice(0, 4096)], elapsed: ortOnI10Bytes.elapsed, length: ortOnI10Bytes.output.length },
+    ortOnLarge: { output: [...ortOnLargeBytes.output.slice(0, 4096)], elapsed: ortOnLargeBytes.elapsed, length: ortOnLargeBytes.output.length },
     fallback: { elapsed: fallback.elapsed, length: fallback.output.length, finite: fallback.output.every(Number.isFinite) },
     samples: n,
   };
 }, workerPath);
 
 assert.equal(result.engine.length, result.samples, 'engine preserves duration');
-assert.equal(result.ortOnI10.length, result.samples, 'ort preserves duration');
+assert.equal(result.ortOnLarge.length, result.samples, 'ort preserves duration');
 assert.equal(result.fallback.length, result.samples, 'fallback preserves duration');
 assert.ok(result.fallback.finite, 'fallback output finite');
 
 // Bit-exactness against the same bytes rendered through ONNX Runtime: the
 // engine replaces the same graph, so outputs must agree within float noise.
 let maxAbs = 0;
-for (let i = 0; i < 4096; i++) maxAbs = Math.max(maxAbs, Math.abs(result.engine.output[i] - result.ortOnI10.output[i]));
+for (let i = 0; i < 4096; i++) maxAbs = Math.max(maxAbs, Math.abs(result.engine.output[i] - result.ortOnLarge.output[i]));
 console.log('max abs diff engine vs ort-web (first 4096):', maxAbs);
 assert.ok(maxAbs < 1e-4, `engine matches ort-web within float noise, got ${maxAbs}`);
 
 console.log('engine elapsed ms:', result.engine.elapsed.toFixed(0), 'for 2 s of audio');
-console.log('ort-web elapsed ms:', result.ortOnI10.elapsed.toFixed(0));
-console.log('tiny fallback elapsed ms:', result.fallback.elapsed.toFixed(0));
-assert.equal(failures.length, 0, 'the engine path must not fall back for i10: ' + failures.join(';'));
-console.log('speedup vs ort-web:', (result.ortOnI10.elapsed / result.engine.elapsed).toFixed(2) + 'x');
+console.log('ort-web elapsed ms:', result.ortOnLarge.elapsed.toFixed(0));
+console.log('nano fallback elapsed ms:', result.fallback.elapsed.toFixed(0));
+assert.equal(failures.length, 0, 'the engine path must not fall back for large: ' + failures.join(';'));
+console.log('speedup vs ort-web:', (result.ortOnLarge.elapsed / result.engine.elapsed).toFixed(2) + 'x');
 console.log('all engine worker checks passed');
 
 await browser.close();

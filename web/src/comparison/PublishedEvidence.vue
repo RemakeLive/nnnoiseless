@@ -10,7 +10,7 @@ import evidence from './published.json';
 import { count, format, httpsSource, signed } from './ui';
 
 const { validation, reverberation } = evidence;
-const paired = validation.pairedI10VsVoiceIsolator;
+const paired = validation.pairedLargeVsVoiceIsolator;
 const modelName = (row: { id: string; label: string }) => {
   if (row.id === 'input') return t('research.published.input');
   if (row.id === 'vi') return t('research.published.voiceIsolator');

@@ -1,4 +1,4 @@
-//! SGEMM for the fixed row-major shapes in i10. Each SIMD lane accumulates
+//! SGEMM for the fixed row-major shapes in large. Each SIMD lane accumulates
 //! one output in increasing K order. No horizontal reduction or temporary C.
 
 /// Convolution weights occupy the left operand. On wasm, group six output

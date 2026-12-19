@@ -90,10 +90,10 @@
     },
     "off": "关闭",
     "models": {
-      "tiny": "体积最小的模型。性能较低的设备可以先试用这个模型。",
+      "nano": "体积最小的模型。性能较低的设备可以先试用这个模型。",
       "base": "适合连续使用麦克风的轻量模型。",
-      "small": "大小不到 1 MB，最能保留无噪声的原声。处理含噪语音时，得分仅比 i10 低 0.45 dB。",
-      "i10": "旗舰模型，大小为 2.1 MB。处理含噪语音时保真度最高，延迟仅为 14.7 毫秒。"
+      "mini": "大小不到 1 MB，最能保留无噪声的原声。处理含噪语音时，得分仅比 large 低 0.45 dB。",
+      "large": "旗舰模型，大小为 2.1 MB。处理含噪语音时保真度最高，延迟仅为 14.7 毫秒。"
     },
     "isolatorDescription": "在本机 CPU 上运行。处理时间可能是录音时长的数倍。"
   },
@@ -122,7 +122,7 @@
   "diagnostics": {
     "downloadModel": "无法下载 {file}",
     "onnxStartup": "无法启动 ONNX Runtime",
-    "inferenceBehind": "推理速度跟不上音频。请尝试 FastEnhancer tiny 或 RNNoise。",
+    "inferenceBehind": "推理速度跟不上音频。请尝试 FastEnhancer nano 或 RNNoise。",
     "unexpectedEnhancerInput": "FastEnhancer 收到了意外的输入",
     "invalidModelOutput": "模型输出无效",
     "isolatorBusy": "其他标签页正在使用 Voice Isolator，请稍后重试。",

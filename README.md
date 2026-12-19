@@ -5,7 +5,7 @@ on the CPU without the C RNNoise library. Use it from Rust, from the
 WAV/PCM CLI, or in the browser through WebAssembly.
 
 [Open the audio studio](https://nglmercer.github.io/nnnoiseless/) ·
-[Try FastEnhancer tono9](https://nglmercer.github.io/nnnoiseless/?engine=tono9) ·
+[Try FastEnhancer large](https://nglmercer.github.io/nnnoiseless/?engine=large) ·
 [Compare models](https://nglmercer.github.io/nnnoiseless/comparison.html)
 
 ## Quick start
@@ -22,9 +22,9 @@ For Rust integration, PCM input, and denoising controls, start with the
 
 ## Model comparison
 
-[![Speech fidelity versus Xeon processing time for eight FastEnhancer students and Voice Isolator, with RNNoise hidden by default, in the nnnoiseless comparison dashboard.](docs/assets/model-comparison.png)](https://nglmercer.github.io/nnnoiseless/comparison.html#frontier)
+[![Speech fidelity versus Xeon processing time for four FastEnhancer students and Voice Isolator, with RNNoise hidden by default, in the nnnoiseless comparison dashboard.](docs/assets/model-comparison.png)](https://nglmercer.github.io/nnnoiseless/comparison.html#frontier)
 
-Compare [all 11 engines](docs/benchmarks/README.md) at 48 kHz or in a
+Compare [the benchmarks](docs/benchmarks/README.md) at 48 kHz or in a
 shared 16 kHz band. Switch between native Rust and Chromium WebAssembly
 to see speed and peak memory on the same BC-250.
 Read the [benchmark methodology](docs/comparison.md) or listen to the
@@ -36,11 +36,12 @@ Select a FastEnhancer preset to load the model automatically.
 Both pages support [all nine interface languages](docs/i18n.md).
 For file processing on a local CPU, [set up Voice Isolator](web/README.md#local-voice-isolator).
 
-See the [Tiny and Tono9 results on the Krisp Voice Isolation Benchmark](docs/benchmarks/krisp.md) for transcription accuracy across 265 recordings.
+See the [Krisp Voice Isolation Benchmark](docs/benchmarks/krisp.md) for transcription accuracy across 265 recordings.
 
-Download [tono9, sala75 and mix90 on Hugging Face](https://huggingface.co/melser/fastenhancer-students-onnx)
-for the [optional native ONNX backend](docs/fastenhancer.md). These 48 kHz
-FastEnhancer students use Inworld Voice Isolator as their distillation teacher.
+The FastEnhancer lineup includes **nano**, **mini**, **base** and **large**.
+Start with large for noisy speech or nano for the lowest CPU use.
+The [optional native ONNX backend](docs/fastenhancer.md) uses the same
+[model files](web/public/models) as the studio.
 
 ## Explore
 

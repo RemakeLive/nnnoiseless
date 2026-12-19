@@ -1,8 +1,8 @@
 //! Dependency-free inference for the FastEnhancer Students v1.5 duo architecture.
 //!
-//! The plan targets the published i10 export (ONNX IR 10, opset 20, 230 nodes).
+//! The plan targets the published large export (ONNX IR 10, opset 20, 230 nodes).
 //! Its 1024-point STFT feeds a 96-channel encoder, four 72-wide GRU blocks
-//! with four attention heads each, and a complex-mask decoder. Only i10 has
+//! with four attention heads each, and a complex-mask decoder. Only large has
 //! reference coverage. The loader checks the serialized plan and tensor shapes,
 //! not the identity of the floating-point weights. Supply a trusted model.
 //!
@@ -50,12 +50,12 @@ pub struct Engine {
 }
 
 impl Engine {
-    /// Load a trusted i10 ONNX file and start a fresh stream.
+    /// Load a trusted large ONNX file and start a fresh stream.
     pub fn from_path(path: impl AsRef<Path>) -> io::Result<Self> {
         Self::from_bytes(&std::fs::read(path)?)
     }
 
-    /// Load a trusted i10 ONNX export from memory and start a fresh stream.
+    /// Load a trusted large ONNX export from memory and start a fresh stream.
     pub fn from_bytes(bytes: &[u8]) -> io::Result<Self> {
         Ok(Self {
             model: FrameEngine::from_bytes(bytes)?,
@@ -83,13 +83,13 @@ impl Engine {
     pub fn process(&mut self, mut input: &[f32], output: &mut Vec<f32>) -> io::Result<()> {
         if !matches!(self.status, Status::Running) {
             return Err(io::Error::other(
-                "reset the i10 stream before processing again",
+                "reset the large stream before processing again",
             ));
         }
         if input.iter().any(|x| !x.is_finite()) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                "non-finite i10 input",
+                "non-finite large input",
             ));
         }
         while !input.is_empty() {
@@ -109,7 +109,7 @@ impl Engine {
     /// harmless. Call [`Self::reset`] before starting another stream.
     pub fn finish(&mut self, output: &mut Vec<f32>) -> io::Result<()> {
         if matches!(self.status, Status::Failed) {
-            return Err(io::Error::other("reset the failed i10 stream"));
+            return Err(io::Error::other("reset the failed large stream"));
         }
         while self.remaining > 0 {
             self.frame[self.pending..].fill(0.);
@@ -130,7 +130,7 @@ impl Engine {
             self.status = Status::Failed;
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                "non-finite i10 output",
+                "non-finite large output",
             ));
         }
         let skip = self.skip.min(HOP);
@@ -143,11 +143,11 @@ impl Engine {
     }
 }
 
-/// SHA-256 of the published i10 export this plan was verified against.
-pub const I10_SHA256: &str = "1eefebfee4f1f2ce1c8227649d2f4b2873e61323b7c03128cf44762cad828000";
+/// SHA-256 of the published large export this plan was verified against.
+pub const LARGE_SHA256: &str = "1eefebfee4f1f2ce1c8227649d2f4b2873e61323b7c03128cf44762cad828000";
 
 impl Engine {
-    /// Load an i10 export pinned to the published SHA-256 digest.
+    /// Load a large export pinned to the published SHA-256 digest.
     ///
     /// The plan is fixed to one graph, so a corrupted or substituted model is
     /// not a trusted-model problem but a bug in the supply chain; reject it
@@ -155,16 +155,16 @@ impl Engine {
     pub fn from_bytes_verified(bytes: &[u8]) -> io::Result<Self> {
         use sha2::{Digest, Sha256};
         let digest = format!("{:x}", Sha256::digest(bytes));
-        if digest != I10_SHA256 {
+        if digest != LARGE_SHA256 {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                format!("SHA-256 mismatch: the i10 export pins {I10_SHA256}, got {digest}"),
+                format!("SHA-256 mismatch: the large export pins {LARGE_SHA256}, got {digest}"),
             ));
         }
         Self::from_bytes(bytes)
     }
 
-    /// Load a pinned i10 export from a file.
+    /// Load a pinned large export from a file.
     pub fn from_path_verified(path: impl AsRef<Path>) -> io::Result<Self> {
         Self::from_bytes_verified(&std::fs::read(path)?)
     }

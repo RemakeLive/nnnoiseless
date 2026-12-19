@@ -1,4 +1,4 @@
-//! Recurrent frequency blocks and four-head attention in the i10 export.
+//! Recurrent frequency blocks and four-head attention in the large export.
 use super::{gemm, onnx::Weights, transpose, D};
 use std::io;
 

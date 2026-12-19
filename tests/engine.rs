@@ -11,7 +11,7 @@ use std::{
 
 fn model() -> PathBuf {
     PathBuf::from(std::env::var_os("FASTENHANCER_MODELS").expect("set FASTENHANCER_MODELS"))
-        .join("i10.onnx")
+        .join("large.onnx")
 }
 
 fn fixture(name: &str) -> PathBuf {
@@ -111,7 +111,7 @@ fn compare(
 }
 
 #[test]
-#[ignore = "requires i10.onnx and reference.bin, see docs/engine.md"]
+#[ignore = "requires large.onnx and reference.bin, see docs/engine.md"]
 fn matches_ort_reference_and_all_final_caches() -> Result<(), Box<dyn std::error::Error>> {
     let bytes = fs::read(fixture("reference.bin"))?;
     let mut data = &bytes[..];
@@ -159,7 +159,7 @@ fn matches_ort_reference_and_all_final_caches() -> Result<(), Box<dyn std::error
 }
 
 #[test]
-#[ignore = "requires i10.onnx and p257_001.f32, see docs/engine.md"]
+#[ignore = "requires large.onnx and p257_001.f32, see docs/engine.md"]
 fn streaming_matches_delayed_frames_and_preserves_duration() {
     let bytes = fs::read(fixture("p257_001.f32")).unwrap();
     let (samples, remainder) = bytes.as_chunks::<4>();
@@ -227,7 +227,7 @@ unsafe impl GlobalAlloc for Counted {
 }
 
 #[test]
-#[ignore = "requires i10.onnx, see docs/engine.md"]
+#[ignore = "requires large.onnx, see docs/engine.md"]
 fn explicit_state_is_sufficient_and_process_does_not_allocate() {
     let mut e = FrameEngine::from_path(model()).unwrap();
     let mut out = [0.; HOP];
@@ -264,7 +264,7 @@ fn explicit_state_is_sufficient_and_process_does_not_allocate() {
 }
 
 #[test]
-#[ignore = "requires i10.onnx, see docs/engine.md"]
+#[ignore = "requires large.onnx, see docs/engine.md"]
 fn stream_trait_matches_inherent_api_and_pin_is_enforced() {
     use nnnoiseless::Stream;
     let bytes = fs::read(model()).unwrap();

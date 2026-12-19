@@ -12,16 +12,16 @@
         "work": 1684.1
       },
       {
-        "id": "tiny",
-        "label": "tiny",
+        "id": "nano",
+        "label": "nano",
         "median": 560.2,
         "callCenter": 288.8,
         "phone": 1062.5,
         "work": 200.9
       },
       {
-        "id": "i10",
-        "label": "i10",
+        "id": "large",
+        "label": "large",
         "median": 122.6,
         "callCenter": 52.6,
         "phone": 462.3,
@@ -42,7 +42,7 @@
     "clips": 265,
     "rows": [
       {
-        "model": "tiny",
+        "model": "nano",
         "overallWer": [
           39.73,
           34.58,
@@ -60,7 +60,7 @@
         ]
       },
       {
-        "model": "i10",
+        "model": "large",
         "overallWer": [
           39.32,
           27.65,
@@ -90,7 +90,7 @@
         "backgroundWpm": 69.04
       },
       {
-        "model": "i10",
+        "model": "large",
         "wer": 29.81,
         "deletions": 79,
         "backgroundWpm": 8.72

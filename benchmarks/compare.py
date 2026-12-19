@@ -29,10 +29,10 @@ DATASET_URL = (
 DATASET_SHA = "fd11276386797f22ccd59b7e6e438fea37681795e08e767d85c2d069fe8ddeb6"
 RELEASE_URL = "https://github.com/nglmercer/nnnoiseless/releases/tag/fastenhancer-students-48k-v1"
 STUDENT_SHA = {
-    "tiny": "e1cbd1ee493dd5ee3a2168925b197769d8a287cc5bfd403a1961bf92769af81e",
+    "nano": "e1cbd1ee493dd5ee3a2168925b197769d8a287cc5bfd403a1961bf92769af81e",
     "base": "1875884b9643d5e41024cd108cf180a6223e7a499d3252f03fd9afa9d8ea703d",
-    "small": "02986810bd4ecfa0b1faf3d69cf874739068ab8579f6e8ebf0671cd102f0bf86",
-    "i10": "1eefebfee4f1f2ce1c8227649d2f4b2873e61323b7c03128cf44762cad828000",
+    "mini": "02986810bd4ecfa0b1faf3d69cf874739068ab8579f6e8ebf0671cd102f0bf86",
+    "large": "1eefebfee4f1f2ce1c8227649d2f4b2873e61323b7c03128cf44762cad828000",
 }
 NATIVE_SHA = "e6de5fbfadf7ec91d1b24d6a6ccfd0290cb4d8bf555c5eab3ce41506f67a58b1"
 CLIPS = ("1272-128104-0000", "1272-128104-0001", "1272-128104-0002", "1272-128104-0003")
@@ -155,6 +155,15 @@ def native(binary: Path, directory: Path) -> TimedModel:
     return run
 
 
+def student_path(weights: Path, name: str) -> Path:
+    """Accept current filenames and the original published bundle."""
+    graph = weights / f"{name}.onnx"
+    if graph.exists():
+        return graph
+    archive_ids = json.loads(Path(__file__).with_name("archive-ids.json").read_text())
+    return weights / f"{archive_ids.get(name, name)}.onnx"
+
+
 def student(graph: Path, id_: str) -> TimedModel:
     checked_sha(graph, STUDENT_SHA[id_])
     opts = ort.SessionOptions()
@@ -263,7 +272,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="denoise-compare-") as tmp:
         specifications = [
             ("rnnoise", "RNNoise (native default)", lambda: native(ns.native.resolve(), Path(tmp)), NATIVE_SHA),
-            *((key, key, lambda key=key: student(ns.assets / "weights" / f"{key}.onnx", key), value)
+            *((key, key, lambda key=key: student(student_path(ns.assets / "weights", key), key), value)
               for key, value in STUDENT_SHA.items()),
         ]
         for key, label, factory, fingerprint in specifications:

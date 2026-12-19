@@ -25,27 +25,27 @@
   "change": "与 Voice Isolator 相比",
   "speech": {
     "title": "带噪语音",
-    "detail": "处理含噪语音时，i10 的平均得分为 18.38 dB，Inworld 为 18.12 dB。i10 在 431 段录音中胜出 300 次，平均领先 0.261 dB。"
+    "detail": "处理含噪语音时，large 的平均得分为 18.38 dB，Inworld 为 18.12 dB。large 在 431 段录音中胜出 300 次，平均领先 0.261 dB。"
   },
   "echo": {
     "title": "回声与停顿",
-    "detail": "所有实测模型中，i10 的回声拖尾最短，晚期混响的均方根值（RMS）为 3.42 × 10⁻⁷。"
+    "detail": "所有实测模型中，large 的回声拖尾最短，晚期混响的均方根值（RMS）为 3.42 × 10⁻⁷。"
   },
   "clean": {
     "title": "干净语音",
-    "detail": "处理无噪声的语音时，small 最能保留原声，得分为 49.0 dB。"
+    "detail": "处理无噪声的语音时，mini 最能保留原声，得分为 49.0 dB。"
   },
   "live": {
     "title": "实时直播",
-    "detail": "在 Rust 中，i10 和 Voice Isolator 的处理速度分别为实时速度的 3.556 倍和 0.051 倍，前者约为后者的 70 倍。在浏览器中使用 WebAssembly 时，i10 的处理速度为实时速度的 1.27 倍。模型延迟为 14.7 毫秒。"
+    "detail": "在 Rust 中，large 和 Voice Isolator 的处理速度分别为实时速度的 3.556 倍和 0.051 倍，前者约为后者的 70 倍。在浏览器中使用 WebAssembly 时，large 的处理速度为实时速度的 1.27 倍。模型延迟为 14.7 毫秒。"
   },
   "lowPower": {
     "title": "低功耗设备",
-    "detail": "small 不到 1 MB，在 p257 上得分为 17.93 dB，比 i10 低 0.45 dB，比 Inworld 低 0.19 dB。base 得分为 17.71 dB，tiny 为 17.37 dB。"
+    "detail": "mini 不到 1 MB，在 p257 上得分为 17.93 dB，比 large 低 0.45 dB，比 Inworld 低 0.19 dB。base 得分为 17.71 dB，nano 为 17.37 dB。"
   },
   "room": {
     "title": "自然的房间声",
-    "detail": "室内测试中，Inworld 的预测综合音质略高于 i10，两者的人声得分持平。DNSMOS 通过模型预测音质，无需人工听评。"
+    "detail": "室内测试中，Inworld 的预测综合音质略高于 large，两者的人声得分持平。DNSMOS 通过模型预测音质，无需人工听评。"
   },
   "measurements": "逐项比较测量结果",
   "axes": {

@@ -62,7 +62,7 @@ python -m venv ~/.cache/nnnoiseless-krisp/venv
 CARGO_BUILD_JOBS=2 nice -n 10 cargo build --release --locked --features fastenhancer --example platform_probe
 nice -n 10 env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   ~/.cache/nnnoiseless-krisp/venv/bin/python benchmarks/krisp.py \
-  --model tiny --report ~/.cache/nnnoiseless-krisp/tiny-pilot.json
+  --model nano --report ~/.cache/nnnoiseless-krisp/nano-pilot.json
 ```
 
 The default pilot samples two recordings per scenario spread across the
@@ -81,7 +81,7 @@ when comparing reports.
 
 By default the runner drives the Rust `platform_probe` binary
 (`--probe rust`). Models without native probe support (such as the duo
-speaker-isolation models i10, rb50, and rc05) run through the
+speaker-isolation models large, rb50, and rc05) run through the
 pure-python onnxruntime streaming probe instead: pass `--probe python`
 with `--students <path>` pointing at a fastenhancer-students checkout.
 The runner verifies its `scripts/streaming.py` against a pinned SHA-256

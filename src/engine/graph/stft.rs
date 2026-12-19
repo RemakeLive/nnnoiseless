@@ -1,4 +1,4 @@
-//! Windowing, power-law compression, encoder layout and overlap-add for i10.
+//! Windowing, power-law compression, encoder layout and overlap-add for large.
 use super::super::kernels::spectral::{reversed, transforms, Fft, Inverse, Pair, N};
 use super::{onnx::Weights, State, DELAY_SAMPLES, HOP};
 use std::io;

@@ -32,7 +32,7 @@ low-memory = []
 wasm = ["dep:wasm-bindgen"]
 # Optional CPU inference for separately distributed FastEnhancer Students ONNX models.
 fastenhancer = ["dep:ort", "dep:sha2"]
-# Fixed-plan Rust inference for the i10 duo ONNX graph.
+# Fixed-plan Rust inference for the large duo ONNX graph.
 engine = ["dep:sha2"]
 
 [lib]

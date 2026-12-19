@@ -1,7 +1,7 @@
 import { env, InferenceSession, Tensor } from 'onnxruntime-web/wasm';
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 import { errorMessage } from './errors';
-import initEngine, { I10Denoiser } from '../pkg-engine/nnnoiseless.js';
+import initEngine, { LargeDenoiser } from '../pkg-engine/nnnoiseless.js';
 
 // Pages does not supply cross-origin isolation headers. One thread per stream
 // also keeps inference off both the UI thread and the audio rendering thread.
@@ -13,18 +13,18 @@ function fail(error: unknown) {
   worker.postMessage({ error: errorMessage(error) });
 }
 
-// The hand-written engine only covers the pinned i10 graph, but it is much
+// The hand-written engine only covers the pinned large graph, but it is much
 // faster than ONNX Runtime Web. Browsers without relaxed-simd fail at module
 // instantiation; any failure here transparently falls back to the ONNX path.
 const engineReady: Promise<unknown> = initEngine();
 
-// i10 runs at 48 kHz with a 320-sample hop and 704 samples of algorithmic
+// large runs at 48 kHz with a 320-sample hop and 704 samples of algorithmic
 // delay, exactly like the ONNX graph it replaces bit-for-bit.
 const ENGINE_HOP = 320;
 const ENGINE_DELAY = 704;
 
 function createEngineStream(bytes: Uint8Array) {
-  const denoiser = new I10Denoiser(bytes);
+  const denoiser = new LargeDenoiser(bytes);
   // The worklet contract is one output frame per input frame. The engine
   // holds its 704-sample delay internally, so pre-seed the queue with the
   // delay in zeros: from then on every hop drains in order, and the startup
@@ -56,7 +56,7 @@ function renderOffline(
   bytes: Uint8Array, samples: Float32Array,
   progress: (percent: number) => void,
 ) {
-  const denoiser = new I10Denoiser(bytes);
+  const denoiser = new LargeDenoiser(bytes);
   const parts: Float32Array[] = [];
   const started = performance.now();
   let last = started;
@@ -114,12 +114,12 @@ async function createOrtStream(bytes: Uint8Array) {
 }
 
 async function createStream(bytes: Uint8Array, name: string | undefined) {
-  if (name === 'i10') {
+  if (name === 'large') {
     try {
       await engineReady;
       return createEngineStream(bytes);
     } catch (error) {
-      console.warn('i10 engine unavailable, using the ONNX Runtime fallback:', error);
+      console.warn('large engine unavailable, using the ONNX Runtime fallback:', error);
     }
   }
   return createOrtStream(bytes);
@@ -127,7 +127,7 @@ async function createStream(bytes: Uint8Array, name: string | undefined) {
 
 worker.onmessage = async ({ data }) => {
   try {
-    if (!data.port && data.name === 'i10') {
+    if (!data.port && data.name === 'large') {
       // Offline rendering goes through the engine in one pass; the fallback
       // below reproduces the cache-fed loop when the engine cannot start.
       try {
@@ -138,7 +138,7 @@ worker.onmessage = async ({ data }) => {
         worker.postMessage({ output, elapsed }, [output.buffer]);
         return;
       } catch (error) {
-        console.warn('i10 engine unavailable, using the ONNX Runtime fallback:', error);
+        console.warn('large engine unavailable, using the ONNX Runtime fallback:', error);
       }
     }
 

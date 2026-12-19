@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { active, type Caption } from './Timeline';
 const props = defineProps<{ captions: Caption[]; time: number }>();
-const highlight = /([0-9]+(?:[.,][0-9]+)?(?: [%％])?|i10|Inworld|FastEnhancer|tiny|base|small)/gi;
+const highlight = /([0-9]+(?:[.,][0-9]+)?(?: [%％])?|large|Inworld|FastEnhancer|nano|base|mini)/gi;
 function fragments() {
   return active(props.captions, props.time).text.split(highlight);
 }

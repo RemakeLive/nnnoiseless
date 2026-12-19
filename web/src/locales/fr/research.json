@@ -25,7 +25,7 @@
     "original": "Original",
     "before": "Parole en anglais avec bruit de ventilateur pendant les pauses",
     "denoised": "Débruité",
-    "after": "Voix traitée par i10 avec moins de bruit entre les mots",
+    "after": "Voix traitée par large avec moins de bruit entre les mots",
     "caption": "Anglais · Ventilateur · +6 dB de RSB",
     "openDemo": "Ouvrir la démo audio pour écouter",
     "listen": "Écouter"
@@ -106,7 +106,7 @@
     "speechTitle": "Fidélité de la parole bruitée",
     "speechMeta": "{count} fichiers · SI-SDR moyen · plus c’est élevé, mieux c’est",
     "speechChart": "Fidélité moyenne de la parole publiée",
-    "speechNote": "i10 a gagné en moyenne {mean} sur le Voice Isolator en streaming (intervalle à 95 % : {low} à {high} dB).",
+    "speechNote": "large a gagné en moyenne {mean} sur le Voice Isolator en streaming (intervalle à 95 % : {low} à {high} dB).",
     "speechScores": "Tableau des scores de parole",
     "mean": "Moyenne",
     "median": "Médiane",
@@ -116,7 +116,7 @@
     "echoTitle": "Écho résiduel de la pièce",
     "echoMeta": "{count} cas · RMS de la fin de réverbération · plus c’est bas, mieux c’est",
     "echoChart": "RMS communiqué de la fin de réverbération",
-    "echoNote": "i10 laisse la plus courte traîne d'écho mesurée ; small préserve le mieux le signal propre. L'écho de Voice Isolator n'est pas mesuré dans cet ensemble.",
+    "echoNote": "large laisse la plus courte traîne d'écho mesurée ; mini préserve le mieux le signal propre. L'écho de Voice Isolator n'est pas mesuré dans cet ensemble.",
     "echoScores": "Tableau des scores de réverbération",
     "tailRms": "RMS de la fin de réverbération",
     "directGain": "Gain de la parole directe",
@@ -156,7 +156,7 @@
   "footer": {
     "brand": "Laboratoire de débruitage",
     "models": "Télécharger les modèles",
-    "tryI10": "Essayer i10"
+    "tryLarge": "Essayer large"
   },
   "krisp": {
     "title": "Benchmark Krisp Voice Isolation",

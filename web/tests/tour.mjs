@@ -18,12 +18,12 @@ try {
   const assets = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('request', r => assets.push(r.url()));
-  const url = new URL('comparison.html?lang=en&view=lab&section=frontier&platform=rust&hide=base,tiny&model=small&score=narrow', base);
+  const url = new URL('comparison.html?lang=en&view=lab&section=frontier&platform=rust&hide=base,nano&model=mini&score=narrow', base);
   await page.goto(url.href);
   await page.waitForSelector('.frontier-plot');
   assert.equal(await page.inputValue('#platform'), 'rust');
   assert.equal(await page.inputValue('#score'), 'narrow');
-  assert.equal(await page.locator('#model-key [aria-pressed=true]').innerText(), 'small');
+  assert.equal(await page.locator('#model-key [aria-pressed=true]').innerText(), 'mini');
   assert.equal(await page.locator('#model-filter-list [aria-selected=false]').count(), 2);
   assert.equal(await page.locator('.chapter-nav [aria-current]').getAttribute('href'), '#frontier');
   const length = await page.evaluate(() => history.length);

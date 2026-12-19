@@ -43,10 +43,10 @@ fn preset_names_and_latency() {
 #[test]
 fn stream_trait_exposes_the_same_contract() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
-    if let Ok(mut stream) = FastEnhancer::from_path(FastEnhancerPreset::I10, &path) {
+    if let Ok(mut stream) = FastEnhancer::from_path(FastEnhancerPreset::Large, &path) {
         let _: &mut dyn Stream<Error = nnnoiseless::FastEnhancerError> = &mut stream;
     }
-    let error = FastEnhancer::from_path(FastEnhancerPreset::I10, path)
+    let error = FastEnhancer::from_path(FastEnhancerPreset::Large, path)
         .err()
         .expect("not the pinned ONNX graph");
     assert!(error.to_string().contains("SHA-256 mismatch"));
@@ -54,7 +54,7 @@ fn stream_trait_exposes_the_same_contract() {
 
 #[test]
 fn duo_presets_are_registered() {
-    for (name, hop, delay) in [("i10", 320, 704), ("rb50", 320, 704), ("rc05", 320, 704)] {
+    for (name, hop, delay) in [("large", 320, 704), ("rb50", 320, 704), ("rc05", 320, 704)] {
         let preset: FastEnhancerPreset = name.parse().unwrap();
         assert_eq!(preset.hop_size(), hop);
         assert_eq!(preset.delay_samples(), delay);
@@ -65,7 +65,7 @@ fn duo_presets_are_registered() {
 #[test]
 fn rejects_wrong_model_before_runtime_initialization() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
-    let error = FastEnhancer::from_path(FastEnhancerPreset::Small, path)
+    let error = FastEnhancer::from_path(FastEnhancerPreset::Mini, path)
         .err()
         .expect("not the pinned ONNX graph");
     assert!(error.to_string().contains("SHA-256 mismatch"));
@@ -210,17 +210,17 @@ fn cli_matches_reference_and_keeps_default() {
     }
 
     let bad_output = fixtures.join("cli-bad-model.wav");
-    let mut bytes = fs::read(models.join("i10.onnx")).unwrap();
+    let mut bytes = fs::read(models.join("large.onnx")).unwrap();
     bytes[0] ^= 1;
     let corrupted = fixtures.join("corrupted.onnx");
     fs::write(&corrupted, bytes).unwrap();
-    let error = FastEnhancer::from_path(FastEnhancerPreset::I10, corrupted)
+    let error = FastEnhancer::from_path(FastEnhancerPreset::Large, corrupted)
         .err()
         .expect("reject a one-bit change");
     assert!(error.to_string().contains("SHA-256 mismatch"));
 
     let result = Command::new(bin)
-        .args(["--fastenhancer", "small", "--fastenhancer-model"])
+        .args(["--fastenhancer", "mini", "--fastenhancer-model"])
         .arg(models.join("base.onnx"))
         .arg(&input)
         .arg(&bad_output)
@@ -231,7 +231,7 @@ fn cli_matches_reference_and_keeps_default() {
     assert!(!bad_output.exists());
 
     let result = Command::new(bin)
-        .args(["--fastenhancer", "small"])
+        .args(["--fastenhancer", "mini"])
         .arg(&input)
         .arg(&bad_output)
         .output()
@@ -240,8 +240,8 @@ fn cli_matches_reference_and_keeps_default() {
     assert!(String::from_utf8_lossy(&result.stderr).contains("--fastenhancer-model"));
 
     let result = Command::new(bin)
-        .args(["--fastenhancer", "i10", "--fastenhancer-model"])
-        .arg(models.join("small.onnx"))
+        .args(["--fastenhancer", "large", "--fastenhancer-model"])
+        .arg(models.join("mini.onnx"))
         .arg("--phase-compensation")
         .arg(&input)
         .arg(&bad_output)

@@ -9,10 +9,10 @@ from supertonic import TTS
 
 LANGUAGES = ("es", "en")
 SPOKEN = {
-    "es": {"i10": "y diez", "CPU": "ce pe u", "431": "cuatrocientas treinta y una",
-           "300": "trescientos", "small": "esmol", "tiny": "táini", "base": "béis",
+    "es": {"large": "larch", "CPU": "ce pe u", "431": "cuatrocientas treinta y una",
+           "300": "trescientos", "base": "béis",
            "Xeon": "Síon", "Rust": "Rast"},
-    "en": {"i10": "eye ten", "CPU": "C P U", "431": "four hundred and thirty one",
+    "en": {"CPU": "C P U", "431": "four hundred and thirty one",
            "300": "three hundred"},
 }
 

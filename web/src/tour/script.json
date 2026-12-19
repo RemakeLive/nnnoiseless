@@ -20,50 +20,50 @@
   {
     "id": "study",
     "seconds": 5,
-    "es": "En 431 grabaciones con ruido,|i10 logra la mayor fidelidad media.",
-    "en": "Across 431 noisy recordings,|i10 reaches the highest mean fidelity."
+    "es": "En 431 grabaciones con ruido,|large logra la mayor fidelidad media.",
+    "en": "Across 431 noisy recordings,|large reaches the highest mean fidelity."
   },
   {
     "id": "flagship",
     "seconds": 6,
-    "es": "i10 supera a Inworld en 300 casos.|Y corre unas treinta veces más rápido.",
-    "en": "i10 beats Inworld on 300 clips.|And it runs about thirty times faster."
+    "es": "large supera a Inworld en 300 casos.|Y corre unas treinta veces más rápido.",
+    "en": "large beats Inworld on 300 clips.|And it runs about thirty times faster."
   },
   {
     "id": "mix",
     "seconds": 6,
-    "es": "tiny, base y small cuestan mucha menos CPU|con solo algo menos de fidelidad.",
-    "en": "tiny, base and small cost far less CPU|with only slightly less fidelity."
+    "es": "nano, base y mini cuestan mucha menos CPU|con solo algo menos de fidelidad.",
+    "en": "nano, base and mini cost far less CPU|with only slightly less fidelity."
   },
   {
-    "id": "small",
+    "id": "mini",
     "seconds": 5,
-    "es": "small se queda a 0,45 decibelios de i10|y pesa menos de un mega.",
-    "en": "small stays within 0.45 decibels of i10|and weighs under one megabyte."
+    "es": "mini se queda a 0,45 decibelios de large|y pesa menos de un mega.",
+    "en": "mini stays within 0.45 decibels of large|and weighs under one megabyte."
   },
   {
     "id": "compact",
     "seconds": 5,
-    "es": "base y tiny sacrifican algo de fidelidad|para consumir aún menos CPU.",
-    "en": "base and tiny trade some fidelity|to use even less CPU."
+    "es": "base y nano sacrifican algo de fidelidad|para consumir aún menos CPU.",
+    "en": "base and nano trade some fidelity|to use even less CPU."
   },
   {
     "id": "echo",
     "seconds": 6,
-    "es": "De todos los modelos medidos,|i10 deja la cola de eco más corta.",
-    "en": "Of every measured model,|i10 leaves the shortest echo tail."
+    "es": "De todos los modelos medidos,|large deja la cola de eco más corta.",
+    "en": "Of every measured model,|large leaves the shortest echo tail."
   },
   {
     "id": "room",
     "seconds": 6,
-    "es": "En salas, Inworld lidera la calidad estimada.|i10 empata su voz y le sigue de cerca.",
-    "en": "In rooms, Inworld leads estimated quality.|i10 ties its speech and follows closely."
+    "es": "En salas, Inworld lidera la calidad estimada.|large empata su voz y le sigue de cerca.",
+    "en": "In rooms, Inworld leads estimated quality.|large ties its speech and follows closely."
   },
   {
     "id": "isolator",
     "seconds": 6,
-    "es": "Por segundo de audio, Inworld necesita unas ocho.|i10 se conforma con 0,3.",
-    "en": "Per second of audio, Inworld needs about eight.|i10 settles for 0.3."
+    "es": "Por segundo de audio, Inworld necesita unas ocho.|large se conforma con 0,3.",
+    "en": "Per second of audio, Inworld needs about eight.|large settles for 0.3."
   },
   {
     "id": "local",
@@ -116,8 +116,8 @@
   {
     "id": "clean",
     "seconds": 6,
-    "es": "Con voz limpia, small conserva mejor la señal.|La fidelidad no lo es todo.",
-    "en": "With clean speech, small preserves the signal best.|Fidelity is not everything."
+    "es": "Con voz limpia, mini conserva mejor la señal.|La fidelidad no lo es todo.",
+    "en": "With clean speech, mini preserves the signal best.|Fidelity is not everything."
   },
   {
     "id": "size",
@@ -128,20 +128,20 @@
   {
     "id": "latency",
     "seconds": 6,
-    "es": "El retardo no incluye micrófono ni búferes.|i10 responde antes que sus compañeros.",
-    "en": "Delay excludes microphone and buffers.|i10 answers before its peers."
+    "es": "El retardo no incluye micrófono ni búferes.|large responde antes que sus compañeros.",
+    "en": "Delay excludes microphone and buffers.|large answers before its peers."
   },
   {
     "id": "memory",
     "seconds": 6,
-    "es": "En el navegador, i10 usa la mitad de memoria|que los demás estudiantes.",
-    "en": "In the browser, i10 uses half the memory|of the other students."
+    "es": "En el navegador, large usa la mitad de memoria|que los demás estudiantes.",
+    "en": "In the browser, large uses half the memory|of the other students."
   },
   {
     "id": "speed",
     "seconds": 6,
-    "es": "Al ordenar por velocidad, tiny pasa al frente.|En el navegador alcanza seis veces y media.",
-    "en": "Sorted by speed, tiny takes the lead.|In the browser it reaches six and a half times."
+    "es": "Al ordenar por velocidad, nano pasa al frente.|En el navegador alcanza seis veces y media.",
+    "en": "Sorted by speed, nano takes the lead.|In the browser it reaches six and a half times."
   },
   {
     "id": "listen",
@@ -152,8 +152,8 @@
   {
     "id": "choice",
     "seconds": 6,
-    "es": "Para ahorrar CPU, prueba tiny.|Para la mejor voz, empieza con i10.",
-    "en": "To save CPU, try tiny.|For the best voice, start with i10."
+    "es": "Para ahorrar CPU, prueba nano.|Para la mejor voz, empieza con large.",
+    "en": "To save CPU, try nano.|For the best voice, start with large."
   },
   {
     "id": "caveat",
