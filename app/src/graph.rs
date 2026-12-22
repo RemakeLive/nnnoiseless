@@ -1,5 +1,5 @@
 use crate::{
-    devices::{trace_enabled, AudioQueue, Feedback, Node, Session, Stop},
+    devices::{trace_enabled, AudioQueue, Feedback, Node, QueueStats, Session, Stop},
     dsp::Pipeline,
     lang::tr,
     Audio,
@@ -311,6 +311,7 @@ struct DirectLink {
     _listener: pw::proxy::ProxyListener,
     _link: pw::link::Link,
     removed: Rc<Cell<bool>>,
+    error: Rc<RefCell<Option<String>>>,
 }
 
 impl DirectLink {
@@ -321,15 +322,19 @@ impl DirectLink {
         let link = link(core, from, to)?;
         let removed = Rc::new(Cell::new(false));
         let flag = removed.clone();
+        let error = Rc::new(RefCell::new(None));
+        let failure = error.clone();
         let listener = link
             .upcast_ref()
             .add_listener_local()
             .removed(move || flag.set(true))
+            .error(move |_, _, message| *failure.borrow_mut() = Some(message.to_owned()))
             .register();
         Ok(Self {
             _listener: listener,
             _link: link,
             removed,
+            error,
         })
     }
 }
@@ -339,6 +344,7 @@ struct Hardware<'a> {
     endpoint: Endpoint<'a, HardwareData>,
     target: Option<Weak<Node>>,
     waiting: Option<Instant>,
+    retry_after: Option<Instant>,
     started: bool,
 }
 
@@ -426,6 +432,7 @@ impl<'a> Hardware<'a> {
             target,
             links: BTreeMap::new(),
             waiting: None,
+            retry_after: None,
             started: false,
         })
     }
@@ -435,10 +442,25 @@ impl<'a> Hardware<'a> {
         let stream = &self.endpoint.stream;
         if let Some(target) = &self.target {
             ensure!(target.upgrade().is_some(), "{}", tr("disconnect"));
+            for link in self.links.values() {
+                if let Some(message) = link.error.borrow_mut().take() {
+                    bail!("{}: {message}", tr("stream"));
+                }
+            }
+            // A rejected link may be removed before the registry announces it.
+            // Bound retries while the normal route timeout is running.
+            let count = self.links.len();
             self.links.retain(|_, link| !link.removed.get());
-            for pair @ (from, to) in session.direct_ports(stream.node_id(), target) {
-                if let std::collections::btree_map::Entry::Vacant(entry) = self.links.entry(pair) {
-                    entry.insert(DirectLink::new(&session.core, from, to)?);
+            if count != self.links.len() {
+                self.retry_after = Some(Instant::now() + Duration::from_millis(250));
+            }
+            if self.retry_after.is_none_or(|t| Instant::now() >= t) {
+                for pair @ (from, to) in session.direct_ports(stream.node_id(), target) {
+                    if let std::collections::btree_map::Entry::Vacant(entry) =
+                        self.links.entry(pair)
+                    {
+                        entry.insert(DirectLink::new(&session.core, from, to)?);
+                    }
                 }
             }
         }
@@ -460,6 +482,45 @@ impl<'a> Hardware<'a> {
                 state.configured
             );
         }
+        Ok(())
+    }
+}
+
+// Observe the callback on the same PipeWire loop. Keep logging and UI
+// updates outside process(), and never count padding as playback.
+struct Monitor<'a> {
+    output: Hardware<'a>,
+    previous: QueueStats,
+    trace: Option<Instant>,
+}
+
+impl<'a> Monitor<'a> {
+    fn new(output: Hardware<'a>) -> Self {
+        Self {
+            output,
+            previous: QueueStats::default(),
+            trace: trace_enabled().then(Instant::now),
+        }
+    }
+
+    fn check(&mut self, session: &Session, feedback: &Feedback, index: usize) -> Result<()> {
+        self.output.check(session)?;
+        let stats = self.output.endpoint.data.borrow().audio.stats;
+        if stats.rendered > self.previous.rendered {
+            feedback.mark_active(index);
+        }
+        if let Some(last) = &mut self.trace {
+            if last.elapsed() >= Duration::from_secs(1)
+                || stats.transitions != self.previous.transitions
+            {
+                eprintln!(
+                    "PipeWire monitor slot={} sent={} rendered={} drops={} dropped_frames={} primed={} transitions={}",
+                    index + 1, stats.sent, stats.rendered, stats.drops, stats.dropped, stats.primed, stats.transitions
+                );
+                *last = Instant::now();
+            }
+        }
+        self.previous = stats;
         Ok(())
     }
 }
@@ -544,10 +605,15 @@ pub fn live(
                     }
                 }
                 .unwrap_or_else(|e| {
-                    feedback.report_error(format!("{}: {e:#}", tr("monitor")));
+                    feedback.report_error(format!("{} {slot}: {e:#}", tr("monitor")));
                     None
                 });
-                sinks.push((slot - 1, sink, Pipeline::new(model, 48000)?, monitor));
+                sinks.push((
+                    slot - 1,
+                    sink,
+                    Pipeline::new(model, 48000)?,
+                    monitor.map(Monitor::new),
+                ));
             }
         }
     }
@@ -581,8 +647,9 @@ pub fn live(
         for (index, sink, pipeline, monitor) in &mut sinks {
             check_registration(&sink.stream, registration)?;
             if let Some(output) = monitor {
-                if let Err(e) = output.check(&session) {
-                    feedback.report_error(format!("{}: {e:#}", tr("monitor")));
+                if let Err(e) = output.check(&session, &feedback, *index) {
+                    feedback.clear_activity(*index);
+                    feedback.report_error(format!("{} {}: {e:#}", tr("monitor"), *index + 1));
                     *monitor = None;
                 }
             }
@@ -590,12 +657,15 @@ pub fn live(
             if !samples.is_empty() {
                 clean.clear();
                 pipeline.push(&samples, false, &mut clean)?;
-                feedback.activity[*index].store(true, Ordering::Relaxed);
+                feedback.apply_gain(&mut clean);
                 if !clean.is_empty() {
                     level = Some(rms(&clean).max(level.unwrap_or(0.)));
                 }
                 if let Some(monitor) = monitor {
-                    monitor.endpoint.data.borrow_mut().audio.send(&clean);
+                    let mut state = monitor.output.endpoint.data.borrow_mut();
+                    if state.configured {
+                        state.audio.send(&clean);
+                    }
                 }
                 samples.clear();
             }
@@ -605,6 +675,7 @@ pub fn live(
             if !block.is_empty() {
                 clean.clear();
                 pipeline.push(&block, false, &mut clean)?;
+                feedback.apply_gain(&mut clean);
                 if !clean.is_empty() {
                     level = Some(rms(&clean));
                     for (index, source) in &sources {
@@ -615,7 +686,7 @@ pub fn live(
                             .len()
                             .saturating_sub((p.quantum * 2 + 512).max(1440));
                         p.queue.drain(..excess);
-                        feedback.activity[*index].store(true, Ordering::Relaxed);
+                        feedback.mark_active(*index);
                     }
                 }
             }

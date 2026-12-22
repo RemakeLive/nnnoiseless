@@ -11,7 +11,7 @@ use std::{
     collections::{BTreeMap, VecDeque},
     rc::{Rc, Weak},
     sync::{
-        atomic::{AtomicBool, AtomicU32, Ordering},
+        atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
         Arc, Mutex,
     },
     time::{Duration, Instant},
@@ -23,14 +23,56 @@ pub fn trace_enabled() -> bool {
 
 pub type Stop = Arc<AtomicBool>;
 
-// The UI consumes level and activity once per polling interval.
-#[derive(Default)]
 pub struct Feedback {
     pub level: AtomicU32,
-    pub activity: [AtomicBool; 6],
-    pub error: Mutex<Option<String>>,
+    gain: AtomicU32,
+    epoch: Instant,
+    activity: [AtomicU64; 6],
+    error: Mutex<Option<String>>,
 }
+
+impl Default for Feedback {
+    fn default() -> Self {
+        Self {
+            level: AtomicU32::new(0),
+            gain: AtomicU32::new(1f32.to_bits()),
+            epoch: Instant::now(),
+            activity: Default::default(),
+            error: Mutex::default(),
+        }
+    }
+}
+
 impl Feedback {
+    pub fn set_gain(&self, db: f32) {
+        let linear = if db == 0. { 1. } else { 10f32.powf(db / 20.) };
+        self.gain.store(linear.to_bits(), Ordering::Relaxed);
+    }
+
+    pub fn apply_gain(&self, samples: &mut [f32]) {
+        let gain = f32::from_bits(self.gain.load(Ordering::Relaxed));
+        for sample in samples {
+            *sample = (*sample * gain).clamp(-1., 1.);
+        }
+    }
+
+    // Store an expiry time so a delayed UI poll cannot revive stale activity.
+    pub fn mark_active(&self, index: usize) {
+        self.activity[index].store(
+            self.epoch.elapsed().as_millis() as u64 + 250,
+            Ordering::Relaxed,
+        );
+    }
+
+    pub fn clear_activity(&self, index: usize) {
+        self.activity[index].store(0, Ordering::Relaxed);
+    }
+
+    pub fn active(&self, index: usize) -> bool {
+        let until = self.activity[index].load(Ordering::Relaxed);
+        (self.epoch.elapsed().as_millis() as u64) < until
+    }
+
     pub fn take_level(&self) -> f32 {
         f32::from_bits(self.level.swap(0, Ordering::Relaxed))
     }
@@ -282,8 +324,19 @@ pub struct AudioQueue {
     queue: VecDeque<f32>,
     converter: Option<Resampler>,
     scratch: Vec<f32>,
-    primed: bool,
+    pub stats: QueueStats,
     limit: usize,
+    headroom: usize,
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct QueueStats {
+    pub sent: u64,
+    pub rendered: u64,
+    pub drops: u64,
+    pub dropped: u64,
+    pub primed: bool,
+    pub transitions: u64,
 }
 
 impl AudioQueue {
@@ -318,6 +371,7 @@ impl AudioQueue {
     }
 
     pub fn send(&mut self, samples: &[f32]) {
+        let before = self.queue.len();
         if let Some(c) = &mut self.converter {
             self.scratch.clear();
             c.process(samples, &mut self.scratch);
@@ -325,8 +379,19 @@ impl AudioQueue {
         } else {
             self.queue.extend(samples);
         }
-        self.queue
-            .drain(..self.queue.len().saturating_sub(self.limit));
+        self.stats.sent += (self.queue.len() - before) as u64;
+        self.trim();
+    }
+
+    fn trim(&mut self) {
+        if self.queue.len() > self.limit {
+            // Trim the oldest frames. Leave a little headroom on playback
+            // so slow drift doesn't cause a discontinuity every block.
+            let excess = self.queue.len() - self.limit + self.headroom;
+            self.queue.drain(..excess);
+            self.stats.drops += 1;
+            self.stats.dropped += excess as u64;
+        }
     }
 
     pub fn drain(&mut self, block: &mut Vec<f32>) {
@@ -336,18 +401,32 @@ impl AudioQueue {
 
     pub fn render(&mut self, bytes: &mut [u8]) {
         let frames = bytes.as_chunks_mut::<4>().0;
-        if !self.primed && self.queue.len() >= (frames.len() + 512).min(self.limit) {
-            self.primed = true;
+        if frames.is_empty() {
+            return;
         }
-        for frame in frames {
-            let sample = if self.primed {
-                self.queue.pop_front()
-            } else {
-                None
-            };
-            self.primed = sample.is_some();
-            *frame = sample.unwrap_or_default().clamp(-1., 1.).to_le_bytes();
+        // Leave a quantum or a full denoiser hop of slack after starting.
+        // Even large graph quanta must fit twice within the playback limit.
+        let prime = frames.len() + frames.len().max(512);
+        self.limit = (2 * prime).max(2048);
+        self.headroom = 48; // 1 ms at 48 kHz
+        self.trim(); // The quantum may have shrunk since the last send.
+        let ready = self.stats.primed || self.queue.len() >= prime;
+        let n = if ready {
+            frames.len().min(self.queue.len())
+        } else {
+            0
+        };
+        let primed = ready && n == frames.len();
+        if primed != self.stats.primed {
+            self.stats.transitions += 1;
+            self.stats.primed = primed;
         }
+        self.stats.rendered += n as u64;
+        let (audio, silence) = frames.split_at_mut(n);
+        for (frame, sample) in audio.iter_mut().zip(self.queue.drain(..n)) {
+            *frame = sample.clamp(-1., 1.).to_le_bytes();
+        }
+        silence.fill([0; 4]);
     }
 }
 
@@ -394,6 +473,8 @@ mod tests {
             (21, (2, false)),
             (31, (3, true)),
         ]);
+        // Reverse links (e.g. sink monitor ports) are unrelated to playback.
+        routes.links.insert(39, (10, 20));
         routes.links.insert(40, (21, 31));
         assert_eq!(routes.ports_for(2, 1, false), [(21, 11)]);
         routes.links.insert(41, (21, 11));
@@ -501,6 +582,93 @@ mod tests {
         info.set_channels(1);
         info.set_format(AudioFormat::S16LE);
         assert!(q.configure(&info, Direction::Output).is_err());
+    }
+
+    #[test]
+    fn monitor_drift_stays_bounded_and_counts_only_rendered_frames() {
+        let mut q = AudioQueue::default();
+        q.configure(&format(48000), Direction::Output).unwrap();
+        let mut buf = [0; 4 * 480];
+        q.render(&mut buf);
+        for _ in 0..2000 {
+            q.send(&[0.25; 481]);
+            q.render(&mut buf);
+            assert!(q.queue.len() <= q.limit);
+        }
+        assert!(q.stats.primed && q.stats.drops > 0);
+        assert_eq!(q.stats.transitions, 1);
+        assert_eq!(q.stats.sent, 2000 * 481);
+        assert_eq!(q.stats.rendered, 1998 * 480);
+        assert_eq!(
+            q.stats.sent,
+            q.stats.rendered + q.stats.dropped + q.queue.len() as u64
+        );
+
+        for _ in 0..5 {
+            q.render(&mut buf);
+        }
+        assert!(!q.stats.primed);
+        let rendered = q.stats.rendered;
+        q.send(&[0.5; 480]);
+        q.render(&mut buf);
+        assert_eq!(q.stats.rendered, rendered);
+        assert_eq!(buf, [0; 4 * 480]);
+        q.send(&[0.5; 960]);
+        q.render(&mut buf);
+        assert_eq!(q.stats.rendered, rendered + 480);
+        assert_eq!(q.stats.transitions, 3);
+    }
+
+    #[test]
+    fn monitor_can_prime_above_the_initial_queue_limit() {
+        let mut q = AudioQueue::default();
+        q.configure(&format(48000), Direction::Output).unwrap();
+        let mut buf = vec![0; 4 * 16384];
+        q.render(&mut buf);
+        q.send(&vec![0.5; 32768]);
+        q.render(&mut buf);
+        assert_eq!(q.stats.rendered, 16384);
+        assert_eq!(q.stats.drops, 0);
+        // A smaller callback should play recent audio without waiting for
+        // the next send to discard the old backlog.
+        q.render(&mut buf[..4 * 480]);
+        assert_eq!(q.stats.drops, 1);
+        assert!(q.queue.len() < q.limit);
+        assert_eq!(q.stats.rendered, 16384 + 480);
+    }
+
+    #[test]
+    fn activity_expires_without_ui_polling() {
+        let mut feedback = Feedback::default();
+        assert!(!feedback.active(2));
+        feedback.mark_active(2);
+        assert!(feedback.active(2));
+        assert!(!feedback.active(1));
+        feedback.epoch -= Duration::from_millis(251);
+        assert!(!feedback.active(2));
+        feedback.mark_active(2);
+        feedback.clear_activity(2);
+        assert!(!feedback.active(2));
+    }
+
+    #[test]
+    fn live_gain_changes_clip_and_return_to_exact_unity() {
+        let feedback = Feedback::default();
+        let original = [0.1234567, -0.8, 0.8];
+        let mut samples = original;
+        feedback.apply_gain(&mut samples);
+        assert_eq!(samples, original);
+        feedback.set_gain(6.);
+        feedback.apply_gain(&mut samples);
+        assert!((samples[0] - original[0] * 1.9952623).abs() < 1e-6);
+        assert_eq!(samples[1..], [-1., 1.]);
+        feedback.set_gain(-6.);
+        feedback.apply_gain(&mut samples);
+        assert!((samples[2] - 0.5011872).abs() < 1e-6);
+        feedback.set_gain(0.);
+        samples = original;
+        feedback.apply_gain(&mut samples);
+        assert_eq!(samples, original);
     }
 
     #[test]
