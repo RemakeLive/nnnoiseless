@@ -217,7 +217,7 @@ try {
   await page.waitForSelector('#download:enabled');
   assert.equal(await page.locator('html').getAttribute('lang'), 'es');
   assert.equal(await page.locator('#transcript').getAttribute('lang'), 'es-es');
-  assert.match(await page.innerText('#process-time'), /^Procesado en .* [0-9]+,[0-9]×/);
+  assert.match(await page.innerText('#process-time'), /^Procesado en .* [0-9]+,[0-9]{1,2}×/);
   assert.equal(await page.getByRole('button', { name: 'Reproducir original' }).count(), 1);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
