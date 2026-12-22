@@ -140,11 +140,18 @@ pub fn start(
     };
     let config: StreamConfig = spec.into();
     let rate = config.sample_rate;
-    let queue = Arc::new(ArrayQueue::new((rate as usize / 25).max(4096)));
     let build_and_play = |config: StreamConfig| {
+        // The queue must outlast several periods of whichever buffer size
+        // actually opens: a large fallback buffer would otherwise overflow
+        // a queue sized for the preferred 10ms period.
+        let frames = match config.buffer_size {
+            BufferSize::Fixed(n) => n as usize,
+            BufferSize::Default => rate as usize / 50,
+        };
+        let queue = Arc::new(ArrayQueue::new((frames * 4).max(4096)));
         macro_rules! dispatch {
             ($($variant:ident:$ty:ty),*)=>{match spec.sample_format(){
-                $(SampleFormat::$variant=>open::<$ty>(&device,config,input,queue.clone(),stop.clone(),feedback.clone()),)*
+                $(SampleFormat::$variant=>open::<$ty>(&device,config,input,queue.clone(),stop.clone(),feedback.clone()).map(|stream|(stream,queue)),)*
                 other=>bail!("{}: {other}", tr("format"))
             }}
         }
@@ -156,7 +163,7 @@ pub fn start(
             buffer_size,
             ..config
         });
-    let stream = try_in_order(configs, build_and_play, tr("audio"))?;
+    let (stream, queue) = try_in_order(configs, build_and_play, tr("audio"))?;
     Ok((stream, queue, rate))
 }
 
