@@ -1,7 +1,6 @@
 use crate::{
-    icon::{icon_button, Icon},
+    icon::{labelled_icon, Icon},
     style::color,
-    text::label,
 };
 use gui_tokens::{color as token, space};
 use iced::{
@@ -10,7 +9,7 @@ use iced::{
         canvas::{Canvas, Frame, Geometry, Path, Program, Stroke},
         container, row, stack,
     },
-    Center, Element, Fill, Point, Rectangle, Renderer, Theme,
+    Element, Fill, Point, Rectangle, Renderer, Theme,
 };
 
 const SLANT: f32 = 24.0;
@@ -51,13 +50,10 @@ impl<M> Program<M> for Notch {
 pub fn dock<'a, M: Clone + 'a>(
     actions: impl IntoIterator<Item = (Icon, &'a str, Option<M>)>,
 ) -> Element<'a, M> {
-    let actions = actions.into_iter().map(|(icon, caption, message)| {
-        row![icon_button(icon, message), label(caption)]
-            .spacing(space::S)
-            .align_y(Center)
-            .into()
-    });
-    let content = container(row(actions).spacing(space::L))
+    let actions = actions
+        .into_iter()
+        .map(|(icon, caption, message)| labelled_icon(icon, caption, message));
+    let content = container(row(actions).spacing(space::S))
         .padding([0.0, SLANT + space::L])
         .center_y(HEIGHT);
     // The row sets the size; the shape is drawn underneath it.

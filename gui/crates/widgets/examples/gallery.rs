@@ -38,7 +38,7 @@ impl Default for Gallery {
             .collect();
         Self {
             knob: 0.6,
-            fader: 0.5,
+            fader: 0.7,
             on: true,
             pick: OPTIONS[0],
             rms: peaks.iter().map(|p| p * 0.5).collect(),
@@ -65,6 +65,7 @@ impl Gallery {
             value,
             default: 0.5,
             step: 0.05,
+            enabled: true,
         }
     }
 
@@ -80,16 +81,21 @@ impl Gallery {
             field(pill_button("PILL", None), "DISABLED"),
             field(primary_button("PRIMARY", Some(Message::Press)), "ENABLED"),
             field(primary_button("PRIMARY", None), "DISABLED"),
-            field(select(&OPTIONS, self.pick, 150.0, Message::Pick), "SELECT"),
+            field(
+                select(&OPTIONS, Some(self.pick), 150.0, Message::Pick),
+                "SELECT"
+            ),
             field(progress(self.knob, 120.0), "PROGRESS"),
         ]
         .spacing(20);
         let icons = [
+            (Icon::Live, "LIVE"),
             (Icon::Load, "LOAD"),
             (Icon::Save, "SAVE"),
             (Icon::Run, "RUN"),
             (Icon::Stop, "STOP"),
             (Icon::Close, "CLOSE"),
+            (Icon::Refresh, "REFRESH"),
         ];
         let icons = row(icons.map(|(i, l)| field(icon_button(i, Some(Message::Press)), l)))
             .push(field(icon_button(Icon::Save, None), "DISABLED"))
@@ -99,9 +105,17 @@ impl Gallery {
             knob_large(self.knob("ZERO", 0.0), Message::Knob),
             knob_small(self.knob("SMALL KNOB", self.knob), Message::Knob),
             knob_small(self.knob("FULL", 1.0), Message::Knob),
+            knob_small(
+                Knob {
+                    enabled: false,
+                    ..self.knob("DISABLED", 0.6)
+                },
+                Message::Knob
+            ),
         ]
         .spacing(40);
         let wave = Waveform {
+            label: "WAVEFORM",
             peaks: &self.peaks,
             rms: &self.rms,
             ghost: &[],
@@ -122,6 +136,30 @@ impl Gallery {
             default: 0.5,
             step: 0.02,
         };
+        let eq = EqCurve {
+            bands: vec![
+                EqBand {
+                    at: 0.2,
+                    value: 0.5,
+                    label: "FLAT",
+                },
+                EqBand {
+                    at: 0.7,
+                    value: self.fader,
+                    label: "BAND",
+                },
+            ],
+            response: (0..100)
+                .map(|i| (i as f32 / 100.0 - 0.7) * 6.0)
+                .map(|x| 0.5 + (self.fader - 0.5) * (-x * x).exp())
+                .collect(),
+            enabled: true,
+        };
+        let eq = section(
+            "SECTION",
+            meta("equalizer"),
+            eq.view(|_, v| Message::Fader(v)),
+        );
         let dock = dock([
             (Icon::Run, "RUN", Some(Message::Press)),
             (Icon::Close, "CLEAR", None),
@@ -132,7 +170,9 @@ impl Gallery {
                 buttons,
                 icons,
                 knobs,
-                panel(wave.view()).height(180).width(Fill),
+                row![panel(wave.view()).width(Fill), eq.width(Fill)]
+                    .height(180)
+                    .spacing(20),
                 panel(meter.view(Message::Fader)).padding(20).width(Fill),
                 dock,
                 meta("Metadata | Stereo | 7.62 s"),

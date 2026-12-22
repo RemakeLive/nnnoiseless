@@ -99,7 +99,7 @@ pub mod size {
     pub const KNOB_L: f32 = 108.0;
     pub const KNOB_S: f32 = 60.0;
     pub const KNOB_STROKE: f32 = 8.0;
-    pub const WINDOW: (f32, f32) = (1200.0, 800.0);
+    pub const WINDOW: (f32, f32) = (1280.0, 860.0);
 }
 
 pub mod text {

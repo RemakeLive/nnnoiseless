@@ -24,6 +24,14 @@ pub fn label<'a>(content: impl text::IntoFragment<'a>) -> Text<'a> {
     text(content).size(scale::LABEL).font(BOLD).align_x(Center)
 }
 
+/// The name of a panel.
+pub(crate) fn heading<'a>(content: &'a str) -> Text<'a> {
+    text(content)
+        .size(scale::LABEL)
+        .font(BOLD)
+        .color(color(token::TEXT_MUTED))
+}
+
 /// Secondary information.
 pub fn meta<'a>(content: impl text::IntoFragment<'a>) -> Text<'a> {
     text(content)

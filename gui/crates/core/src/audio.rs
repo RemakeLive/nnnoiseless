@@ -46,13 +46,13 @@ impl Audio {
             return self.clone();
         }
         let gain = 10f32.powf(db / 20.0);
+        self.map_channels(|c| c.iter().map(|s| s * gain).collect())
+    }
+
+    pub(crate) fn map_channels(&self, f: impl Fn(&[f32]) -> Vec<f32>) -> Self {
         Self {
             rate: self.rate,
-            channels: self
-                .channels
-                .iter()
-                .map(|c| c.iter().map(|s| s * gain).collect())
-                .collect(),
+            channels: self.channels.iter().map(|c| f(c)).collect(),
         }
     }
 }
@@ -69,6 +69,27 @@ pub struct Overview {
 }
 
 impl Overview {
+    /// Silence, ready for [`Overview::push`].
+    pub fn silent() -> Self {
+        Self {
+            peaks: vec![0.0; OVERVIEW_COLUMNS],
+            rms: vec![0.0; OVERVIEW_COLUMNS],
+            loudest: 0.0,
+            peak_db: [f32::NEG_INFINITY; 2],
+        }
+    }
+
+    /// Scrolls a new column in from the right. The level falls back gradually.
+    pub fn push(&mut self, peak: f32, rms: f32) {
+        const FALL_DB: f32 = 1.0;
+        self.peaks.rotate_left(1);
+        self.rms.rotate_left(1);
+        self.peaks[OVERVIEW_COLUMNS - 1] = peak;
+        self.rms[OVERVIEW_COLUMNS - 1] = rms;
+        let level = (20.0 * peak.log10()).max(self.peak_db[0] - FALL_DB);
+        self.peak_db = [level; 2];
+    }
+
     pub fn new(audio: &Audio) -> Self {
         let frames = audio.frames();
         let (mut peaks, mut rms) = (Vec::new(), Vec::new());

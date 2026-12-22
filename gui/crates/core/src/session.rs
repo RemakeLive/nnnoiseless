@@ -1,22 +1,26 @@
 //! The application state machine. [`Session::handle`] is pure; [`run`] performs effects.
 
-use crate::{Audio, AudioStore, ChannelLink, Denoiser, Error, Param, Progress, Settings, Track};
-use std::path::{Path, PathBuf};
+use crate::{
+    live, ports::prepare, Audio, ChannelLink, Device, Devices, Error, LiveConfig, LiveControl,
+    LiveFrame, Model, ModelId, Monitor, Overview, Param, Ports, Settings, Track,
+};
+use std::{
+    ops::ControlFlow,
+    path::{Path, PathBuf},
+    sync::mpsc::Receiver,
+};
 
 pub type JobId = u64;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum View {
-    #[default]
-    Original,
-    Denoised,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Task {
     Loading,
     Denoising,
     Saving,
+    /// Reading a model file.
+    Inspecting,
+    /// Processing the microphone.
+    Live,
 }
 
 /// The job in flight. There is at most one.
@@ -32,46 +36,99 @@ pub enum Event {
     Load(PathBuf),
     Save(PathBuf),
     Denoise,
-    /// Stops a running denoise. Loading and saving run to completion.
-    Cancel,
+    StartLive,
+    /// Cancels a denoise, or ends a live run and keeps its take.
+    Stop,
     Clear,
     /// Sets a parameter from a fraction of its range.
     SetParam(Param, f32),
     SetPitchFilter(bool),
     SetPhaseCompensation(bool),
     SetLink(ChannelLink),
+    SetEqBand(usize, f32),
+    SetEqEnabled(bool),
+    SetLowCut(bool),
+    SetModel(ModelId),
+    /// Adds a model file to the list and selects it.
+    AddModel(PathBuf),
+    /// Restores every parameter but keeps the model.
     ResetSettings,
-    Show(View),
+    SetMonitor(Monitor),
+    SetInput(Device),
+    SetOutput(Device),
+    Devices(Result<Devices, Error>),
     Job(JobId, JobEvent),
 }
 
 #[derive(Clone, Debug)]
 pub enum JobEvent {
     Progress(f32),
+    Live(LiveFrame),
     Loaded(Track),
     Denoised(Track),
+    /// The recording of a finished live run.
+    Take {
+        input: Track,
+        output: Track,
+        settings: Box<Settings>,
+    },
+    Inspected(Model),
     Saved,
     Failed(Error),
 }
 
-/// Work the shell must run off the UI thread, reporting back through [`Event::Job`].
+/// Work for the shell. All but the last two run off the UI thread and report back
+/// through [`Event::Job`].
 #[derive(Clone, Debug)]
 pub enum Effect {
     Load(JobId, PathBuf),
     Denoise(JobId, Audio, Settings),
     Save(JobId, PathBuf, Audio),
-    Cancel(JobId),
+    Inspect(JobId, PathBuf),
+    Live(JobId, LiveConfig),
+    /// Make [`Job::cancelled`] return true for the current job.
+    Stop,
+    /// Send to the [`Job::control`] of the current job.
+    Control(LiveControl),
 }
 
-#[derive(Default)]
+impl Effect {
+    /// The job to start, or `None` for a message to the current one.
+    pub fn job(&self) -> Option<JobId> {
+        match self {
+            Self::Load(id, _)
+            | Self::Denoise(id, ..)
+            | Self::Save(id, ..)
+            | Self::Inspect(id, _)
+            | Self::Live(id, _) => Some(*id),
+            Self::Stop | Self::Control(_) => None,
+        }
+    }
+}
+
+/// The scrolling view of a live run.
+#[derive(Clone, Debug)]
+pub struct Scope {
+    pub input: Overview,
+    pub output: Overview,
+    pub last: LiveFrame,
+    /// Whether any audio was lost since the start.
+    pub dropped: bool,
+}
+
 pub struct Session {
+    models: Vec<Model>,
     settings: Settings,
     name: String,
     source: Option<Track>,
     /// The result and the settings that produced it.
     result: Option<(Track, Settings)>,
     pending: Option<Pending>,
-    view: View,
+    scope: Option<Scope>,
+    monitor: Monitor,
+    devices: Devices,
+    input: Device,
+    output: Device,
     busy: Option<Busy>,
     notice: Option<String>,
     last_id: JobId,
@@ -91,11 +148,48 @@ fn file_name(path: &Path) -> String {
 }
 
 impl Session {
+    /// Starts with the first model selected.
+    ///
+    /// # Panics
+    ///
+    /// If there are no models.
+    pub fn new(models: Vec<Model>) -> Self {
+        let first = models.first().expect("at least one model");
+        Self {
+            settings: Settings::new(first.id.clone()),
+            models,
+            name: String::new(),
+            source: None,
+            result: None,
+            pending: None,
+            scope: None,
+            monitor: Monitor::Off,
+            devices: Devices::default().with_default(),
+            input: Device::default(),
+            output: Device::default(),
+            busy: None,
+            notice: None,
+            last_id: 0,
+        }
+    }
+
+    pub fn models(&self) -> &[Model] {
+        &self.models
+    }
+
+    /// The selected model.
+    pub fn model(&self) -> &Model {
+        self.models
+            .iter()
+            .find(|m| m.id == self.settings.model)
+            .expect("the selected model is always listed")
+    }
+
     pub fn settings(&self) -> &Settings {
         &self.settings
     }
 
-    /// File name of the loaded source, empty when there is none.
+    /// Name of the source, empty when there is none.
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -108,12 +202,34 @@ impl Session {
         self.result.as_ref().map(|(track, _)| track)
     }
 
-    pub fn view(&self) -> View {
-        self.view
+    /// Present only while live.
+    pub fn scope(&self) -> Option<&Scope> {
+        self.scope.as_ref()
+    }
+
+    pub fn monitor(&self) -> Monitor {
+        self.monitor
+    }
+
+    /// Choices for input and output, starting with the system default.
+    pub fn devices(&self) -> &Devices {
+        &self.devices
+    }
+
+    pub fn input(&self) -> &Device {
+        &self.input
+    }
+
+    pub fn output(&self) -> &Device {
+        &self.output
     }
 
     pub fn busy(&self) -> Option<&Busy> {
         self.busy.as_ref()
+    }
+
+    pub fn is_live(&self) -> bool {
+        self.scope.is_some()
     }
 
     /// The outcome of the last operation, for display.
@@ -134,6 +250,10 @@ impl Session {
         self.busy.is_none() && self.result.is_some()
     }
 
+    pub fn can_stop(&self) -> bool {
+        matches!(&self.busy, Some(b) if matches!(b.task, Task::Denoising | Task::Live))
+    }
+
     fn start(&mut self, task: Task) -> JobId {
         self.last_id += 1;
         self.notice = None;
@@ -147,6 +267,18 @@ impl Session {
 
     /// Applies an event and returns the work it requires, if any.
     pub fn handle(&mut self, event: Event) -> Option<Effect> {
+        let before = self.is_live().then(|| self.settings.clone());
+        let effect = self.apply(event);
+        match before {
+            // A running stream follows every change to the settings.
+            Some(before) if effect.is_none() && self.is_live() && before != self.settings => Some(
+                Effect::Control(LiveControl::Settings(Box::new(self.settings.clone()))),
+            ),
+            _ => effect,
+        }
+    }
+
+    fn apply(&mut self, event: Event) -> Option<Effect> {
         match event {
             Event::Load(path) if self.busy.is_none() => {
                 self.pending = Some(Pending::Name(file_name(&path)));
@@ -162,28 +294,91 @@ impl Session {
                 let audio = self.result()?.audio.clone();
                 return Some(Effect::Save(self.start(Task::Saving), path, audio));
             }
-            Event::Cancel => {
-                if let Some(busy) = self.busy.take_if(|b| b.task == Task::Denoising) {
+            Event::AddModel(path) if self.busy.is_none() => {
+                return Some(Effect::Inspect(self.start(Task::Inspecting), path));
+            }
+            Event::StartLive if self.busy.is_none() => {
+                self.scope = Some(Scope {
+                    input: Overview::silent(),
+                    output: Overview::silent(),
+                    last: LiveFrame::default(),
+                    dropped: false,
+                });
+                let config = LiveConfig {
+                    input: self.input.clone(),
+                    output: self.output.clone(),
+                    monitor: self.monitor,
+                    settings: self.settings.clone(),
+                };
+                return Some(Effect::Live(self.start(Task::Live), config));
+            }
+            Event::Stop if self.can_stop() => {
+                // A live job stays busy until it hands over its take.
+                if !self.is_live() {
+                    self.busy = None;
+                    self.pending = None;
                     self.notice = Some("Cancelled".into());
-                    return Some(Effect::Cancel(busy.id));
                 }
+                return Some(Effect::Stop);
             }
             Event::Clear if self.busy.is_none() => {
-                *self = Self {
-                    settings: std::mem::take(&mut self.settings),
-                    last_id: self.last_id,
-                    ..Self::default()
-                };
+                self.name.clear();
+                self.source = None;
+                self.result = None;
+                self.notice = None;
             }
             // Guards above failed: the action is not available right now.
-            Event::Load(_) | Event::Denoise | Event::Save(_) | Event::Clear => {}
+            Event::Load(_)
+            | Event::Denoise
+            | Event::Save(_)
+            | Event::AddModel(_)
+            | Event::StartLive
+            | Event::Stop
+            | Event::Clear => {}
             Event::SetParam(param, fraction) => self.settings.set_fraction(param, fraction),
             Event::SetPitchFilter(on) => self.settings.pitch_filter = on,
             Event::SetPhaseCompensation(on) => self.settings.phase_compensation = on,
             Event::SetLink(link) => self.settings.link = link,
-            Event::ResetSettings => self.settings = Settings::default(),
-            Event::Show(View::Denoised) if self.result.is_none() => {}
-            Event::Show(view) => self.view = view,
+            Event::SetEqBand(band, fraction) => self.settings.eq.set_fraction(band, fraction),
+            Event::SetEqEnabled(on) => self.settings.eq.enabled = on,
+            Event::SetLowCut(on) => self.settings.eq.low_cut = on,
+            Event::SetModel(id) => match self.models.iter().find(|m| m.id == id) {
+                Some(Model {
+                    unavailable: Some(reason),
+                    ..
+                }) => self.notice = Some(reason.clone()),
+                Some(_) => {
+                    self.notice = None;
+                    self.settings.model = id;
+                }
+                None => {}
+            },
+            Event::ResetSettings => {
+                self.settings = Settings::new(self.settings.model.clone());
+            }
+            Event::SetMonitor(monitor) => {
+                self.monitor = monitor;
+                if self.is_live() {
+                    return Some(Effect::Control(LiveControl::Monitor(monitor)));
+                }
+            }
+            // Devices are fixed while a stream is open.
+            Event::SetInput(device) if !self.is_live() => self.input = device,
+            Event::SetOutput(device) if !self.is_live() => self.output = device,
+            Event::SetInput(_) | Event::SetOutput(_) => {}
+            Event::Devices(Ok(devices)) => {
+                let missing = |list: &[Device], d: &Device| d.id.is_some() && !list.contains(d);
+                if !self.is_live() {
+                    if missing(&devices.inputs, &self.input) {
+                        self.input = Device::default();
+                    }
+                    if missing(&devices.outputs, &self.output) {
+                        self.output = Device::default();
+                    }
+                }
+                self.devices = devices.with_default();
+            }
+            Event::Devices(Err(error)) => self.notice = Some(error.to_string()),
             Event::Job(id, event) => self.job(id, event),
         }
         None
@@ -194,21 +389,50 @@ impl Session {
         let Some(busy) = self.busy.as_mut().filter(|b| b.id == id) else {
             return;
         };
-        if let JobEvent::Progress(p) = event {
-            busy.progress = p.clamp(0.0, 1.0);
-            return;
+        match event {
+            JobEvent::Progress(p) => {
+                busy.progress = p.clamp(0.0, 1.0);
+                return;
+            }
+            JobEvent::Live(frame) => {
+                if let Some(scope) = &mut self.scope {
+                    scope.input.push(frame.input.0, frame.input.1);
+                    scope.output.push(frame.output.0, frame.output.1);
+                    scope.dropped |= frame.dropped;
+                    scope.last = frame;
+                }
+                return;
+            }
+            _ => {}
         }
         self.busy = None;
+        self.scope = None;
         match (event, self.pending.take()) {
             (JobEvent::Loaded(track), Some(Pending::Name(name))) => {
                 self.name = name;
                 self.source = Some(track);
                 self.result = None;
-                self.view = View::Original;
             }
             (JobEvent::Denoised(track), Some(Pending::Settings(used))) => {
                 self.result = Some((track, used));
-                self.view = View::Denoised;
+            }
+            (
+                JobEvent::Take {
+                    input,
+                    output,
+                    settings,
+                },
+                _,
+            ) => {
+                self.name = "live-take.wav".into();
+                self.source = Some(input);
+                self.result = Some((output, *settings));
+                self.notice = Some("Take recorded. Save it or process it again.".into());
+            }
+            (JobEvent::Inspected(model), _) => {
+                self.settings.model = model.id.clone();
+                self.models.retain(|m| m.id != model.id);
+                self.models.push(model);
             }
             (JobEvent::Saved, _) => self.notice = Some("Saved".into()),
             (JobEvent::Failed(error), _) => self.notice = Some(error.to_string()),
@@ -217,144 +441,48 @@ impl Session {
     }
 }
 
-/// Performs an effect synchronously, reporting through `emit`.
-///
-/// `emit` returning [`std::ops::ControlFlow::Break`] on a progress event cancels a denoise.
-pub fn run(
-    effect: Effect,
-    denoiser: &dyn Denoiser,
-    store: &dyn AudioStore,
-    progress: Progress<'_>,
-) -> Option<JobEvent> {
-    let outcome = match effect {
-        Effect::Load(_, path) => store.load(&path).map(|a| JobEvent::Loaded(Track::new(a))),
-        Effect::Save(_, path, audio) => store.save(&path, &audio).map(|()| JobEvent::Saved),
-        Effect::Denoise(_, audio, settings) => denoiser
-            .denoise(
-                &audio.with_gain_db(settings.get(Param::InputGain)),
-                &settings,
-                progress,
-            )
-            .map(|a| {
-                let a = a.with_gain_db(settings.get(Param::OutputGain));
-                JobEvent::Denoised(Track::new(a))
-            }),
-        Effect::Cancel(_) => return None,
-    };
-    Some(outcome.unwrap_or_else(JobEvent::Failed))
+/// How a running effect talks to the application.
+pub struct Job<'a> {
+    pub emit: &'a mut dyn FnMut(JobEvent),
+    pub cancelled: &'a dyn Fn() -> bool,
+    pub control: &'a Receiver<LiveControl>,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::ops::ControlFlow;
+/// Performs the job of an effect synchronously and emits its final event last.
+pub fn run(effect: Effect, ports: &Ports, mut job: Job<'_>) {
+    let outcome = match effect {
+        Effect::Load(_, path) => ports
+            .store
+            .load(&path)
+            .map(|audio| JobEvent::Loaded(Track::new(audio))),
+        Effect::Save(_, path, audio) => ports.store.save(&path, &audio).map(|()| JobEvent::Saved),
+        Effect::Inspect(_, path) => ports.denoiser.inspect(&path).map(JobEvent::Inspected),
+        Effect::Denoise(_, audio, settings) => denoise(&audio, &settings, ports, &mut job),
+        Effect::Live(_, config) => live::live(config, ports, &mut job),
+        Effect::Stop | Effect::Control(_) => return,
+    };
+    (job.emit)(outcome.unwrap_or_else(JobEvent::Failed));
+}
 
-    /// Halves the signal, proving the core works with any engine.
-    struct Half;
-    impl Denoiser for Half {
-        fn name(&self) -> &str {
-            "half"
+fn denoise(
+    audio: &Audio,
+    settings: &Settings,
+    ports: &Ports,
+    job: &mut Job<'_>,
+) -> Result<JobEvent, Error> {
+    let mut last = 0.0;
+    let mut progress = |p: f32| {
+        if (job.cancelled)() {
+            return ControlFlow::Break(());
         }
-        fn denoise(&self, a: &Audio, _: &Settings, p: Progress<'_>) -> Result<Audio, Error> {
-            if p(0.5).is_break() {
-                return Err(Error::Cancelled);
-            }
-            let half = |c: &Vec<f32>| c.iter().map(|s| s * 0.5).collect();
-            Audio::new(a.rate(), a.channels().iter().map(half).collect())
+        if p - last >= 0.01 {
+            last = p;
+            (job.emit)(JobEvent::Progress(p));
         }
-    }
-
-    struct Memory;
-    impl AudioStore for Memory {
-        fn load(&self, path: &Path) -> Result<Audio, Error> {
-            if path.ends_with("missing.wav") {
-                return Err(Error::Io("no such file".into()));
-            }
-            Audio::new(48_000, vec![vec![0.8; 960]])
-        }
-        fn save(&self, _: &Path, _: &Audio) -> Result<(), Error> {
-            Ok(())
-        }
-    }
-
-    fn drive(session: &mut Session, event: Event) {
-        let Some(effect) = session.handle(event) else {
-            return;
-        };
-        let id = session.busy().unwrap().id;
-        let done = run(effect, &Half, &Memory, &mut |_| ControlFlow::Continue(()));
-        session.handle(Event::Job(id, done.unwrap()));
-    }
-
-    #[test]
-    fn load_denoise_save_flow() {
-        let mut s = Session::default();
-        assert!(s.handle(Event::Denoise).is_none());
-        drive(&mut s, Event::Load("dir/voice.wav".into()));
-        assert_eq!(s.name(), "voice.wav");
-        assert!(!s.can_save());
-
-        drive(&mut s, Event::Denoise);
-        assert_eq!(s.view(), View::Denoised);
-        assert!((s.result().unwrap().audio.channels()[0][0] - 0.4).abs() < 1e-6);
-        assert!(!s.is_stale());
-
-        s.handle(Event::SetParam(Param::VadThreshold, 0.5));
-        assert!(s.is_stale());
-        drive(&mut s, Event::Save("out.wav".into()));
-        assert_eq!(s.notice(), Some("Saved"));
-    }
-
-    #[test]
-    fn gains_are_applied_around_the_engine() {
-        let mut s = Session::default();
-        drive(&mut s, Event::Load("a.wav".into()));
-        s.settings.set(Param::InputGain, -6.0);
-        s.settings.set(Param::OutputGain, 6.0);
-        drive(&mut s, Event::Denoise);
-        assert!((s.result().unwrap().audio.channels()[0][0] - 0.4).abs() < 1e-4);
-    }
-
-    #[test]
-    fn results_from_a_cancelled_job_are_ignored() {
-        let mut s = Session::default();
-        drive(&mut s, Event::Load("a.wav".into()));
-        s.handle(Event::Denoise);
-        let old = s.busy().unwrap().id;
-        assert!(matches!(s.handle(Event::Cancel), Some(Effect::Cancel(id)) if id == old));
-
-        s.handle(Event::Denoise);
-        let track = s.source().unwrap().clone();
-        s.handle(Event::Job(old, JobEvent::Denoised(track)));
-        assert!(s.result().is_none());
-        assert!(s.busy().is_some());
-    }
-
-    #[test]
-    fn breaking_progress_cancels_the_engine() {
-        let audio = Audio::new(48_000, vec![vec![0.1; 10]]).unwrap();
-        let effect = Effect::Denoise(1, audio, Settings::default());
-        let done = run(effect, &Half, &Memory, &mut |_| ControlFlow::Break(()));
-        assert!(matches!(done, Some(JobEvent::Failed(Error::Cancelled))));
-    }
-
-    #[test]
-    fn a_failed_load_keeps_the_previous_track() {
-        let mut s = Session::default();
-        drive(&mut s, Event::Load("a.wav".into()));
-        drive(&mut s, Event::Load("missing.wav".into()));
-        assert_eq!(s.name(), "a.wav");
-        assert_eq!(s.notice(), Some("no such file"));
-        assert!(s.can_denoise());
-    }
-
-    #[test]
-    fn clear_keeps_the_settings() {
-        let mut s = Session::default();
-        s.handle(Event::SetPitchFilter(false));
-        drive(&mut s, Event::Load("a.wav".into()));
-        s.handle(Event::Clear);
-        assert!(s.source().is_none());
-        assert!(!s.settings().pitch_filter);
-    }
+        ControlFlow::Continue(())
+    };
+    let input = prepare(audio, settings.get(Param::InputGain), &settings.eq);
+    let output = ports.denoiser.denoise(&input, settings, &mut progress)?;
+    let output = output.with_gain_db(settings.get(Param::OutputGain));
+    Ok(JobEvent::Denoised(Track::new(output)))
 }

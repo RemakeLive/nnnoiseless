@@ -5,21 +5,28 @@
 mod shell;
 mod view;
 
-use gui_engine::{Rnnoise, WavStore};
+use gui_core::Ports;
+use gui_engine::{find_onnx_runtime, CpalHost, Models, WavStore};
 use shell::Shell;
 use std::sync::Arc;
 
 fn main() -> iced::Result {
+    find_onnx_runtime();
     let boot = || {
-        let input = std::env::args_os().nth(1).map(Into::into);
-        Shell::boot(Arc::new(Rnnoise), Arc::new(WavStore), input)
+        let ports = Ports {
+            denoiser: Arc::new(Models::discover()),
+            store: Arc::new(WavStore),
+            host: Arc::new(CpalHost),
+        };
+        Shell::boot(ports, std::env::args_os().nth(1).map(Into::into))
     };
     iced::application(boot, Shell::update, Shell::view)
         .title("nnnoiseless")
         .theme(|_: &Shell| gui_widgets::theme())
+        .antialiasing(true)
         .window(iced::window::Settings {
             size: gui_tokens::size::WINDOW.into(),
-            min_size: Some((1080.0, 760.0).into()),
+            min_size: Some((1240.0, 780.0).into()),
             ..Default::default()
         })
         .run()

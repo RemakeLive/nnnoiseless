@@ -33,10 +33,13 @@ pub struct Knob<'a> {
     pub default: f32,
     /// How far one scroll step moves.
     pub step: f32,
+    /// Whether it has an effect. If not, it is dimmed and ignores the pointer.
+    pub enabled: bool,
 }
 
 struct Dial<'a, M> {
     behavior: Behavior,
+    enabled: bool,
     on_change: Box<dyn Fn(f32) -> M + 'a>,
 }
 
@@ -50,6 +53,10 @@ impl<M> Program<M> for Dial<'_, M> {
         bounds: Rectangle,
         cursor: mouse::Cursor,
     ) -> Option<Action<M>> {
+        if !self.enabled {
+            *state = Drag::default();
+            return None;
+        }
         state.update(event, bounds, cursor, self.behavior, &self.on_change)
     }
 
@@ -81,7 +88,7 @@ impl<M> Program<M> for Dial<'_, M> {
             ..Stroke::default()
         };
         frame.stroke(&arc(1.0), pen(color(token::CONTROL).into()));
-        if self.behavior.value > 0.001 {
+        if self.enabled && self.behavior.value > 0.001 {
             let fill = canvas_gradient(
                 Point::new(center.x, center.y - radius),
                 Point::new(center.x, center.y + radius),
@@ -101,8 +108,20 @@ impl<M> Program<M> for Dial<'_, M> {
         bounds: Rectangle,
         cursor: mouse::Cursor,
     ) -> mouse::Interaction {
-        state.interaction(bounds, cursor)
+        if self.enabled {
+            state.interaction(bounds, cursor)
+        } else {
+            mouse::Interaction::default()
+        }
     }
+}
+
+fn ink(enabled: bool) -> iced::Color {
+    color(if enabled {
+        token::TEXT
+    } else {
+        token::TEXT_DISABLED
+    })
 }
 
 fn dial<'a, M: 'a>(
@@ -118,6 +137,7 @@ fn dial<'a, M: 'a>(
             default: knob.default,
             step: knob.step,
         },
+        enabled: knob.enabled,
         on_change: Box::new(on_change),
     })
     .width(diameter)
@@ -127,7 +147,9 @@ fn dial<'a, M: 'a>(
 
 /// Caption inside the dial, value underneath. For the main parameters.
 pub fn knob_large<'a, M: 'a>(knob: Knob<'a>, on_change: impl Fn(f32) -> M + 'a) -> Element<'a, M> {
-    let caption = container(label(knob.label)).center(size::KNOB_L);
+    let caption = container(label(knob.label).color(ink(knob.enabled)))
+        .center_x(size::KNOB_L)
+        .center_y(size::KNOB_L * HEIGHT_RATIO + 8.0);
     column![
         stack![dial(&knob, size::KNOB_L, on_change), caption],
         value_pill(knob.display),
@@ -140,10 +162,13 @@ pub fn knob_large<'a, M: 'a>(knob: Knob<'a>, on_change: impl Fn(f32) -> M + 'a) 
 pub fn knob_small<'a, M: 'a>(knob: Knob<'a>, on_change: impl Fn(f32) -> M + 'a) -> Element<'a, M> {
     row![
         dial(&knob, size::KNOB_S, on_change),
-        column![value_pill(knob.display), label(knob.label)]
-            .spacing(space::S)
-            .align_x(Center)
-            .width(120),
+        column![
+            value_pill(knob.display),
+            label(knob.label).color(ink(knob.enabled))
+        ]
+        .spacing(space::S)
+        .align_x(Center)
+        .width(100),
     ]
     .spacing(space::S)
     .align_y(Center)

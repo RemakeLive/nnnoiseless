@@ -1,10 +1,11 @@
-use crate::style::color;
-use gui_tokens::{color as token, size};
+use crate::{style::color, text::label};
+use gui_tokens::{color as token, size, space};
 use iced::{
     mouse,
     widget::{
         button,
         canvas::{Canvas, Frame, Geometry, LineCap, LineJoin, Path, Program, Stroke},
+        container, row,
     },
     Element, Point, Rectangle, Renderer, Theme,
 };
@@ -14,9 +15,11 @@ use iced::{
 pub enum Icon {
     Load,
     Save,
+    Live,
     Run,
     Stop,
     Close,
+    Refresh,
 }
 
 struct Glyph {
@@ -62,6 +65,20 @@ impl<M> Program<M> for Glyph {
                     line(&[(-4.0, -3.0), (0.0, -7.0), (4.0, -3.0)]);
                     line(&[(-6.0, 6.0), (6.0, 6.0)]);
                 }
+                Icon::Live => {
+                    // A microphone: capsule, cradle and stand.
+                    line(&[
+                        (-2.5, -5.0),
+                        (0.0, -7.0),
+                        (2.5, -5.0),
+                        (2.5, 0.0),
+                        (0.0, 2.0),
+                        (-2.5, 0.0),
+                        (-2.5, -5.0),
+                    ]);
+                    line(&[(-5.5, 0.0), (-4.0, 3.5), (0.0, 5.0), (4.0, 3.5), (5.5, 0.0)]);
+                    line(&[(0.0, 5.0), (0.0, 7.5)]);
+                }
                 Icon::Run => line(&[(-3.0, -5.0), (5.0, 0.0), (-3.0, 5.0), (-3.0, -5.0)]),
                 Icon::Stop => line(&[
                     (-4.0, -4.0),
@@ -70,6 +87,15 @@ impl<M> Program<M> for Glyph {
                     (-4.0, 4.0),
                     (-4.0, -4.0),
                 ]),
+                Icon::Refresh => {
+                    // Most of a circle, clockwise, ending in an arrow head.
+                    let turn: Vec<_> = (0..=20)
+                        .map(|i| (20.0 + 14.0 * i as f32).to_radians())
+                        .map(|a| (5.5 * a.cos(), 5.5 * a.sin()))
+                        .collect();
+                    line(&turn);
+                    line(&[(5.5, -7.0), (5.0, -2.7), (0.8, -3.2)]);
+                }
                 Icon::Close => {
                     line(&[(-5.0, -5.0), (5.0, 5.0)]);
                     line(&[(5.0, -5.0), (-5.0, 5.0)]);
@@ -84,6 +110,34 @@ impl<M> Program<M> for Glyph {
         frame.stroke(&path, stroke);
         vec![frame.into_geometry()]
     }
+}
+
+/// An icon and its caption as a single button.
+pub(crate) fn labelled_icon<'a, M: Clone + 'a>(
+    icon: Icon,
+    caption: &'a str,
+    on_press: Option<M>,
+) -> Element<'a, M> {
+    let enabled = on_press.is_some();
+    let glyph = Canvas::new(Glyph { icon, enabled })
+        .width(size::ICON)
+        .height(size::ICON);
+    let circle = container(glyph).style(|_| container::Style {
+        background: Some(color(token::CONTROL).into()),
+        border: crate::style::rounded(size::ICON / 2.0),
+        ..Default::default()
+    });
+    let content = row![circle, label(caption)]
+        .spacing(space::S)
+        .align_y(iced::Center);
+    button(content)
+        .padding(iced::Padding::ZERO.right(space::M))
+        .on_press_maybe(on_press)
+        .style(|_, status| button::Style {
+            border: crate::style::rounded(size::ICON / 2.0),
+            ..crate::button::pill_style(status, false, None)
+        })
+        .into()
 }
 
 /// A round button. Pair it with a caption, for example through [`crate::field`].

@@ -6,6 +6,7 @@
 mod button;
 mod dock;
 mod drag;
+mod eq;
 mod icon;
 mod knob;
 mod meter;
@@ -19,13 +20,14 @@ mod waveform;
 
 pub use button::{pill_button, primary_button};
 pub use dock::dock;
+pub use eq::{EqBand, EqCurve};
 pub use icon::{icon_button, Icon};
 pub use knob::{knob_large, knob_small, Knob};
 pub use meter::Meter;
-pub use panel::panel;
+pub use panel::{panel, section};
 pub use progress::progress;
 pub use segmented::{segmented, Segment};
-pub use select::select;
+pub use select::{select, select_locked};
 pub use style::{color, theme};
 pub use text::{field, label, meta, title, value_pill};
 pub use waveform::{Marker, Waveform};

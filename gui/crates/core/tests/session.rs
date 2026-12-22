@@ -1,0 +1,311 @@
+//! Drives the core end to end with in-memory adapters.
+
+use gui_core::*;
+use std::{
+    cell::Cell,
+    ops::ControlFlow,
+    path::Path,
+    sync::{mpsc, Arc},
+};
+
+const HALF: ModelId = ModelId::BuiltIn("half");
+const MUTE: ModelId = ModelId::BuiltIn("mute");
+const DELAY: usize = 700;
+
+/// Scales the signal: by one half, or to silence.
+struct Fake;
+
+struct Scale {
+    factor: f32,
+    held: Vec<f32>,
+}
+
+fn factor(settings: &Settings) -> f32 {
+    if settings.model == HALF {
+        0.5
+    } else {
+        0.0
+    }
+}
+
+impl DenoiseStream for Scale {
+    fn process(&mut self, input: &[f32], output: &mut Vec<f32>) -> Result<(), Error> {
+        self.held.extend(input.iter().map(|s| s * self.factor));
+        let ready = self.held.len().saturating_sub(DELAY);
+        output.extend(self.held.drain(..ready));
+        Ok(())
+    }
+    fn finish(&mut self, output: &mut Vec<f32>) -> Result<(), Error> {
+        output.append(&mut self.held);
+        Ok(())
+    }
+    fn update(&mut self, _: &Settings) -> bool {
+        true
+    }
+    fn latency_samples(&self) -> usize {
+        DELAY
+    }
+    fn speech(&self) -> Option<f32> {
+        None
+    }
+}
+
+fn model(id: ModelId, unavailable: Option<String>) -> Model {
+    Model {
+        id,
+        name: "fake".into(),
+        summary: String::new(),
+        tunable: true,
+        unavailable,
+    }
+}
+
+impl Denoiser for Fake {
+    fn models(&self) -> Vec<Model> {
+        vec![
+            model(HALF, None),
+            model(MUTE, None),
+            model(ModelId::BuiltIn("broken"), Some("needs a runtime".into())),
+        ]
+    }
+    fn inspect(&self, path: &Path) -> Result<Model, Error> {
+        Ok(model(ModelId::File(path.into()), None))
+    }
+    fn denoise(&self, a: &Audio, s: &Settings, p: Progress<'_>) -> Result<Audio, Error> {
+        if p(0.5).is_break() {
+            return Err(Error::Cancelled);
+        }
+        let scale = |c: &Vec<f32>| c.iter().map(|x| x * factor(s)).collect();
+        Audio::new(a.rate(), a.channels().iter().map(scale).collect())
+    }
+    fn open(&self, settings: &Settings) -> Result<Box<dyn DenoiseStream>, Error> {
+        Ok(Box::new(Scale {
+            factor: factor(settings),
+            held: Vec::new(),
+        }))
+    }
+}
+
+impl AudioStore for Fake {
+    fn load(&self, path: &Path) -> Result<Audio, Error> {
+        if path.ends_with("missing.wav") {
+            return Err(Error::Io("no such file".into()));
+        }
+        Audio::new(48_000, vec![vec![0.8; 960]])
+    }
+    fn save(&self, _: &Path, _: &Audio) -> Result<(), Error> {
+        Ok(())
+    }
+}
+
+impl LiveHost for Fake {
+    fn devices(&self) -> Result<Devices, Error> {
+        Ok(Devices::default())
+    }
+    /// Sends blocks of an odd size, like real hardware.
+    fn capture(
+        &self,
+        _: &Device,
+        _: &Device,
+        on_block: &mut dyn FnMut(&[f32], &mut Vec<f32>, bool) -> Result<ControlFlow<()>, Error>,
+    ) -> Result<(), Error> {
+        while on_block(&[0.4; 441], &mut Vec::new(), false)?.is_continue() {}
+        Ok(())
+    }
+}
+
+fn ports() -> Ports {
+    Ports {
+        denoiser: Arc::new(Fake),
+        store: Arc::new(Fake),
+        host: Arc::new(Fake),
+    }
+}
+
+fn session() -> Session {
+    Session::new(Fake.models())
+}
+
+/// Runs an event and its job to completion.
+fn drive(session: &mut Session, event: Event) {
+    if let Some(effect) = session.handle(event) {
+        let id = effect.job().unwrap();
+        let (_sender, control) = mpsc::channel();
+        let mut events = Vec::new();
+        run(
+            effect,
+            &ports(),
+            Job {
+                emit: &mut |e| events.push(e),
+                cancelled: &|| false,
+                control: &control,
+            },
+        );
+        for event in events {
+            session.handle(Event::Job(id, event));
+        }
+    }
+}
+
+fn first_sample(track: Option<&Track>) -> f32 {
+    track.unwrap().audio.channels()[0][0]
+}
+
+#[test]
+fn load_denoise_save_flow() {
+    let mut s = session();
+    assert!(s.handle(Event::Denoise).is_none());
+    drive(&mut s, Event::Load("dir/voice.wav".into()));
+    assert_eq!(s.name(), "voice.wav");
+    assert!(!s.can_save());
+
+    drive(&mut s, Event::Denoise);
+    assert!((first_sample(s.result()) - 0.4).abs() < 1e-6);
+    assert!(!s.is_stale());
+
+    s.handle(Event::SetEqBand(1, 0.75));
+    assert!(s.is_stale());
+    drive(&mut s, Event::Save("out.wav".into()));
+    assert_eq!(s.notice(), Some("Saved"));
+}
+
+#[test]
+fn gain_and_equalizer_reach_the_model() {
+    let mut s = session();
+    drive(&mut s, Event::Load("a.wav".into()));
+    s.handle(Event::SetParam(Param::InputGain, 0.375)); // -6 dB
+    s.handle(Event::SetParam(Param::OutputGain, 0.625)); // +6 dB
+    drive(&mut s, Event::Denoise);
+    assert!((first_sample(s.result()) - 0.4).abs() < 1e-4);
+
+    // A constant signal is pure DC, which the low cut removes.
+    s.handle(Event::SetLowCut(true));
+    drive(&mut s, Event::Denoise);
+    let result = &s.result().unwrap().audio;
+    assert!(result.channels()[0][959].abs() < 0.1);
+}
+
+#[test]
+fn stopping_a_denoise_ignores_its_late_result() {
+    let mut s = session();
+    drive(&mut s, Event::Load("a.wav".into()));
+    let old = s.handle(Event::Denoise).unwrap().job().unwrap();
+    assert!(matches!(s.handle(Event::Stop), Some(Effect::Stop)));
+    s.handle(Event::Denoise);
+    let track = s.source().unwrap().clone();
+    s.handle(Event::Job(old, JobEvent::Denoised(track)));
+    assert!(s.result().is_none());
+    assert!(s.busy().is_some());
+}
+
+#[test]
+fn a_failed_load_keeps_the_previous_track() {
+    let mut s = session();
+    drive(&mut s, Event::Load("a.wav".into()));
+    drive(&mut s, Event::Load("missing.wav".into()));
+    assert_eq!(s.name(), "a.wav");
+    assert_eq!(s.notice(), Some("no such file"));
+    assert!(s.can_denoise());
+}
+
+#[test]
+fn models_can_be_added_and_unavailable_ones_explain_themselves() {
+    let mut s = session();
+    s.handle(Event::SetModel(ModelId::BuiltIn("broken")));
+    assert_eq!(s.model().id, HALF);
+    assert_eq!(s.notice(), Some("needs a runtime"));
+
+    drive(&mut s, Event::AddModel("mine.rnn".into()));
+    drive(&mut s, Event::AddModel("mine.rnn".into()));
+    assert_eq!(s.model().id, ModelId::File("mine.rnn".into()));
+    assert_eq!(s.models().len(), 4);
+
+    s.handle(Event::SetPitchFilter(false));
+    s.handle(Event::ResetSettings);
+    assert!(s.settings().pitch_filter);
+    assert_eq!(s.model().id, ModelId::File("mine.rnn".into()));
+}
+
+#[test]
+fn unplugged_devices_fall_back_to_the_default() {
+    let mut s = session();
+    let mic = Device {
+        id: Some("usb".into()),
+        name: "USB".into(),
+    };
+    let devices = Devices {
+        inputs: vec![mic.clone()],
+        outputs: vec![],
+    };
+    s.handle(Event::Devices(Ok(devices.clone())));
+    s.handle(Event::SetInput(mic.clone()));
+    s.handle(Event::Devices(Ok(devices)));
+    assert_eq!(s.input(), &mic);
+    s.handle(Event::Devices(Ok(Devices::default())));
+    assert_eq!(s.input(), &Device::default());
+}
+
+#[test]
+fn live_changes_apply_in_place_and_the_take_stays_aligned() {
+    let mut s = session();
+    let effect = s.handle(Event::StartLive).unwrap();
+    let id = effect.job().unwrap();
+    let (sender, control) = mpsc::channel();
+
+    // Switch models half way through, exactly as the shell would.
+    let frames = Cell::new(0);
+    let mut events = Vec::new();
+    run(
+        effect,
+        &ports(),
+        Job {
+            emit: &mut |e| {
+                if matches!(e, JobEvent::Live(_)) {
+                    frames.set(frames.get() + 1);
+                }
+                if frames.get() == 10 {
+                    if let Some(Effect::Control(c)) = s.handle(Event::SetModel(MUTE)) {
+                        sender.send(c).unwrap();
+                    }
+                }
+                events.push(e);
+            },
+            cancelled: &|| frames.get() >= 20,
+            control: &control,
+        },
+    );
+    let Some(JobEvent::Live(first)) = events.first() else {
+        panic!("no live frames")
+    };
+    assert!((first.input.0 - 0.4).abs() < 1e-6);
+    assert!((first.output.0 - 0.2).abs() < 1e-6);
+    assert!((first.latency_ms - DELAY as f32 / 48.0).abs() < 1e-3);
+
+    for event in events {
+        s.handle(Event::Job(id, event));
+    }
+    assert!(!s.is_live());
+    let (input, output) = (&s.source().unwrap().audio, &s.result().unwrap().audio);
+    assert_eq!(input.frames(), output.frames());
+    let output = &output.channels()[0];
+    assert_eq!((output[0], output[output.len() - 1]), (0.2, 0.0));
+    // One clean switch, with nothing missing or duplicated around it.
+    let switch = output.iter().position(|&s| s == 0.0).unwrap();
+    assert!(output[switch..].iter().all(|&s| s == 0.0));
+    assert_eq!(s.settings().model, MUTE);
+    assert!(!s.is_stale());
+}
+
+#[test]
+fn stopping_live_waits_for_the_take() {
+    let mut s = session();
+    s.handle(Event::StartLive);
+    assert!(s.handle(Event::StartLive).is_none());
+    assert!(matches!(s.handle(Event::Stop), Some(Effect::Stop)));
+    assert!(s.is_live());
+    let effect = s.handle(Event::SetMonitor(Monitor::Output));
+    assert!(matches!(
+        effect,
+        Some(Effect::Control(LiveControl::Monitor(Monitor::Output)))
+    ));
+}

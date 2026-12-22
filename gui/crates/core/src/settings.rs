@@ -1,3 +1,5 @@
+use crate::{EqSettings, ModelId};
+
 /// How the gains of several channels are combined.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChannelLink {
@@ -100,20 +102,22 @@ pub struct Settings {
     pub pitch_filter: bool,
     pub phase_compensation: bool,
     pub link: ChannelLink,
+    pub eq: EqSettings,
+    pub model: ModelId,
 }
 
-impl Default for Settings {
-    fn default() -> Self {
+impl Settings {
+    pub fn new(model: ModelId) -> Self {
         Self {
+            model,
+            eq: EqSettings::default(),
             values: Param::ALL.map(|p| p.spec().default),
             pitch_filter: true,
             phase_compensation: false,
             link: ChannelLink::default(),
         }
     }
-}
 
-impl Settings {
     pub fn get(&self, param: Param) -> f32 {
         self.values[param as usize]
     }
@@ -162,11 +166,15 @@ impl Settings {
 mod tests {
     use super::*;
 
+    fn settings() -> Settings {
+        Settings::new(ModelId::BuiltIn("test"))
+    }
+
     #[test]
     fn params_index_their_own_slot_and_defaults_round_trip() {
         for (i, p) in Param::ALL.into_iter().enumerate() {
             assert_eq!(p as usize, i);
-            let mut s = Settings::default();
+            let mut s = settings();
             s.set_fraction(p, p.default_fraction());
             assert!((s.get(p) - p.spec().default).abs() < 1e-5, "{p:?}");
         }
@@ -174,7 +182,7 @@ mod tests {
 
     #[test]
     fn values_are_clamped_and_quantized() {
-        let mut s = Settings::default();
+        let mut s = settings();
         s.set(Param::Lookahead, 2.4);
         assert_eq!(s.get(Param::Lookahead), 2.0);
         s.set(Param::Lookahead, 99.0);
@@ -185,7 +193,7 @@ mod tests {
 
     #[test]
     fn top_of_the_attenuation_range_means_unlimited() {
-        let mut s = Settings::default();
+        let mut s = settings();
         assert_eq!(s.max_attenuation_db(), None);
         s.set(Param::MaxAttenuation, 12.0);
         assert_eq!(s.max_attenuation_db(), Some(12.0));

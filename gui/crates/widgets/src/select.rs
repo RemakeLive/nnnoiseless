@@ -2,17 +2,73 @@ use crate::{
     style::{color, rounded},
     text::BOLD,
 };
-use gui_tokens::{color as token, radius, space, text as scale};
+use gui_tokens::{color as token, radius, size, space, text as scale};
 use iced::{
     overlay::menu,
-    widget::pick_list::{self, Handle, PickList},
+    widget::{
+        container,
+        pick_list::{self, Handle, PickList},
+        text,
+    },
     Border, Element,
 };
 
+/// An option with its text cut to fit on one line.
+#[derive(Clone, PartialEq)]
+struct Choice<T> {
+    value: T,
+    text: String,
+}
+
+impl<T> Choice<T> {
+    fn new(value: T, text: String, width: f32) -> Self {
+        // Advance of a monospaced character, and room for padding and arrow.
+        let fits = ((width - 2.0 * space::M - 20.0) / (scale::VALUE * 0.62)) as usize;
+        Self {
+            value,
+            text: ellipsis(text, fits),
+        }
+    }
+}
+
+impl<T> std::fmt::Display for Choice<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.text)
+    }
+}
+
+fn ellipsis(text: String, max: usize) -> String {
+    if text.chars().count() <= max {
+        return text;
+    }
+    let mut cut: String = text.chars().take(max.saturating_sub(3)).collect();
+    cut.truncate(cut.trim_end().len());
+    cut + "..."
+}
+
+/// The look of a [`select`] whose value cannot change right now.
+pub fn select_locked<'a, M: 'a>(value: impl ToString, width: f32) -> Element<'a, M> {
+    let choice = Choice::new((), value.to_string(), width);
+    let text = text(choice.text)
+        .size(scale::VALUE)
+        .font(BOLD)
+        .color(color(token::TEXT_MUTED));
+    container(text)
+        .width(width)
+        .center_y(size::CONTROL)
+        .padding([0.0, space::M])
+        .style(|_| container::Style {
+            background: Some(color(token::CONTROL).into()),
+            border: rounded(radius::PILL),
+            ..Default::default()
+        })
+        .into()
+}
+
 /// A drop-down for options that do not need to be visible at once.
 pub fn select<'a, T, M>(
-    options: &'a [T],
-    selected: T,
+    options: &[T],
+    selected: Option<T>,
     width: f32,
     on_select: impl Fn(T) -> M + 'a,
 ) -> Element<'a, M>
@@ -20,34 +76,52 @@ where
     T: ToString + PartialEq + Clone + 'a,
     M: Clone + 'a,
 {
-    PickList::new(options, Some(selected), on_select)
-        .width(width)
-        .padding([7.0, space::M])
-        .text_size(scale::VALUE)
-        .font(BOLD)
-        .handle(Handle::Arrow { size: None })
-        .style(|_, status| pick_list::Style {
-            text_color: color(token::TEXT),
-            placeholder_color: color(token::TEXT_DISABLED),
-            handle_color: color(token::TEXT_MUTED),
-            background: color(match status {
-                pick_list::Status::Active => token::CONTROL,
-                _ => token::CONTROL_ACTIVE,
-            })
-            .into(),
-            border: rounded(radius::PILL),
+    let choice = |value: &T| Choice::new(value.clone(), value.to_string(), width);
+    let options: Vec<_> = options.iter().map(choice).collect();
+    PickList::new(
+        options,
+        selected.as_ref().map(choice),
+        move |c: Choice<T>| on_select(c.value),
+    )
+    .width(width)
+    .placeholder("None")
+    .padding([7.0, space::M])
+    .text_size(scale::VALUE)
+    .font(BOLD)
+    .handle(Handle::Arrow { size: None })
+    .style(|_, status| pick_list::Style {
+        text_color: color(token::TEXT),
+        placeholder_color: color(token::TEXT_DISABLED),
+        handle_color: color(token::TEXT_MUTED),
+        background: color(match status {
+            pick_list::Status::Active => token::CONTROL,
+            _ => token::CONTROL_ACTIVE,
         })
-        .menu_style(|_| menu::Style {
-            background: color(token::CONTROL).into(),
-            border: Border {
-                color: color(token::CONTROL_ACTIVE),
-                width: 1.0,
-                radius: radius::PANEL.into(),
-            },
-            text_color: color(token::TEXT),
-            selected_text_color: color(token::TEXT),
-            selected_background: color(token::CONTROL_ACTIVE).into(),
-            shadow: Default::default(),
-        })
-        .into()
+        .into(),
+        border: rounded(radius::PILL),
+    })
+    .menu_style(|_| menu::Style {
+        background: color(token::CONTROL).into(),
+        border: Border {
+            color: color(token::CONTROL_ACTIVE),
+            width: 1.0,
+            radius: radius::PANEL.into(),
+        },
+        text_color: color(token::TEXT),
+        selected_text_color: color(token::TEXT),
+        selected_background: color(token::CONTROL_ACTIVE).into(),
+        shadow: Default::default(),
+    })
+    .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ellipsis;
+
+    #[test]
+    fn long_names_are_cut_by_characters() {
+        assert_eq!(ellipsis("short".into(), 5), "short");
+        assert_eq!(ellipsis("Micrófono interno".into(), 12), "Micrófono...");
+    }
 }

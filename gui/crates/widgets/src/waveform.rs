@@ -13,6 +13,9 @@ use iced::{
     Element, Fill, Point, Rectangle, Renderer, Size, Theme,
 };
 
+/// Heights follow `amplitude ^ 0.6`, so that quiet noise and speech are both visible.
+const HEIGHT_EXPONENT: f32 = 0.6;
+
 /// A labelled vertical line.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Marker {
@@ -24,6 +27,8 @@ pub struct Marker {
 /// A mirrored waveform from equally spaced columns in `0.0..=1.0`.
 #[derive(Default)]
 pub struct Waveform<'a> {
+    /// Caption in the top left corner.
+    pub label: &'a str,
     pub peaks: &'a [f32],
     pub rms: &'a [f32],
     /// Drawn dimmed behind the signal, for comparison.
@@ -43,7 +48,7 @@ fn envelope(columns: &[f32], size: Size, height: impl Fn(usize, f32) -> f32) -> 
     let dx = size.width / (columns.len() - 1) as f32;
     let half = |i: usize| {
         // Keep silence visible as a thin line.
-        (height(i, columns[i]).clamp(0.0, 1.0) * mid).max(0.75)
+        (height(i, columns[i]).clamp(0.0, 1.0).powf(HEIGHT_EXPONENT) * mid).max(0.75)
     };
     Path::new(|p| {
         p.move_to(Point::new(0.0, mid - half(0)));
@@ -80,7 +85,17 @@ impl<M> Program<M> for Waveform<'_> {
             let light = |a| color(token::TEXT.alpha(a));
             let body = envelope(self.peaks, size, |i, v| (v + self.rms[i]) / 2.0);
             frame.fill(&body, light(0.18));
-            frame.fill(&envelope(self.rms, size, |_, v| v * 0.6), light(0.3));
+            frame.fill(&envelope(self.rms, size, |_, v| v * 0.4), light(0.3));
+        }
+        if !self.label.is_empty() {
+            frame.fill_text(Text {
+                content: self.label.into(),
+                position: Point::new(12.0, 12.0),
+                color: color(token::TEXT),
+                size: scale::LABEL.into(),
+                font: BOLD,
+                ..Text::default()
+            });
         }
         for marker in &self.markers {
             let x = marker.at.clamp(0.0, 1.0) * size.width;
