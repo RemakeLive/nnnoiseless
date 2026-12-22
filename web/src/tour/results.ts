@@ -85,7 +85,7 @@ export function resultCards(lang: Language) {
         value: db(m.mean), detail: m === input ? '—' : '+' + db(m.mean - input.mean), color: '#e95833' }))),
     mix: card(t('El precio de ser compacto', 'The price of being compact'), delta(balanced),
       balanced.name + t(' frente a ', ' versus ') + teacher.label, bank, speech, group([...compact, baseline], score, delta)),
-    small: card(t('Cerca de ', 'Close to ') + teacher.label, delta(balanced), balanced.name + ' · ' + mb(balanced),
+    mini: card(t('Cerca de ', 'Close to ') + teacher.label, delta(balanced), balanced.name + ' · ' + mb(balanced),
       'p257 · ' + balanced.name + ' local · CPU ' + xeon, [model, 'SI-SDR ↑', speed],
       group([lead, baseline, balanced], score, m => rt(m.speed))),
     compact: card(t('Modelos compactos', 'Compact models'), rt(fastestCompact.speed), fastestCompact.name + ' · ' + mb(fastestCompact),

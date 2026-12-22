@@ -72,6 +72,7 @@ npm run video -- auto --lang=es --sub=voice --cut=main,reel --output=exports/imp
 npm run video -- auto --cut=all --lang=en --sub=all
 npm run video -- vertical --cut=reel,short --lang=en --sub=es
 npm run video -- wide --cut=main --lang=en --sub=voice --no-music
+npm run video -- wide --cut=short --lang=en --encoder=webcodecs
 npm run video -- --cut=all --srt-only
 ```
 
@@ -80,13 +81,28 @@ Use `wide` for 1920×1080, `vertical` for 1080×1920, or `both` to force
 both layouts. Choose `es`, `en`, or `both` for the language. Provide a
 comma-separated list of cuts or `all` for the five distinct edits.
 Exporting `loop` yields one cycle. Available speeds are 0.85, 1, 1.15, 1.25
-and 1.5. Use 1× for listening comparisons. The other speeds change speech
-timing with FFmpeg's pitch-preserving tempo filter.
+and 1.5. Use 1× for listening comparisons. The default
+`--encoder=ffmpeg` preserves pitch when changing speed.
+
+Experimental `--encoder=webcodecs` encodes one H.264 picture per run of
+identical frames (0.1 bits per pixel-frame, scaling with resolution) and
+uses stereo Opus (160 kbps) because headless Chromium lacks AAC encoding.
+Mediabunny builds a fast-start MP4 in browser memory. Some players lack
+Opus-in-MP4 support. File size and quality can differ from libx264 CRF 16.
+Changing speed resamples the mix and changes pitch. Two format notes: the
+video is variable-frame-rate because runs of identical frames collapse
+into single long-duration pictures (the timeline is exact; editors that
+demand constant frame rate should use the ffmpeg encoder), and color is
+full-range with correct container tags — players honoring the tags render
+correct colors, but pipelines that assume tv-range without reading tags
+shift brightness slightly. If browser encoding fails, the exporter logs
+the error and runs FFmpeg with the same captures.
 
 Each export in `web/exports/` includes an MP4, a PNG cover and timed SRT
-files. The default `--sub=all` embeds selectable captions and writes one
-SRT per language. For YouTube, upload each SRT under its corresponding
-language. For fixed captions on social media, pass a language such as
+files. The default `--sub=all` writes one SRT per language. FFmpeg also
+embeds selectable captions. WebCodecs keeps them as sidecars only.
+For YouTube, upload each SRT under its corresponding language. For fixed
+captions on social media, pass a language such as
 `--sub=es` or use `--sub=voice` to match the narration. With `--sub=off`
 the MP4 has no captions and the voice transcript stays in a separate SRT.
 `--no-music` removes the score. Repeating a configuration replaces its exports.
@@ -109,7 +125,7 @@ For embedded MP4 tracks, also add the ISO 639-2 language code to
 The [bilingual script](src/tour/script.json) defines whole-second take
 lengths. A vertical bar marks the preferred caption break. The player finds
 a nearby quiet interval in each narration recording. The four-second opening
-uses a 480 ms crossfade to tono9 centered at 2.16 s in the pause between
+uses a 480 ms crossfade to large centered at 2.16 s in the pause between
 questions. The second caption and the switch share that clock. The film then
 compares published model sizes.
 Each square represents one MB. The matrix counts wins out of 431 recordings.
@@ -127,7 +143,7 @@ python -B scripts/import_tour.py /path/to/wavs --narration --studio
 ```
 
 Both commands accept `--lang es --only room` to regenerate one take.
-The studio import runs tono9 offline at 48 kHz, softens noise in pauses
+The studio import runs large offline at 48 kHz, softens noise in pauses
 and fits the audio to the existing cue durations. The opening, model demos
 and matched listening reel bypass this processing. Use `music=off` to
 review the narration without the score.
@@ -142,7 +158,7 @@ whenever the sample, model weights or background change.
 .cache/voice-isolator/venv/bin/python -B scripts/tour_examples.py
 ```
 
-The opening and [eleven model examples](src/tour/examples.json) use Kokoro
+The opening and [five model examples](src/tour/examples.json) use Kokoro
 82M v1.0 with Dora (Spanish, 0.95×) and Heart (US English, 1×). Run the
 first command with [voice dependencies](../scripts/requirements-voices.txt)
 and the second in the local Voice Isolator environment. Both need FFmpeg.
@@ -153,8 +169,8 @@ python -B scripts/kokoro_wave.py /path/to/wavs
 ```
 
 For custom recordings, provide mono WAVs named `es-before-0.wav`,
-`es-before-1.wav`, `es-tono9.wav`, etc. and the corresponding `en-` files.
-Pass IDs such as `before tono9` after the folder to render just those pairs.
+`es-before-1.wav`, `es-large.wav`, etc. and the corresponding `en-` files.
+Pass IDs such as `before large` after the folder to render just those pairs.
 Each FLAC contains the original followed by the aligned filtered output
 (4 seconds per side for the opening and 2.5 seconds for each model).
 The renderer calibrates speech against a fixed fan at −35.5 dBFS RMS.
@@ -284,10 +300,10 @@ and automatic gain control in the microphone constraints.
 RNNoise starts immediately without fetching external model files. Select
 a **FastEnhancer** preset to load it automatically from the site's
 own `models/` directory. The demo reuses each download for the lifetime of the page.
-Use `?engine=i10&voice=es-mx` to open a particular combination.
+Use `?engine=large&voice=es-mx` to open a particular combination.
 
-- Start with **i10** for noisy speech and room echo. Try **base** and
-  **small** on the same recording. **Tiny** is the lightest live option.
+- Start with **large** for noisy speech and room echo. Try **base** and
+  **mini** on the same recording. **nano** is the lightest live option.
 - ONNX Runtime and its WebAssembly module load only for FastEnhancer.
   A dedicated worker keeps the model's state and compensates for its delay
   on files. Live audio uses a bounded queue. If inference cannot keep up,
@@ -309,7 +325,7 @@ The build regenerates both WebAssembly targets, checks Vue templates and
 TypeScript with `vue-tsc`, builds the site, validates all translation
 catalogs and runs a Node smoke test. After compiling WebAssembly,
 run `npm test` to repeat the checks. They verify model SHA-256 digests and
-exercise RNNoise and the i10 engine.
+exercise RNNoise and the large engine.
 
 ## Publish to GitHub Pages
 

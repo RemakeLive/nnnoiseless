@@ -20,14 +20,14 @@ VOICE_STYLE = "F5"  # Female voice, user-approved
 SPEED = 1.03
 
 SPOKEN = {
-    "es": {"Inworld": "Ín güorld", "i10": "y diez", "CPU": "ce pe u",
+    "es": {"Inworld": "Ín güorld", "large": "larch", "CPU": "ce pe u",
            "431": "cuatrocientas treinta y una", "300": "trescientos",
            "0,45": "cero coma cuarenta y cinco", "0,3": "cero coma tres",
            "233": "doscientos treinta y tres", "44": "cuarenta y cuatro", "20": "veinte",
            "48": "cuarenta y ocho", "24": "veinticuatro",
-           "small": "esmol", "tiny": "táini", "base": "béis",
+           "base": "béis",
            "Xeon": "Síon", "Rust": "Rast"},
-    "en": {"i10": "eye ten", "CPU": "C P U", "431": "four hundred and thirty one",
+    "en": {"CPU": "C P U", "431": "four hundred and thirty one",
            "300": "three hundred", "0.45": "zero point four five", "0.3": "zero point three",
            "233": "two hundred and thirty three", "44": "forty four", "20": "twenty",
            "48": "forty eight", "24": "twenty four",

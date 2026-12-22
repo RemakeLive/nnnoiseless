@@ -22,8 +22,8 @@ count wins.
 
 The chapter bar follows the section in view. Scrolling updates `section` in
 the URL without filling browser history. Copy the address to share a view.
-For example, `comparison.html?section=frontier&platform=wasm&score=narrow&model=small`
-opens the 16 kHz speech comparison with small selected. The link also
+For example, `comparison.html?section=frontier&platform=wasm&score=narrow&model=mini`
+opens the 16 kHz speech comparison with mini selected. The link also
 preserves hidden models in `hide` and test bench choices in `condition` and
 `metric`. Existing links such as `#frontier` still work.
 
@@ -74,7 +74,7 @@ for the underlying values. Hop percentiles pool all conditions and timed
 passes. The two legacy published charts use different test
 sets and are shown separately.
 
-The header shows the actual input and tono9 output from the English
+The header shows the actual input and large output from the English
 [Phonon demo](../scripts/README-demo.md) with the [desk fan recording](noise-scenes.md) at +6 dB
 SNR and default settings. **Listen** opens that same example. Playwright
 exports the demo canvases as transparent PNGs, so browsing the dashboard

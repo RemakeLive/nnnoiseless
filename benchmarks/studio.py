@@ -10,7 +10,7 @@ from zipfile import ZipFile
 
 import numpy as np
 
-from compare import NATIVE_SHA, checked_sha, native, sisdr
+from compare import NATIVE_SHA, checked_sha, native, sisdr, student_path
 
 ROOT = Path(__file__).resolve().parents[1]
 RATE = 48000
@@ -144,7 +144,7 @@ if __name__ == '__main__':
             result = evaluate_set(args, lambda x: probe(x)[0])
     else:
         graph = ROOT / 'web/public/models' / (args.model + '.onnx')
-        if graph.read_bytes() != (args.students / 'weights' / graph.name).read_bytes():
+        if graph.read_bytes() != student_path(args.students / 'weights', args.model).read_bytes():
             raise ValueError('Web graph differs from the pinned upstream model')
         result = evaluate_set(args, Stream(graph))
     if args.paired:

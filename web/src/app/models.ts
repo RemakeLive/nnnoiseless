@@ -1,7 +1,7 @@
 import { ModelDownloadError } from './errors';
 
 export const presets = [
-  'tiny', 'base', 'small', 'i10', 'rb50', 'rc05',
+  'nano', 'base', 'mini', 'large', 'rb50', 'rc05',
 ] as const;
 
 export type Preset = typeof presets[number];

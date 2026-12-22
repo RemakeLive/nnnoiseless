@@ -1,14 +1,10 @@
-# i10 streaming engine
+# large streaming engine
 
-The opt-in `engine` feature runs the FastEnhancer Students **v1.5 duo i10**
-ONNX export in Rust on CPU or WebAssembly. It adds no Cargo dependencies.
-Weights are supplied at runtime. Only the published i10 weights have been
-verified against the reference audio and recurrent state.
-
-The [native ONNX Runtime backend](fastenhancer.md) remains independently
-selectable with `fastenhancer`. Both features can be enabled together. The
-existing native preset list, CLI, and browser app are unchanged. The app
-still uses ONNX Runtime Web for i10.
+The opt-in `engine` feature runs the **large** ONNX graph on the CPU
+in Rust or WebAssembly. The engine verifies the published weights by SHA-256.
+The browser worker uses this engine for large and falls back to ONNX Runtime Web
+when the engine is unavailable. The [native ONNX Runtime backend](fastenhancer.md)
+is independently selectable with `fastenhancer`.
 
 ## Native streaming
 
@@ -20,7 +16,7 @@ have the same shape as FastEnhancer and return `std::io::Result`.
 use nnnoiseless::engine::Engine;
 
 fn enhance(input: &[f32]) -> std::io::Result<Vec<f32>> {
-    let mut stream = Engine::from_path("web/public/models/i10.onnx")?;
+    let mut stream = Engine::from_path("web/public/models/large.onnx")?;
     let mut output = Vec::with_capacity(input.len());
     for chunk in input.chunks(128) {
         stream.process(chunk, &mut output)?;
@@ -53,7 +49,7 @@ for replay allocates. Resetting it clears all caches in place.
   FNV-1a signature over serialized nodes and INT64 initializers. It loads
   inline FLOAT data by name and checks shape, length and finiteness.
   The signature protects the plan assumptions, but does not authenticate
-  the weights. Use a trusted file. The verified `i10.onnx` SHA-256 is
+  the weights. Use a trusted file. The verified `large.onnx` SHA-256 is
   `1eefebfee4f1f2ce1c8227649d2f4b2873e61323b7c03128cf44762cad828000`.
 * **Analysis and encoder.** The 230-node plan in `src/engine/graph/`
   windows in fp32, computes the forward FFT in fp64, keeps bins 0–511,
@@ -92,11 +88,11 @@ continue building their usual bundles.
 
 ```sh
 RUSTFLAGS="-C target-feature=+simd128,+relaxed-simd" \
-  wasm-pack build --target web --out-dir target/i10-relaxed \
+  wasm-pack build --target web --out-dir target/large-relaxed \
   --no-default-features --features wasm,engine
 ```
 
-The package exports `I10Denoiser`. Its constructor takes a `Uint8Array`
+The package exports `LargeDenoiser`. Its constructor takes a `Uint8Array`
 of ONNX bytes. `push(Float32Array)` and `finish()` return aligned
 `Float32Array` chunks. Use `reset()` for another stream and `free()`
 when done. Model loading, worker selection and browser fallback remain
@@ -148,7 +144,7 @@ cargo test --release --no-default-features --features engine,reference \
   --test engine -- --ignored --nocapture --test-threads=1
 ```
 
-The unit tests use synthetic data. The ignored tests read `i10.onnx` from
+The unit tests use synthetic data. The ignored tests read `large.onnx` from
 the model directory and `reference.bin` and `p257_001.f32` from the fixture
 directory. They need no installed ONNX Runtime.
 

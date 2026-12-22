@@ -90,10 +90,10 @@
     },
     "off": "オフ",
     "models": {
-      "tiny": "最も小さいモデルです。処理性能が低い端末では、まずこちらをお試しください。",
+      "nano": "最も小さいモデルです。処理性能が低い端末では、まずこちらをお試しください。",
       "base": "マイクを連続で使う場合に適した軽量モデルです。",
-      "small": "サイズは 1 MB 未満。雑音のない声を最もよく保ち、雑音があっても i10 との差はわずか 0.45 dB です。",
-      "i10": "2.1 MB の最上位モデル。雑音の中でも最も原音に忠実で、遅延はわずか 14.7 ms です。"
+      "mini": "サイズは 1 MB 未満。雑音のない声を最もよく保ち、雑音があっても large との差はわずか 0.45 dB です。",
+      "large": "2.1 MB の最上位モデル。雑音の中でも最も原音に忠実で、遅延はわずか 14.7 ms です。"
     },
     "isolatorDescription": "このパソコンの CPU で処理します。録音時間の数倍かかることがあります。"
   },
@@ -122,7 +122,7 @@
   "diagnostics": {
     "downloadModel": "{file} をダウンロードできませんでした",
     "onnxStartup": "ONNX Runtime を起動できません",
-    "inferenceBehind": "推論処理が追いつきませんでした。FastEnhancer tiny または RNNoise をお試しください。",
+    "inferenceBehind": "推論処理が追いつきませんでした。FastEnhancer nano または RNNoise をお試しください。",
     "unexpectedEnhancerInput": "FastEnhancer への入力が想定と異なります",
     "invalidModelOutput": "モデルの出力が無効です",
     "isolatorBusy": "別のタブで Voice Isolator を使用中です。しばらくしてからもう一度お試しください。",

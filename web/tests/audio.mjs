@@ -47,9 +47,9 @@ try {
   assert.equal(await page.innerText('#voice-panel [role=status]'), 'No matches');
   await voiceSearch.press('Escape');
   assert.ok(await page.locator('#voice:focus').count());
-  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'i10');
-  assert.match(await page.innerText('#ctl-backend'), /i10 ★/);
-  const presets = ['tiny', 'base', 'small', 'i10'];
+  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'large');
+  assert.match(await page.innerText('#ctl-backend'), /large ★/);
+  const presets = ['nano', 'base', 'mini', 'large'];
   const engineSearch = await openPicker(page, '#ctl-backend');
   assert.ok(await page.locator('#ctl-backend-list .group-label').count() >= 2);
   await page.click('.size-order');
@@ -62,12 +62,12 @@ try {
   assert.ok(sizes.every((size, i) => size > 0 && (!i || size >= sizes[i-1])));
   await engineSearch.fill('fastenhancer');
   assert.deepEqual(await options.evaluateAll(nodes => nodes.map(n => n.dataset.value)), presets);
-  assert.match(await page.innerText('#ctl-backend-list [data-value=i10]'), /14\.7 ms/);
+  assert.match(await page.innerText('#ctl-backend-list [data-value=large]'), /14\.7 ms/);
   await engineSearch.fill('48 khz');
   assert.match(await page.innerText('#ctl-backend-list'), /RNNoise/);
   await page.click('h1');
-  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'i10');
-  assert.deepEqual(requests.filter(url => url.includes('/models/')), [base + 'models/i10.onnx']);
+  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'large');
+  assert.deepEqual(requests.filter(url => url.includes('/models/')), [base + 'models/large.onnx']);
   // Exercise the built-in engine and its VAD controls without fetching more models.
   const beforeRnnoise = requests.length;
   await pick(page, '#ctl-backend', 'rnnoise');
@@ -178,10 +178,10 @@ try {
     assert.equal(file.length, short.length);
     assert.ok(file.subarray(44).some(x => x), name + ' produced silence');
     results.add(file.toString('base64'));
-    if (name === 'tiny') await mic();
+    if (name === 'nano') await mic();
   }
   assert.equal(results.size, presets.length);
-  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'i10');
+  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'large');
   await choose('rnnoise');
   assert.equal(new URL(await page.getAttribute('.compare', 'href')).searchParams.get('engine'), 'rnnoise');
   await mic();
@@ -204,10 +204,10 @@ try {
   const beforeFallback = requests.length;
   await page.goto(new URL('?lang=en&engine=tono9', base).href);
   await page.waitForSelector('#download:enabled');
-  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'i10');
+  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'large');
   assert.equal(await page.getByRole('alert').count(), 0);
   assert.match(await page.innerText('#process-time'), /^Processed/);
-  assert.deepEqual(requests.slice(beforeFallback).filter(url => url.includes('/models/')), [base + 'models/i10.onnx']);
+  assert.deepEqual(requests.slice(beforeFallback).filter(url => url.includes('/models/')), [base + 'models/large.onnx']);
 
   await page.goto(new URL('?lang=unsupported&voice=es-es#ui-language', base).href);
   await page.waitForSelector('#download:enabled');
@@ -219,7 +219,7 @@ try {
 
   await page.setInputFiles('#file-input', { name: 'short.wav', mimeType: 'audio/wav', buffer: short });
   await page.getByText('short.wav').waitFor();
-  await pick(page, '#ctl-backend', 'tiny');
+  await pick(page, '#ctl-backend', 'nano');
   await page.waitForSelector('#download:enabled');
   await page.click('#wave-before');
   const seek = await page.inputValue('#seek');
@@ -234,7 +234,7 @@ try {
   assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin);
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
   assert.equal(await page.getByText('short.wav').count(), 1);
-  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'tiny');
+  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'nano');
   assert.equal(await page.inputValue('#seek'), seek);
   assert.ok(await page.isEnabled('#download'));
   assert.match(await page.innerText('#process-time'), /^Processed in .* [0-9]+\.[0-9]{1,2}×/);

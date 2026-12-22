@@ -19,9 +19,10 @@ def summarize():
     ids = json.loads((DATA / 'RNNoise.json').read_text()).keys()
     baseline = json.loads((DATA / 'bands/RNNoise.json').read_text())
     conditions = None
+    archive_ids = json.loads(Path(__file__).with_name('archive-ids.json').read_text())
     for name in engines:
-        engine = 'medium-speech-v9' if name == 'v9' else name
-        model = ROOT / 'web/public/models' / (engine + '.onnx')
+        engine = archive_ids.get(name, name)
+        model = ROOT / 'web/public/models' / (name + '.onnx')
         if name == 'RNNoise':
             model = ROOT / 'src/weights.rnn'
         summary['mb'][name] = round(model.stat().st_size / 1e6, 4)
@@ -53,7 +54,7 @@ def summarize():
         summary['rooms'][name] = values
 
         if engine not in timings['models']:
-            # Models without platform runs (e.g. i10, timed separately)
+            # Models without platform runs (e.g. large, timed separately)
             # omit the Rust and WebAssembly entries only.
             continue
         for platform in ('rust', 'wasm'):

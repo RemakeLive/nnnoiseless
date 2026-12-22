@@ -25,27 +25,27 @@
   "change": "Diferenças em relação ao Voice Isolator",
   "speech": {
     "title": "Fala com ruído",
-    "detail": "Em gravações com ruído, o i10 atinge a média de 18,38 dB e o Inworld, de 18,12 dB. O i10 vence em 300 dos 431 trechos, com vantagem média de 0,261 dB."
+    "detail": "Em gravações com ruído, o large atinge a média de 18,38 dB e o Inworld, de 18,12 dB. O large vence em 300 dos 431 trechos, com vantagem média de 0,261 dB."
   },
   "echo": {
     "title": "Eco e pausas",
-    "detail": "Entre os modelos testados, o i10 deixa a cauda de eco mais curta. O nível RMS do eco tardio é de 3,42 × 10⁻⁷."
+    "detail": "Entre os modelos testados, o large deixa a cauda de eco mais curta. O nível RMS do eco tardio é de 3,42 × 10⁻⁷."
   },
   "clean": {
     "title": "Fala limpa",
-    "detail": "Em gravações sem ruído, o small é o que melhor preserva a voz original, com 49,0 dB."
+    "detail": "Em gravações sem ruído, o mini é o que melhor preserva a voz original, com 49,0 dB."
   },
   "live": {
     "title": "Transmissão ao vivo",
-    "detail": "Em Rust, o i10 atinge 3,556× a velocidade de tempo real e o Voice Isolator, 0,051×. O i10 é cerca de 70 vezes mais rápido. No navegador, com WebAssembly, o i10 chega a 1,27× a velocidade de tempo real. A latência do modelo é de 14,7 ms."
+    "detail": "Em Rust, o large atinge 3,556× a velocidade de tempo real e o Voice Isolator, 0,051×. O large é cerca de 70 vezes mais rápido. No navegador, com WebAssembly, o large chega a 1,27× a velocidade de tempo real. A latência do modelo é de 14,7 ms."
   },
   "lowPower": {
     "title": "Dispositivos de baixo consumo",
-    "detail": "Com menos de 1 MB, o small atinge 17,93 dB no p257. Fica 0,45 dB atrás do i10 e 0,19 dB atrás do Inworld. O base chega a 17,71 dB e o tiny, a 17,37 dB."
+    "detail": "Com menos de 1 MB, o mini atinge 17,93 dB no p257. Fica 0,45 dB atrás do large e 0,19 dB atrás do Inworld. O base chega a 17,71 dB e o nano, a 17,37 dB."
   },
   "room": {
     "title": "Som ambiente natural",
-    "detail": "Nos testes em salas, o Inworld fica pouco à frente do i10 na estimativa de qualidade geral. Na qualidade da voz, os dois empatam. O DNSMOS estima a qualidade sem um painel de ouvintes."
+    "detail": "Nos testes em salas, o Inworld fica pouco à frente do large na estimativa de qualidade geral. Na qualidade da voz, os dois empatam. O DNSMOS estima a qualidade sem um painel de ouvintes."
   },
   "measurements": "Comparar cada medição",
   "axes": {

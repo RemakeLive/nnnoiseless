@@ -90,10 +90,10 @@
     },
     "off": "disattivato",
     "models": {
-      "tiny": "Il modello più piccolo. Provalo per primo sui dispositivi più lenti.",
+      "nano": "Il modello più piccolo. Provalo per primo sui dispositivi più lenti.",
       "base": "Un’opzione leggera per usare il microfono in modo continuo.",
-      "small": "Occupa meno di 1 MB. Preserva al meglio la voce pulita e con il rumore resta appena 0,45 dB sotto i10.",
-      "i10": "Il nostro modello di punta da 2,1 MB offre la massima fedeltà in presenza di rumore con soli 14,7 ms di latenza."
+      "mini": "Occupa meno di 1 MB. Preserva al meglio la voce pulita e con il rumore resta appena 0,45 dB sotto large.",
+      "large": "Il nostro modello di punta da 2,1 MB offre la massima fedeltà in presenza di rumore con soli 14,7 ms di latenza."
     },
     "isolatorDescription": "Usa la CPU di questo computer. Il tempo di elaborazione può superare di diverse volte la durata della registrazione."
   },
@@ -122,7 +122,7 @@
   "diagnostics": {
     "downloadModel": "Impossibile scaricare {file}",
     "onnxStartup": "Impossibile avviare ONNX Runtime",
-    "inferenceBehind": "L’inferenza è rimasta indietro. Prova FastEnhancer tiny o RNNoise.",
+    "inferenceBehind": "L’inferenza è rimasta indietro. Prova FastEnhancer nano o RNNoise.",
     "unexpectedEnhancerInput": "Input inatteso per FastEnhancer",
     "invalidModelOutput": "Output del modello non valido",
     "isolatorBusy": "Voice Isolator è in uso in un’altra scheda. Riprova tra poco.",

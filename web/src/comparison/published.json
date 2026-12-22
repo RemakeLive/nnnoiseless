@@ -12,8 +12,8 @@
         "median": 7.35
       },
       {
-        "id": "tiny",
-        "label": "tiny",
+        "id": "nano",
+        "label": "nano",
         "mean": 17.369,
         "p5": 11.221,
         "median": 17.824
@@ -26,15 +26,15 @@
         "median": 18.1
       },
       {
-        "id": "small",
-        "label": "small",
+        "id": "mini",
+        "label": "mini",
         "mean": 17.926,
         "p5": 12.612,
         "median": 18.29
       },
       {
-        "id": "i10",
-        "label": "i10",
+        "id": "large",
+        "label": "large",
         "mean": 18.377,
         "p5": 13.023,
         "median": 18.868
@@ -47,7 +47,7 @@
         "median": 18.353
       }
     ],
-    "pairedI10VsVoiceIsolator": {
+    "pairedLargeVsVoiceIsolator": {
       "mean": 0.261,
       "ci95": [
         0.167,
@@ -70,8 +70,8 @@
         "clipped": 0
       },
       {
-        "id": "tiny",
-        "label": "tiny",
+        "id": "nano",
+        "label": "nano",
         "tailRms": 0.000415414,
         "dryGain": null,
         "cleanSisdR": 27.5,
@@ -86,16 +86,16 @@
         "clipped": 0
       },
       {
-        "id": "small",
-        "label": "small",
+        "id": "mini",
+        "label": "mini",
         "tailRms": 0.000376048,
         "dryGain": null,
         "cleanSisdR": 49.0,
         "clipped": 0
       },
       {
-        "id": "i10",
-        "label": "i10",
+        "id": "large",
+        "label": "large",
         "tailRms": 3.42e-07,
         "dryGain": null,
         "cleanSisdR": 43.83,

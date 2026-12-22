@@ -1,6 +1,6 @@
 [
   {
-    "name": "small",
+    "name": "mini",
     "params": "207K",
     "mb": 0.85,
     "speed": 10.641,
@@ -28,7 +28,7 @@
     "clip": 0
   },
   {
-    "name": "tiny",
+    "name": "nano",
     "params": "28K",
     "mb": 0.14,
     "speed": 23.17,
@@ -42,7 +42,7 @@
     "clip": 0
   },
   {
-    "name": "i10",
+    "name": "large",
     "params": "516K",
     "mb": 2.0893,
     "speed": 3.556,

@@ -6,8 +6,7 @@ FastEnhancer is an optional speech-enhancement backend for native Rust
 and the CLI. It uses the CPU build of [ONNX Runtime](https://onnxruntime.ai/).
 RNNoise remains the default; enabling this feature does not make it load
 the runtime or download a model until FastEnhancer is explicitly selected.
-The [browser demo](../web/README.md#engines) runs the same nine graphs
-through ONNX Runtime Web in a worker, independently of the native Rust feature.
+The [browser demo](../web/README.md#engines) uses the same model files in a worker.
 
 ## Setup
 
@@ -15,9 +14,7 @@ through ONNX Runtime Web in a worker, independently of the native Rust feature.
    for your OS and architecture. Set ORT_DYLIB_PATH to the absolute path of
    the trusted library: onnxruntime.dll on Windows, libonnxruntime.so on Linux,
    or libonnxruntime.dylib on macOS.
-2. Download [tono9, sala75 or mix90](https://huggingface.co/melser/fastenhancer-students-onnx)
-   with `hf download melser/fastenhancer-students-onnx tono9.onnx --local-dir models`.
-   All nine ONNX weights are available from [FastEnhancer Students v1.4.0](https://github.com/hernan-lc/fastenhancer-students/tree/ce43457df4972d99a1b379c1e97b5c6000712c89/weights).
+2. Use the ONNX files from [web/public/models](../web/public/models).
    The loader verifies the selected file against the pinned SHA-256. Weights
    are not distributed with this crate and .pth checkpoints are not supported.
 
@@ -27,13 +24,11 @@ Enable the fastenhancer feature and choose a matching preset and model path:
 
 ~~~sh
 cargo run --locked --release --features fastenhancer -- \
-  --fastenhancer tono9 --fastenhancer-model models/tono9.onnx input.wav output.wav
+  --fastenhancer large --fastenhancer-model web/public/models/large.onnx input.wav output.wav
 ~~~
 
-Start with tono9 for noisy speech and reverberant rooms. Compare sala75
-for the previous generation. Use mix90 for the earlier dereverberation preset, medium-speech-v9 for less
-dereverberation, or tiny, base, and small for lower CPU use. rts and dry
-are historical experiments; the latter can produce peaks above full scale.
+Start with `large` for noisy speech and room echo. Try `nano`, `base` or
+`mini` for lower CPU use. The research presets are `rb50` and `rc05`.
 The existing --preset, --model, and other RNNoise controls remain separate.
 
 The CLI accepts mono WAV or mono PCM and resamples to 48 kHz when needed.
@@ -52,7 +47,7 @@ sample. When continuing with a new stream, call reset.
 use nnnoiseless::{FastEnhancer, FastEnhancerPreset};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut model = FastEnhancer::from_path(FastEnhancerPreset::Tono9, "models/tono9.onnx")?;
+    let mut model = FastEnhancer::from_path(FastEnhancerPreset::Large, "web/public/models/large.onnx")?;
     let mut output = Vec::new();
     for chunk in [0.0_f32; 1379].chunks(480) {
         model.process(chunk, &mut output)?;
@@ -66,8 +61,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 | Presets | Hop | Output alignment delay | Hop + delay |
 |---|---:|---:|---:|
-| tiny, base, small | 512 samples | 512 samples (10.67 ms) | 1024 samples (21.33 ms) |
-| tono9, sala75, mix90, medium-speech-v9, rts, dry | 320 samples | 704 samples (14.67 ms) | 1024 samples (21.33 ms) |
+| nano, base, mini | 512 samples | 512 samples (10.67 ms) | 1024 samples (21.33 ms) |
+| large, rb50, rc05 | 320 samples | 704 samples (14.67 ms) | 1024 samples (21.33 ms) |
 
 The last column is the model's latency budget including one hop, not
 a measured device latency. Callback scheduling, buffering, audio drivers,
@@ -80,6 +75,7 @@ Install numpy==2.5.5 and onnxruntime==1.32.0 in an isolated Python environment, 
 generate synthetic reference fixtures with the upstream streaming runner:
 
 ~~~sh
+cp web/public/models/*.onnx /path/to/fastenhancer-students/weights/
 python scripts/verify_fastenhancer.py /path/to/fastenhancer-students /tmp/fastenhancer-fixtures
 export FASTENHANCER_MODELS=/path/to/fastenhancer-students/weights
 export FASTENHANCER_FIXTURES=/tmp/fastenhancer-fixtures
@@ -103,9 +99,9 @@ processing time. It excludes startup, final flush and device I/O.
 
 | Preset | Median per hop | p95 per hop | Speed vs real time |
 |---|---:|---:|---:|
-| tiny | 0.850 ms | 1.080 ms | 12.55× |
+| nano | 0.850 ms | 1.080 ms | 12.55× |
 | base | 1.493 ms | 1.977 ms | 7.14× |
-| small | 1.694 ms | 2.387 ms | 6.30× |
+| mini | 1.694 ms | 2.387 ms | 6.30× |
 | tono9 | 3.663 ms | 4.154 ms | 1.82× |
 | sala75 | 3.596 ms | 4.276 ms | 1.85× |
 | mix90 | 3.595 ms | 3.891 ms | 1.85× |
@@ -122,9 +118,9 @@ the 24,013-sample synthetic fixture in this run.
 
 | Preset | Median per hop | p95 per hop |
 |---|---:|---:|
-| tiny | 0.54 ms | 0.70 ms |
+| nano | 0.54 ms | 0.70 ms |
 | base | 1.10 ms | 1.52 ms |
-| small | 1.65 ms | 1.85 ms |
+| mini | 1.65 ms | 1.85 ms |
 | sala75 | 3.46 ms | 3.92 ms |
 | mix90 | 3.52 ms | 3.75 ms |
 | medium-speech-v9 | 3.59 ms | 3.95 ms |

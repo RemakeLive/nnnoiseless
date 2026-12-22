@@ -90,10 +90,10 @@
     },
     "off": "desactivado",
     "models": {
-      "tiny": "El modelo más pequeño. Pruébalo primero en dispositivos lentos.",
+      "nano": "El modelo más pequeño. Pruébalo primero en dispositivos lentos.",
       "base": "Una opción ligera para el uso continuo del micrófono.",
-      "small": "Una alternativa a Base de mayor tamaño y bajo consumo de CPU.",
-      "i10": "El modelo insignia: la mayor reducción de ruido y eco de la gama."
+      "mini": "Una alternativa a Base de mayor tamaño y bajo consumo de CPU.",
+      "large": "El modelo insignia: la mayor reducción de ruido y eco de la gama."
     },
     "isolatorDescription": "Se ejecuta en la CPU de este equipo. El procesamiento puede tardar varias veces lo que dura la grabación."
   },
@@ -122,7 +122,7 @@
   "diagnostics": {
     "downloadModel": "No se pudo descargar {file}",
     "onnxStartup": "No se pudo iniciar ONNX Runtime",
-    "inferenceBehind": "El procesamiento no pudo seguir el ritmo. Prueba FastEnhancer tiny o RNNoise.",
+    "inferenceBehind": "El procesamiento no pudo seguir el ritmo. Prueba FastEnhancer nano o RNNoise.",
     "unexpectedEnhancerInput": "Entrada inesperada de FastEnhancer",
     "invalidModelOutput": "Salida del modelo no válida",
     "isolatorBusy": "Voice Isolator está ocupado en otra pestaña. Vuelve a intentarlo en un momento.",

@@ -25,7 +25,7 @@
     "original": "Original",
     "before": "English speech with fan noise during pauses",
     "denoised": "Denoised",
-    "after": "i10 output with quieter spaces between words",
+    "after": "large output with quieter spaces between words",
     "caption": "English · Fan · +6 dB SNR",
     "openDemo": "Open the audio demo to listen",
     "listen": "Listen"
@@ -106,7 +106,7 @@
     "speechTitle": "Noisy speech fidelity",
     "speechMeta": "{count} files · mean SI-SDR · higher is better",
     "speechChart": "Published mean speech fidelity",
-    "speechNote": "i10 averaged {mean} over streaming Voice Isolator (95% interval: {low} to {high} dB).",
+    "speechNote": "large averaged {mean} over streaming Voice Isolator (95% interval: {low} to {high} dB).",
     "speechScores": "Speech scores table",
     "mean": "Mean",
     "median": "Median",
@@ -116,7 +116,7 @@
     "echoTitle": "Residual room echo",
     "echoMeta": "{count} cases · late-tail RMS · lower is better",
     "echoChart": "Reported late-tail RMS",
-    "echoNote": "i10 leaves the shortest measured late-echo tail; small best preserves the clean signal. Voice Isolator echo is unreported in this set.",
+    "echoNote": "large leaves the shortest measured late-echo tail; mini best preserves the clean signal. Voice Isolator echo is unreported in this set.",
     "echoScores": "Reverberation scores table",
     "tailRms": "Tail RMS",
     "directGain": "Direct-speech gain",
@@ -156,7 +156,7 @@
   "footer": {
     "brand": "Denoising Lab",
     "models": "Download models",
-    "tryI10": "Try i10"
+    "tryLarge": "Try large"
   },
   "krisp": {
     "title": "Krisp Voice Isolation benchmark",

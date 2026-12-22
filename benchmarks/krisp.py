@@ -138,8 +138,8 @@ def main():
     sample = parser.add_mutually_exclusive_group()
     sample.add_argument("--per-scenario", type=int, default=2)
     sample.add_argument("--full", action="store_true")
-    parser.add_argument("--model", default="tiny", choices=("tiny", "base", "small",
-                        "i10", "rb50", "rc05"))
+    parser.add_argument("--model", default="nano", choices=("nano", "base", "mini",
+                        "large", "rb50", "rc05"))
     parser.add_argument("--probe", default="rust", choices=("rust", "python"),
                         help="rust uses the compiled platform_probe example; python uses "
                              "onnxruntime with the fastenhancer-students streaming module")

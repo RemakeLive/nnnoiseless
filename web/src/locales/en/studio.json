@@ -90,10 +90,10 @@
     },
     "off": "off",
     "models": {
-      "tiny": "The smallest model. Try this first on slower devices.",
+      "nano": "The smallest model. Try this first on slower devices.",
       "base": "A lightweight option for continuous microphone use.",
-      "small": "A larger alternative to Base for low CPU use.",
-      "i10": "The flagship: strongest noise and echo reduction of the lineup."
+      "mini": "A larger alternative to Base for low CPU use.",
+      "large": "The flagship: strongest noise and echo reduction of the lineup."
     },
     "isolatorDescription": "Runs on this computer’s CPU. Processing can take several times the length of the recording."
   },
@@ -122,7 +122,7 @@
   "diagnostics": {
     "downloadModel": "Could not download {file}",
     "onnxStartup": "Cannot start ONNX Runtime",
-    "inferenceBehind": "Inference fell behind. Try FastEnhancer tiny or RNNoise.",
+    "inferenceBehind": "Inference fell behind. Try FastEnhancer nano or RNNoise.",
     "unexpectedEnhancerInput": "Unexpected FastEnhancer input",
     "invalidModelOutput": "Invalid model output",
     "isolatorBusy": "Voice Isolator is busy in another tab. Try again shortly.",

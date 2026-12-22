@@ -50,7 +50,7 @@ class EnhancerStream {
       if (this.filled === hop) {
         if (this.available + (this.pending + 1) * hop > this.ring.length) {
           this.failed = true;
-          this.status.postMessage({ type: 'error', message: 'Inference fell behind. Try FastEnhancer tiny or RNNoise.' });
+          this.status.postMessage({ type: 'error', message: 'Inference fell behind. Try FastEnhancer nano or RNNoise.' });
           return;
         }
         this.port.postMessage(this.frame);
