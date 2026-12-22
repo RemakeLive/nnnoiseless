@@ -355,9 +355,16 @@ impl Row {
         if sink != self.monitor.active() {
             if sink {
                 self.monitor.activate();
+                // A freshly activated monitor defaults to following the
+                // system output instead of staying off.
+                if self.monitor.value() == 0 {
+                    self.monitor.set_value(1);
+                }
             } else {
                 self.monitor.deactivate();
             }
+            // FLTK does not repaint the enable state change on its own.
+            self.monitor.redraw();
         }
         Slot {
             enabled: self.enabled.value(),
