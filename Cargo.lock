@@ -629,8 +629,6 @@ name = "denoise-tray"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "cpal",
- "crossbeam-queue",
  "fltk",
  "hound",
  "nnnoiseless",
