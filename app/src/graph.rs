@@ -1,6 +1,7 @@
 use crate::{
     devices::{self, Feedback, Monitor, Stop},
     dsp::Pipeline,
+    lang::tr,
     Audio,
 };
 use anyhow::{bail, ensure, Context, Result};
@@ -18,10 +19,7 @@ use std::{
     cell::RefCell,
     collections::VecDeque,
     rc::Rc,
-    sync::{
-        atomic::Ordering,
-        Arc,
-    },
+    sync::{atomic::Ordering, Arc},
     time::{Duration, Instant},
 };
 
@@ -54,7 +52,7 @@ fn connect(stream: &Stream, direction: Direction) -> Result<()> {
             properties: info.into(),
         }),
     )
-    .map_err(|_| anyhow::anyhow!("SPA format serialization failed"))?
+    .map_err(|_| anyhow::anyhow!(tr("serialize")))?
     .0
     .into_inner();
     let flags = StreamFlags::MAP_BUFFERS;
@@ -62,14 +60,14 @@ fn connect(stream: &Stream, direction: Direction) -> Result<()> {
         direction,
         None,
         flags,
-        &mut [Pod::from_bytes(&bytes).context("invalid SPA format")?],
+        &mut [Pod::from_bytes(&bytes).context(tr("invalid"))?],
     )?;
     Ok(())
 }
 fn check(s: &Stream) -> Result<()> {
     match s.state() {
-        StreamState::Error(e) => bail!("PipeWire stream failed: {e}"),
-        StreamState::Unconnected => bail!("PipeWire disconnected"),
+        StreamState::Error(e) => bail!("{}: {e}", tr("stream")),
+        StreamState::Unconnected => bail!(tr("disconnected")),
         _ => Ok(()),
     }
 }
@@ -202,12 +200,21 @@ fn capture<'a, T: Default + 'static>(
 }
 
 fn microphone<'a>(core: &'a pw::core::Core, latency: &str) -> Result<Endpoint<'a, Playback>> {
+    named_microphone(core, latency, NAME, "Denoised Microphone")
+}
+
+fn named_microphone<'a>(
+    core: &'a pw::core::Core,
+    latency: &str,
+    name: &str,
+    description: &str,
+) -> Result<Endpoint<'a, Playback>> {
     let source = StreamBox::new(
         core,
-        "Denoised Microphone",
+        description,
         properties! {
             "media.type"=>"Audio","media.category"=>"Capture","media.role"=>"Communication",
-            "media.class"=>"Audio/Source","node.name"=>NAME,"node.description"=>"Denoised Microphone",
+            "media.class"=>"Audio/Source","node.name"=>name,"node.description"=>description,
             "node.virtual"=>"true","node.latency"=>latency,"audio.channels"=>"1","audio.position"=>"[ MONO ]",
             "priority.session"=>"1","adapter.auto-port-config"=>PORTS
         },
@@ -216,12 +223,21 @@ fn microphone<'a>(core: &'a pw::core::Core, latency: &str) -> Result<Endpoint<'a
 }
 
 fn sink<'a>(core: &'a pw::core::Core, latency: &str) -> Result<Endpoint<'a, Vec<f32>>> {
+    named_sink(core, latency, SINK, "Denoised Output")
+}
+
+fn named_sink<'a>(
+    core: &'a pw::core::Core,
+    latency: &str,
+    name: &str,
+    description: &str,
+) -> Result<Endpoint<'a, Vec<f32>>> {
     let stream = StreamBox::new(
         core,
-        "Denoised Output",
+        description,
         properties! {
             "media.type"=>"Audio","media.category"=>"Playback","media.class"=>"Audio/Sink",
-            "node.name"=>SINK,"node.description"=>"Denoised Output","node.virtual"=>"true",
+            "node.name"=>name,"node.description"=>description,"node.virtual"=>"true",
             "node.latency"=>latency,"audio.channels"=>"1","audio.position"=>"[ MONO ]",
             "priority.session"=>"1","adapter.auto-port-config"=>PORTS
         },
@@ -258,40 +274,85 @@ impl Output {
     }
 }
 
+pub enum Kind {
+    Mic,
+    Sink(Option<cpal::Device>),
+}
+
+pub struct VirtualDevice {
+    pub slot: usize,
+    pub name: String,
+    pub kind: Kind,
+}
+
 pub fn live(
-    input: cpal::Device,
-    output: Option<cpal::Device>,
+    input: Option<cpal::Device>,
+    devices: Vec<VirtualDevice>,
     model: &str,
     stop: Stop,
     feedback: Arc<Feedback>,
 ) -> Result<()> {
-    let (_capture, queue, rate) = devices::start(input, true, stop.clone(), Some(feedback.clone()))?;
-    let mut pipeline = Pipeline::new(model, rate)?;
-    pw::init();
-    let main = pw::main_loop::MainLoopRc::new(None)?;
-    let context = pw::context::ContextRc::new(&main, None)?;
-    let core = context.connect_rc(None).context("connect to PipeWire")?;
-    let source = microphone(&core, LIVE_LATENCY)?;
-    let mut remote = if let Some(device) = output {
-        let monitor = Monitor::new(device, stop.clone(), Some(feedback.clone()))?;
-        Some((sink(&core, LIVE_LATENCY)?, Output::new(model, monitor)?))
+    ensure!(!devices.is_empty(), tr("empty"));
+    let mut capture = if devices.iter().any(|d| matches!(d.kind, Kind::Mic)) {
+        let opened = input
+            .context(tr("no_input"))
+            .and_then(|device| devices::start(device, true, stop.clone(), Some(feedback.clone())));
+        match opened {
+            Ok((stream, queue, rate)) => Some((stream, queue, Pipeline::new(model, rate)?)),
+            Err(e) if devices.iter().any(|d| matches!(d.kind, Kind::Sink(_))) => {
+                eprintln!("{}: {e:#}", tr("no_input"));
+                None
+            }
+            Err(e) => return Err(e),
+        }
     } else {
         None
     };
+    pw::init();
+    let main = pw::main_loop::MainLoopRc::new(None)?;
+    let context = pw::context::ContextRc::new(&main, None)?;
+    let core = context.connect_rc(None).context(tr("connect"))?;
+    let mut sources = Vec::new();
+    let mut sinks = Vec::new();
+    for VirtualDevice { slot, name, kind } in devices {
+        match kind {
+            Kind::Mic => {
+                let id = format!("denoise-tray.mic{slot}");
+                sources.push(named_microphone(&core, LIVE_LATENCY, &id, &name)?);
+            }
+            Kind::Sink(device) => {
+                let id = format!("denoise-tray.sink{slot}");
+                let sink = named_sink(&core, LIVE_LATENCY, &id, &name)?;
+                let monitor = device
+                    .map(|d| Monitor::new(d, stop.clone(), Some(feedback.clone())))
+                    .transpose()?;
+                sinks.push((sink, Pipeline::new(model, 48000)?, monitor));
+            }
+        }
+    }
     let mut block = Vec::new();
     let mut clean = Vec::new();
     while !stop.load(Ordering::Acquire) {
         main.loop_().iterate(pw::loop_::Timeout::Finite(PERIOD));
-        check(&source.stream)?;
+        for source in &sources {
+            check(&source.stream)?;
+        }
         // The sink runs even when no microphone samples are available.
-        if let Some((sink, output)) = &mut remote {
+        for (sink, pipeline, monitor) in &mut sinks {
             check(&sink.stream)?;
             let mut samples = sink.data.borrow_mut();
             if !samples.is_empty() {
-                output.push(&samples, false)?;
+                clean.clear();
+                pipeline.push(&samples, false, &mut clean)?;
+                if let Some(monitor) = monitor {
+                    monitor.send(&clean);
+                }
                 samples.clear();
             }
         }
+        let Some((_, queue, pipeline)) = &mut capture else {
+            continue;
+        };
         block.clear();
         while let Some(x) = queue.pop() {
             block.push(x);
@@ -306,13 +367,15 @@ pub fn live(
         feedback
             .level
             .store(energy.sqrt().min(1.).to_bits(), Ordering::Relaxed);
-        let mut p = source.data.borrow_mut();
-        p.queue.extend(&clean);
-        let excess = p
-            .queue
-            .len()
-            .saturating_sub((p.quantum * 2 + 512).max(1440));
-        p.queue.drain(..excess);
+        for source in &sources {
+            let mut p = source.data.borrow_mut();
+            p.queue.extend(&clean);
+            let excess = p
+                .queue
+                .len()
+                .saturating_sub((p.quantum * 2 + 512).max(1440));
+            p.queue.drain(..excess);
+        }
     }
     Ok(())
 }

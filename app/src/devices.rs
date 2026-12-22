@@ -1,3 +1,4 @@
+use crate::lang::tr;
 use anyhow::{bail, Result};
 use cpal::{
     traits::{DeviceTrait, StreamTrait},
@@ -43,13 +44,15 @@ where
 {
     let channels = config.channels as usize;
     let error = move |e| {
-        eprintln!("audio device: {e}");
+        eprintln!("{}: {e}", tr("audio"));
         if let Some(f) = &feedback {
             if let Ok(mut slot) = f.error.lock() {
                 if slot.is_none() {
-                    let what = if input { "micrófono" } else { "salida" };
+                    let what = tr(if input { "mic" } else { "sink" });
                     *slot = Some(format!(
-                        "Error de audio en {what}: {e}.\n¿Se desconectó el dispositivo?"
+                        "{} ({what}): {e}.\n{}",
+                        tr("audio"),
+                        tr("disconnect")
                     ));
                 }
             }
@@ -112,7 +115,7 @@ pub fn start(
     macro_rules! dispatch {
         ($($variant:ident:$ty:ty),*)=>{match spec.sample_format(){
             $(SampleFormat::$variant=>open::<$ty>(&device,config,input,queue.clone(),stop.clone(),feedback.clone()),)*
-            other=>bail!("unsupported device format {other}")
+            other=>bail!("{}: {other}", tr("format"))
         }}
     }
     let stream = dispatch!(F32:f32,F64:f64,I8:i8,I16:i16,I24:cpal::I24,I32:i32,I64:i64,U8:u8,U16:u16,U24:cpal::U24,U32:u32,U64:u64)?;

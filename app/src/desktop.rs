@@ -2,19 +2,25 @@ use crate::{
     devices::{Feedback, Stop},
     dsp::MODELS,
     graph,
+    lang::{self, tr},
 };
-use anyhow::{Context, Result};
+use anyhow::Result;
 use cpal::{traits::HostTrait, Device};
 use fltk::{
-    app, button::ToggleButton, enums::Color, menu::Choice, misc::Progress, prelude::*,
+    app,
+    button::{CheckButton, ToggleButton},
+    enums::{CallbackTrigger, Color},
+    frame::Frame,
+    group::{Group, Tabs},
+    input::Input,
+    menu::Choice,
+    misc::Progress,
+    prelude::*,
     window::Window,
 };
 use std::{
     path::PathBuf,
-    sync::{
-        atomic::Ordering,
-        Arc,
-    },
+    sync::{atomic::Ordering, Arc},
     thread::{self, JoinHandle},
 };
 use tray_icon::{
@@ -56,19 +62,27 @@ fn config_path() -> Option<PathBuf> {
     Some(base.join("denoise-tray.conf"))
 }
 
+#[derive(Default)]
+struct Slot {
+    enabled: bool,
+    sink: bool,
+    name: String,
+    monitor: String,
+}
+
+#[derive(Default)]
 struct Config {
-    input: Option<String>,
-    output: Option<String>,
-    model: Option<String>,
+    input: String,
+    model: String,
+    english: bool,
+    slots: [Slot; 6],
 }
 impl Config {
     fn load() -> Self {
-        let mut this = Self {
-            input: None,
-            output: None,
-            model: None,
+        let mut this = Self::default();
+        let Some(path) = config_path() else {
+            return this;
         };
-        let Some(path) = config_path() else { return this };
         let Ok(text) = std::fs::read_to_string(path) else {
             return this;
         };
@@ -77,23 +91,81 @@ impl Config {
                 continue;
             };
             match key {
-                "input" => this.input = Some(value.to_string()),
-                "output" => this.output = Some(value.to_string()),
-                "model" => this.model = Some(value.to_string()),
-                _ => (),
+                "input" => this.input = value.to_string(),
+                "model" => this.model = value.to_string(),
+                "language" => this.english = value == "en",
+                _ => {
+                    let Some((number, field)) =
+                        key.strip_prefix("dev").and_then(|s| s.split_once('.'))
+                    else {
+                        continue;
+                    };
+                    let Ok(n @ 1..=6) = number.parse::<usize>() else {
+                        continue;
+                    };
+                    let slot = &mut this.slots[n - 1];
+                    match field {
+                        "enabled" => slot.enabled = value == "1",
+                        "kind" => slot.sink = value == "sink",
+                        "name" => slot.name = value.to_string(),
+                        "monitor" => slot.monitor = value.to_string(),
+                        _ => (),
+                    }
+                }
             }
         }
         this
     }
     fn save(&self) {
         let Some(path) = config_path() else { return };
-        let text = format!(
-            "input={}\noutput={}\nmodel={}\n",
-            self.input.as_deref().unwrap_or(""),
-            self.output.as_deref().unwrap_or(""),
-            self.model.as_deref().unwrap_or("")
+        let mut text = format!(
+            "input={}\nmodel={}\nlanguage={}\n",
+            self.input,
+            self.model,
+            if self.english { "en" } else { "es" }
         );
+        for (i, slot) in self.slots.iter().enumerate() {
+            let n = i + 1;
+            text.push_str(&format!(
+                "dev{n}.enabled={}\ndev{n}.kind={}\ndev{n}.name={}\ndev{n}.monitor={}\n",
+                slot.enabled as u8,
+                if slot.sink { "sink" } else { "mic" },
+                slot.name,
+                slot.monitor
+            ));
+        }
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
         let _ = std::fs::write(path, text);
+    }
+    fn devices(&self, names: &[String], outputs: &[Device]) -> Vec<graph::VirtualDevice> {
+        let mut devices = Vec::new();
+        for (i, slot) in self.slots.iter().enumerate() {
+            if !slot.enabled {
+                continue;
+            }
+            let name = if slot.name.trim().is_empty() {
+                format!("{} {}", tr(if slot.sink { "sink" } else { "mic" }), i + 1)
+            } else {
+                slot.name.clone()
+            };
+            let kind = if slot.sink {
+                let monitor = names
+                    .iter()
+                    .position(|n| n == &slot.monitor)
+                    .map(|i| outputs[i].clone());
+                graph::Kind::Sink(monitor)
+            } else {
+                graph::Kind::Mic
+            };
+            devices.push(graph::VirtualDevice {
+                slot: i + 1,
+                name,
+                kind,
+            });
+        }
+        devices
     }
 }
 
@@ -115,14 +187,59 @@ fn display_names(devices: &[Device]) -> Vec<String> {
     names
 }
 
-fn selector(y: i32, label: &'static str, first: &str, names: &[String]) -> Choice {
-    let mut choice = Choice::new(108, y, 276, 30, label);
+fn selector(
+    x: i32,
+    y: i32,
+    w: i32,
+    label: &'static str,
+    first: &str,
+    names: &[String],
+    saved: &str,
+) -> Choice {
+    let mut choice = Choice::new(x, y, w, 30, label);
     choice.add_choice(first);
     for name in names {
         choice.add_choice(&format!(" {name}"));
     }
-    choice.set_value(0);
+    choice.set_value(
+        names
+            .iter()
+            .position(|n| n == saved)
+            .map_or(0, |i| i as i32 + 1),
+    );
     choice
+}
+
+fn selected(choice: &Choice, names: &[String]) -> String {
+    names
+        .get((choice.value() - 1) as usize)
+        .cloned()
+        .unwrap_or_default()
+}
+
+struct Row {
+    enabled: CheckButton,
+    name: Input,
+    kind: Choice,
+    monitor: Choice,
+}
+impl Row {
+    fn slot(&mut self, names: &[String]) -> Slot {
+        let sink = self.kind.value() == 1;
+        if sink != self.monitor.active() {
+            if sink {
+                self.monitor.activate();
+            } else {
+                self.monitor.deactivate();
+            }
+        }
+        Slot {
+            enabled: self.enabled.value(),
+            name: self.name.value().replace(['\r', '\n'], " "),
+            sink,
+            monitor: selected(&self.monitor, names),
+        }
+    }
 }
 
 struct Worker {
@@ -135,7 +252,7 @@ impl Drop for Worker {
         match self.thread.take().unwrap().join() {
             Ok(Ok(())) => (),
             Ok(Err(e)) => eprintln!("denoise-tray: {e:#}"),
-            Err(_) => eprintln!("audio thread panicked"),
+            Err(_) => eprintln!("{}", tr("panic")),
         }
     }
 }
@@ -143,56 +260,100 @@ impl Drop for Worker {
 pub fn run() -> Result<()> {
     let _app = app::App::default().with_scheme(app::Scheme::Gleam);
     let host = cpal::default_host();
-    let inputs: Vec<_> = host.input_devices()?.collect();
+    let inputs: Vec<_> = host.input_devices().into_iter().flatten().collect();
     let outputs: Vec<_> = host.output_devices()?.collect();
     let input_names = display_names(&inputs);
     let output_names = display_names(&outputs);
-    let mut window = Window::new(200, 200, 402, 226, "Denoised Microphone");
-    let mut input = selector(18, "Micrófono", "Predeterminado del sistema", &input_names);
-    let mut output = selector(62, "Escuchar en", "Apagado", &output_names);
-    let mut model = selector(106, "Modelo IA", &MODELS.join("|"), &[]);
-    let mut toggle = ToggleButton::new(108, 150, 276, 34, "Start");
+    let mut config = Config::load();
+    lang::init(config.english);
+    let mut window = Window::new(200, 200, 720, 374, tr("title"));
+    let tabs = Tabs::new(12, 12, 696, 350, "");
+    let general = Group::new(12, 44, 696, 318, tr("general"));
+    let (changed, edits) = app::channel::<()>();
+    let mut input = selector(
+        220,
+        102,
+        340,
+        tr("mic"),
+        tr("default"),
+        &input_names,
+        &config.input,
+    );
+    let mut model = selector(220, 154, 340, tr("model"), &MODELS.join("|"), &[], "");
+    if let Some(i) = MODELS.iter().position(|&m| m == config.model) {
+        model.set_value(i as i32);
+    }
+    input.emit(changed, ());
+    model.emit(changed, ());
+    let mut toggle = ToggleButton::new(220, 214, 340, 36, tr("start"));
     toggle.set_selection_color(Color::from_rgb(60, 160, 90));
-    let mut meter = Progress::new(108, 192, 276, 12, "");
+    let mut meter = Progress::new(220, 266, 340, 12, "");
     meter.set_minimum(0.);
     meter.set_maximum(1.);
     meter.set_color(Color::from_rgb(230, 230, 230));
     meter.set_selection_color(Color::from_rgb(60, 160, 90));
+    general.end();
+
+    let devices = Group::new(12, 44, 696, 318, tr("devices"));
+    Frame::new(24, 54, 68, 26, tr("enabled"));
+    Frame::new(100, 54, 204, 26, tr("name"));
+    Frame::new(314, 54, 138, 26, tr("kind"));
+    Frame::new(462, 54, 230, 26, tr("monitor"));
+    let mut rows: [Row; 6] = std::array::from_fn(|i| {
+        let slot = &config.slots[i];
+        let y = 84 + 40 * i as i32;
+        let mut enabled = CheckButton::new(36, y, 56, 30, "");
+        enabled.set_label(&(i + 1).to_string());
+        enabled.set_value(slot.enabled);
+        let mut name = Input::new(100, y, 204, 30, "");
+        name.set_value(&slot.name);
+        let mut kind = Choice::new(314, y, 138, 30, "");
+        kind.add_choice(tr("mic"));
+        kind.add_choice(tr("sink"));
+        kind.set_value(slot.sink as i32);
+        let mut monitor = selector(462, y, 230, "", tr("off"), &output_names, &slot.monitor);
+        if !slot.sink {
+            monitor.deactivate();
+        }
+        enabled.emit(changed, ());
+        name.set_trigger(CallbackTrigger::Changed);
+        name.emit(changed, ());
+        kind.emit(changed, ());
+        monitor.emit(changed, ());
+        Row {
+            enabled,
+            name,
+            kind,
+            monitor,
+        }
+    });
+    Frame::new(24, 322, 668, 28, tr("apply"));
+    devices.end();
+
+    let settings = Group::new(12, 44, 696, 318, tr("settings"));
+    let mut language = selector(220, 142, 340, tr("language"), tr("languages"), &[], "");
+    language.set_value(config.english as i32);
+    language.emit(changed, ());
+    Frame::new(24, 186, 668, 30, tr("restart"));
+    settings.end();
+    tabs.end();
     window.end();
-    window.size_range(402, 226, 402, 226);
+    window.size_range(720, 374, 720, 374);
 
-    // Restore the previous session's selection where the devices still exist.
-    let config = Config::load();
-    if let Some(name) = &config.input {
-        if let Some(i) = input_names.iter().position(|n| n == name) {
-            input.set_value(i as i32 + 1);
-        }
-    }
-    if let Some(name) = &config.output {
-        if let Some(i) = output_names.iter().position(|n| n == name) {
-            output.set_value(i as i32 + 1);
-        }
-    }
-    if let Some(name) = &config.model {
-        if let Some(i) = MODELS.iter().position(|&m| m == name) {
-            model.set_value(i as i32);
-        }
-    }
-
-    let show = MenuItem::new("Show", true, None);
-    let power = MenuItem::new("Start/Stop", true, None);
-    let quit = MenuItem::new("Quit", true, None);
+    let show = MenuItem::new(tr("show"), true, None);
+    let power = MenuItem::new(tr("power"), true, None);
+    let quit = MenuItem::new(tr("quit"), true, None);
     let menu = Menu::new();
     menu.append(&show)?;
     menu.append(&power)?;
     menu.append(&quit)?;
     let tray = TrayIconBuilder::new()
-        .with_tooltip("Denoised Microphone")
+        .with_tooltip(tr("title"))
         .with_icon(icon(false)?)
         .with_menu(Box::new(menu))
         .build();
     if let Err(e) = &tray {
-        eprintln!("tray unavailable: {e}");
+        eprintln!("{}: {e}", tr("tray"));
     }
     window.set_callback(|w| w.hide());
     window.show();
@@ -202,6 +363,14 @@ pub fn run() -> Result<()> {
     let mut smoothed = 0f32;
     loop {
         app::wait_for(0.05)?;
+        let selection = (input.value(), model.value());
+        if edits.recv().is_some() {
+            config.input = selected(&input, &input_names);
+            config.model = MODELS[selection.1 as usize].to_string();
+            config.english = language.value() == 1;
+            config.slots = std::array::from_fn(|i| rows[i].slot(&output_names));
+            config.save();
+        }
         if !window.shown() && tray.is_err() {
             break;
         }
@@ -236,47 +405,36 @@ pub fn run() -> Result<()> {
                 );
             }
         }
-        let selection = (input.value(), output.value(), model.value());
         if worker.is_some() && (!toggle.value() || previous != Some(selection)) {
             drop(worker.take());
             feedback = None;
-            toggle.set_label("Start");
+            toggle.set_label(tr("start"));
             if let Ok(tray) = &tray {
                 let _ = tray.set_icon(Some(icon(false)?));
             }
         }
         if toggle.value() && worker.is_none() {
-            let (i, o, m) = selection;
-            let source = if i == 0 {
+            let (i, m) = selection;
+            let source = if !config.slots.iter().any(|s| s.enabled && !s.sink) {
+                None
+            } else if i == 0 {
                 host.default_input_device()
             } else {
                 inputs.get((i - 1) as usize).cloned()
             };
-            let monitor = outputs.get((o - 1) as usize).cloned();
+            let devices = config.devices(&output_names, &outputs);
             let model_name = MODELS[m as usize];
-            Config {
-                input: (i > 0).then(|| input_names[(i - 1) as usize].clone()),
-                output: (o > 0).then(|| output_names[(o - 1) as usize].clone()),
-                model: Some(model_name.to_string()),
-            }
-            .save();
             let stop = Stop::default();
             let flag = stop.clone();
             let fb = Arc::new(Feedback::default());
             let fb_thread = fb.clone();
             let fb_error = fb.clone();
             let thread = thread::spawn(move || {
-                let result = graph::live(
-                    source.context("no hay micrófono predeterminado")?,
-                    monitor,
-                    model_name,
-                    flag,
-                    fb_thread,
-                );
+                let result = graph::live(source, devices, model_name, flag, fb_thread);
                 if let Err(e) = &result {
                     if let Ok(mut slot) = fb_error.error.lock() {
                         if slot.is_none() {
-                            *slot = Some(format!("{e:#}"));
+                            *slot = Some(format!("{}: {e:#}", tr("audio")));
                         }
                     }
                 }
@@ -288,7 +446,7 @@ pub fn run() -> Result<()> {
             });
             feedback = Some(fb);
             previous = Some(selection);
-            toggle.set_label("Stop");
+            toggle.set_label(tr("stop"));
             if let Ok(tray) = &tray {
                 let _ = tray.set_icon(Some(icon(true)?));
             }
