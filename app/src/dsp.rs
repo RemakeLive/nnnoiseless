@@ -1,7 +1,5 @@
 use anyhow::{bail, Result};
-use nnnoiseless::{
-    engine::Engine, DenoiseState, FastEnhancer, FastEnhancerPreset, Resampler, Stream,
-};
+use nnnoiseless::{engine::Engine, DenoiseState, Resampler, Stream};
 
 pub const MODELS: [&str; 5] = ["rnnoise", "tiny", "base", "small", "i10"];
 const FRAME: usize = DenoiseState::FRAME_SIZE;
@@ -68,38 +66,23 @@ impl Stream for Classic {
     }
 }
 
-type Backend<E> = Box<dyn Stream<Error = E>>;
-enum Model {
-    Native(Backend<std::io::Error>),
-    Ort(Box<FastEnhancer>),
-}
+type Model = Box<dyn Stream<Error = std::io::Error>>;
 
 macro_rules! asset {
     ($name:literal) => {
         include_bytes!(concat!("../models/", $name, ".onnx"))
     };
 }
-impl Model {
-    fn load(name: &str) -> Result<Self> {
-        use FastEnhancerPreset::*;
-        let (preset, bytes): (_, &[u8]) = match name {
-            "rnnoise" => return Ok(Self::Native(Box::new(Classic::new()))),
-            "i10" => {
-                return Ok(Self::Native(Box::new(Engine::from_bytes_verified(
-                    asset!("i10"),
-                )?)))
-            }
-            "tiny" => (Tiny, asset!("tiny")),
-            "base" => (Base, asset!("base")),
-            "small" => (Small, asset!("small")),
-            _ => bail!("unknown model {name}, choose from {MODELS:?}"),
-        };
-        // The checked loader takes a path, then builds its session from memory.
-        let dir = tempfile::tempdir()?;
-        let path = dir.path().join("model.onnx");
-        std::fs::write(&path, bytes)?;
-        Ok(Self::Ort(Box::new(FastEnhancer::from_path(preset, path)?)))
-    }
+fn load(name: &str) -> Result<Model> {
+    let engine = match name {
+        "rnnoise" => return Ok(Box::new(Classic::new())),
+        "i10" => Engine::from_bytes_verified(asset!("i10"))?,
+        "tiny" => Engine::from_bytes(asset!("tiny"))?,
+        "base" => Engine::from_bytes(asset!("base"))?,
+        "small" => Engine::from_bytes(asset!("small"))?,
+        _ => bail!("unknown model {name}, choose from {MODELS:?}"),
+    };
+    Ok(Box::new(engine))
 }
 
 pub struct Pipeline {
@@ -109,11 +92,8 @@ pub struct Pipeline {
 }
 impl Pipeline {
     pub fn new(name: &str, rate: u32) -> Result<Self> {
-        let model = Model::load(name)?;
-        let delay = match &model {
-            Model::Native(m) => m.latency_samples(),
-            Model::Ort(m) => m.latency_samples(),
-        };
+        let model = load(name)?;
+        let delay = model.latency_samples();
         eprintln!("{name} input={rate}Hz algorithmic_delay={delay} samples @48kHz");
         Ok(Self {
             model,
@@ -132,32 +112,34 @@ impl Pipeline {
         } else {
             input
         };
-        fn run<S: Stream + ?Sized>(
-            s: &mut S,
-            audio: &[f32],
-            last: bool,
-            out: &mut Vec<f32>,
-        ) -> Result<()> {
-            s.process(audio, out)?;
-            if last {
-                s.finish(out)?;
-            }
-            Ok(())
+        self.model.process(audio, out)?;
+        if last {
+            self.model.finish(out)?;
         }
-        match &mut self.model {
-            Model::Native(m) => run(&mut **m, audio, last, out),
-            Model::Ort(m) => run(&mut **m, audio, last, out),
-        }
+        Ok(())
     }
 }
 
 #[test]
-fn check_engine_compatibility() {
-    for bytes in [asset!("tiny").as_slice(), asset!("base"), asset!("small")] {
-        match Engine::from_bytes(bytes) {
-            Ok(_) => panic!("unexpected i10 compatibility"),
-            Err(e) => eprintln!("{e}"),
+fn student_streams_drain_and_reset() {
+    for name in &MODELS[1..] {
+        let mut model = load(name).unwrap();
+        assert_eq!(
+            model.latency_samples(),
+            if *name == "i10" { 704 } else { 512 }
+        );
+        let input = vec![0.02; 1499];
+        let mut expected = Vec::new();
+        model.process(&input, &mut expected).unwrap();
+        model.finish(&mut expected).unwrap();
+        assert_eq!(expected.len(), input.len());
+        model.reset();
+        let mut actual = Vec::new();
+        for chunk in input.chunks(137) {
+            model.process(chunk, &mut actual).unwrap();
         }
+        model.finish(&mut actual).unwrap();
+        assert_eq!(actual, expected);
     }
 }
 

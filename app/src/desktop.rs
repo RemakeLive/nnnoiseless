@@ -67,7 +67,7 @@ pub fn run() -> Result<()> {
     let outputs: Vec<_> = host.output_devices()?.collect();
     let mut window = Window::new(200, 200, 402, 204, "Denoised Microphone");
     let input = selector(18, "Input", "System default", &inputs);
-    let output = selector(62, "Output", "Monitor off", &outputs);
+    let output = selector(62, "Output", "Virtual output off", &outputs);
     let model = selector(106, "Model", &MODELS.join("|"), &[]);
     let mut toggle = ToggleButton::new(96, 152, 286, 34, "Start");
     window.end();

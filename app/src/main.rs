@@ -3,7 +3,7 @@ mod desktop;
 mod devices;
 mod dsp;
 mod graph;
-use anyhow::{bail, ensure, Result};
+use anyhow::{ensure, Result};
 use hound::{SampleFormat, WavReader, WavSpec, WavWriter};
 use std::time::Instant;
 
@@ -56,7 +56,7 @@ fn main() -> Result<()> {
         #[cfg(feature = "desktop")]
         return desktop::run();
         #[cfg(not(feature = "desktop"))]
-        bail!("build with desktop enabled for the GUI");
+        anyhow::bail!("build with desktop enabled for the GUI");
     }
     ensure!(
         (3..=4).contains(&args.len()) && matches!(args[0].as_str(), "--test" | "--offline"),
@@ -64,11 +64,11 @@ fn main() -> Result<()> {
     );
     let input = Audio::read(&args[1])?;
     let length = input.length();
-    let mut pipeline =
-        dsp::Pipeline::new(args.get(3).map_or("rnnoise", String::as_str), input.rate)?;
+    let model = args.get(3).map_or("rnnoise", String::as_str);
+    let mut pipeline = dsp::Pipeline::new(model, input.rate)?;
     let start = Instant::now();
     let mut samples = if args[0] == "--test" {
-        graph::test(input, pipeline)?
+        graph::test(input, pipeline, model)?
     } else {
         let mut out = Vec::with_capacity(length);
         for block in input.samples.chunks((input.rate / 100).max(1) as usize) {

@@ -43,11 +43,19 @@ where
             None,
         )?
     } else {
+        // Allow for the graph quantum and non-integral model hops before
+        // starting (or recovering from an underrun).
+        let mut primed = false;
         device.build_output_stream(
             config,
             move |data: &mut [T], _| {
+                if !primed && q.len() >= (data.len() / channels + 512).min(q.capacity()) {
+                    primed = true;
+                }
                 for frame in data.chunks_exact_mut(channels) {
-                    frame.fill(T::from_sample(q.pop().unwrap_or_default().clamp(-1., 1.)));
+                    let sample = if primed { q.pop() } else { None };
+                    primed = sample.is_some();
+                    frame.fill(T::from_sample(sample.unwrap_or_default().clamp(-1., 1.)));
                 }
             },
             error,
@@ -79,7 +87,7 @@ pub fn start(device: Device, input: bool, stop: Stop) -> Result<(Stream, Queue, 
     Ok((stream, queue, rate))
 }
 pub struct Monitor {
-    _stream: Stream,
+    _stream: Option<Stream>,
     queue: Queue,
     converter: Option<Resampler>,
     scratch: Vec<f32>,
@@ -88,11 +96,23 @@ impl Monitor {
     pub fn new(device: Device, stop: Stop) -> Result<Self> {
         let (stream, queue, rate) = start(device, false, stop)?;
         Ok(Self {
-            _stream: stream,
+            _stream: Some(stream),
             queue,
             converter: (rate != 48000).then(|| Resampler::new(48000., rate as f64, 1)),
             scratch: Vec::new(),
         })
+    }
+    // Test the same monitor queue without requiring a sound card.
+    pub fn verification(frames: usize) -> Self {
+        Self {
+            _stream: None,
+            queue: Arc::new(ArrayQueue::new(frames)),
+            converter: None,
+            scratch: Vec::new(),
+        }
+    }
+    pub fn recorded(&self) -> Vec<f32> {
+        std::iter::from_fn(|| self.queue.pop()).collect()
     }
     pub fn send(&mut self, samples: &[f32]) {
         let data = if let Some(c) = &mut self.converter {

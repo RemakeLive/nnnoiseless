@@ -8,7 +8,7 @@ use pipewire as pw;
 use pw::{
     properties::properties,
     spa,
-    stream::{Stream, StreamBox, StreamFlags, StreamState},
+    stream::{Stream, StreamBox, StreamFlags, StreamListener, StreamState},
 };
 use spa::{
     pod::{serialize::PodSerializer, Object, Pod, Value},
@@ -23,6 +23,11 @@ use std::{
 };
 
 const NAME: &str = "denoise-tray.source";
+const SINK: &str = "denoise-tray.sink";
+const PORTS: &str = "{ mode = dsp monitor = false position = preserve }";
+const LIVE_LATENCY: &str = "480/48000";
+// Leave time for both denoisers on the main loop during verification.
+const TEST_LATENCY: &str = "2048/48000";
 const PERIOD: Duration = Duration::from_millis(2);
 // Test only. Identify the first payload sample even if the recorder got
 // multiple quanta of silence during graph negotiation.
@@ -49,10 +54,7 @@ fn connect(stream: &Stream, direction: Direction) -> Result<()> {
     .map_err(|_| anyhow::anyhow!("SPA format serialization failed"))?
     .0
     .into_inner();
-    let mut flags = StreamFlags::MAP_BUFFERS;
-    if direction == Direction::Input {
-        flags |= StreamFlags::AUTOCONNECT;
-    }
+    let flags = StreamFlags::MAP_BUFFERS;
     stream.connect(
         direction,
         None,
@@ -108,12 +110,15 @@ struct Recording {
 }
 impl Recording {
     fn append(&mut self, bytes: &[u8]) {
-        let from = self.data.len().saturating_sub(SYNC.len());
-        self.data.extend(
+        self.append_samples(
             bytes
                 .chunks_exact(4)
                 .map(|b| f32::from_le_bytes(b.try_into().unwrap())),
         );
+    }
+    fn append_samples(&mut self, samples: impl Iterator<Item = f32>) {
+        let from = self.data.len().saturating_sub(SYNC.len());
+        self.data.extend(samples);
         if self.offset.is_none() {
             if let Some(i) = self.data[from..]
                 .windows(SYNC.len())
@@ -126,51 +131,16 @@ impl Recording {
     }
 }
 
-pub fn test(input: Audio, pipeline: Pipeline) -> Result<Vec<f32>> {
-    run(pipeline, Some(input), None, None, Stop::default())
-}
-pub fn live(
-    input: cpal::Device,
-    output: Option<cpal::Device>,
-    model: &str,
-    stop: Stop,
-) -> Result<()> {
-    let (_capture, queue, rate) = devices::start(input, true, stop.clone())?;
-    let monitor = output.map(|d| Monitor::new(d, stop.clone())).transpose()?;
-    run(
-        Pipeline::new(model, rate)?,
-        None,
-        Some(queue),
-        monitor,
-        stop,
-    )?;
-    Ok(())
+// Listeners run on the main loop. Drop the listener before its stream.
+struct Endpoint<'a, T> {
+    _listener: StreamListener<Rc<RefCell<T>>>,
+    stream: StreamBox<'a>,
+    data: Rc<RefCell<T>>,
 }
 
-fn run(
-    mut pipeline: Pipeline,
-    file: Option<Audio>,
-    mic: Option<devices::Queue>,
-    mut monitor: Option<Monitor>,
-    stop: Stop,
-) -> Result<Vec<f32>> {
-    pw::init();
-    let main = pw::main_loop::MainLoopRc::new(None)?;
-    let context = pw::context::ContextRc::new(&main, None)?;
-    let core = context.connect_rc(None).context("connect to PipeWire")?;
-    let source = StreamBox::new(
-        &core,
-        "Denoised Microphone",
-        properties! {
-            "media.type"=>"Audio","media.category"=>"Capture","media.role"=>"Communication",
-            "media.class"=>"Audio/Source","node.name"=>NAME,"node.description"=>"Denoised Microphone",
-            "node.virtual"=>"true","node.latency"=>"480/48000","audio.channels"=>"1","audio.position"=>"[ MONO ]",
-            "priority.session"=>"1"
-        },
-    )?;
-    // Without RT_PROCESS both listeners run on this main loop.
+fn playback(stream: StreamBox<'_>) -> Result<Endpoint<'_, Playback>> {
     let play = Rc::new(RefCell::new(Playback::default()));
-    let _producer = source
+    let listener = stream
         .add_local_listener_with_user_data(play.clone())
         .process(|s, state| {
             let Some(mut buf) = s.dequeue_buffer() else {
@@ -189,118 +159,383 @@ fn run(
             *chunk.size_mut() = (4 * n) as u32;
         })
         .register()?;
-    connect(&source, Direction::Output)?;
-    let wait = || main.loop_().iterate(pw::loop_::Timeout::Finite(PERIOD));
-    let begin = Instant::now();
-    while source.state() == StreamState::Connecting {
-        wait();
-        ensure!(
-            begin.elapsed() < Duration::from_secs(5),
-            "source registration timed out"
-        );
+    connect(&stream, Direction::Output)?;
+    Ok(Endpoint {
+        _listener: listener,
+        stream,
+        data: play,
+    })
+}
+
+fn capture<'a, T: Default + 'static>(
+    stream: StreamBox<'a>,
+    append: fn(&mut T, &[u8]),
+) -> Result<Endpoint<'a, T>> {
+    let data = Rc::new(RefCell::new(T::default()));
+    let listener = stream
+        .add_local_listener_with_user_data(data.clone())
+        .process(move |s, r| {
+            let Some(mut buf) = s.dequeue_buffer() else {
+                return;
+            };
+            let Some(d) = buf.datas_mut().first_mut() else {
+                return;
+            };
+            let start = d.chunk().offset() as usize;
+            let end = start.saturating_add(d.chunk().size() as usize);
+            if let Some(bytes) = d.data().and_then(|b| b.get(start..end)) {
+                append(&mut r.borrow_mut(), bytes);
+            }
+        })
+        .register()?;
+    connect(&stream, Direction::Input)?;
+    Ok(Endpoint {
+        _listener: listener,
+        stream,
+        data,
+    })
+}
+
+fn microphone<'a>(core: &'a pw::core::Core, latency: &str) -> Result<Endpoint<'a, Playback>> {
+    let source = StreamBox::new(
+        core,
+        "Denoised Microphone",
+        properties! {
+            "media.type"=>"Audio","media.category"=>"Capture","media.role"=>"Communication",
+            "media.class"=>"Audio/Source","node.name"=>NAME,"node.description"=>"Denoised Microphone",
+            "node.virtual"=>"true","node.latency"=>latency,"audio.channels"=>"1","audio.position"=>"[ MONO ]",
+            "priority.session"=>"1","adapter.auto-port-config"=>PORTS
+        },
+    )?;
+    playback(source)
+}
+
+fn sink<'a>(core: &'a pw::core::Core, latency: &str) -> Result<Endpoint<'a, Vec<f32>>> {
+    let stream = StreamBox::new(
+        core,
+        "Denoised Output",
+        properties! {
+            "media.type"=>"Audio","media.category"=>"Playback","media.class"=>"Audio/Sink",
+            "node.name"=>SINK,"node.description"=>"Denoised Output","node.virtual"=>"true",
+            "node.latency"=>latency,"audio.channels"=>"1","audio.position"=>"[ MONO ]",
+            "priority.session"=>"1","adapter.auto-port-config"=>PORTS
+        },
+    )?;
+    capture(stream, decode)
+}
+
+fn decode(samples: &mut Vec<f32>, bytes: &[u8]) {
+    samples.extend(
+        bytes
+            .chunks_exact(4)
+            .map(|b| f32::from_le_bytes(b.try_into().unwrap())),
+    )
+}
+
+struct Output {
+    pipeline: Pipeline,
+    monitor: Monitor,
+    clean: Vec<f32>,
+}
+impl Output {
+    fn new(model: &str, monitor: Monitor) -> Result<Self> {
+        Ok(Self {
+            pipeline: Pipeline::new(model, 48000)?,
+            monitor,
+            clean: Vec::new(),
+        })
     }
-    check(&source)?;
-    eprintln!("Denoised Microphone node={}", source.node_id());
-    let record = Rc::new(RefCell::new(Recording::default()));
-    let recorder;
-    let _consumer;
-    if file.is_some() {
-        recorder = StreamBox::new(
-            &core,
-            "denoise-tray verification",
+    fn push(&mut self, samples: &[f32], last: bool) -> Result<()> {
+        self.clean.clear();
+        self.pipeline.push(samples, last, &mut self.clean)?;
+        self.monitor.send(&self.clean);
+        Ok(())
+    }
+}
+
+pub fn live(
+    input: cpal::Device,
+    output: Option<cpal::Device>,
+    model: &str,
+    stop: Stop,
+) -> Result<()> {
+    let (_capture, queue, rate) = devices::start(input, true, stop.clone())?;
+    let mut pipeline = Pipeline::new(model, rate)?;
+    pw::init();
+    let main = pw::main_loop::MainLoopRc::new(None)?;
+    let context = pw::context::ContextRc::new(&main, None)?;
+    let core = context.connect_rc(None).context("connect to PipeWire")?;
+    let source = microphone(&core, LIVE_LATENCY)?;
+    let mut remote = if let Some(device) = output {
+        let monitor = Monitor::new(device, stop.clone())?;
+        Some((sink(&core, LIVE_LATENCY)?, Output::new(model, monitor)?))
+    } else {
+        None
+    };
+    let mut block = Vec::new();
+    let mut clean = Vec::new();
+    while !stop.load(Ordering::Acquire) {
+        main.loop_().iterate(pw::loop_::Timeout::Finite(PERIOD));
+        check(&source.stream)?;
+        // The sink runs even when no microphone samples are available.
+        if let Some((sink, output)) = &mut remote {
+            check(&sink.stream)?;
+            let mut samples = sink.data.borrow_mut();
+            if !samples.is_empty() {
+                output.push(&samples, false)?;
+                samples.clear();
+            }
+        }
+        block.clear();
+        while let Some(x) = queue.pop() {
+            block.push(x);
+        }
+        if block.is_empty() {
+            continue;
+        }
+        clean.clear();
+        pipeline.push(&block, false, &mut clean)?;
+        let mut p = source.data.borrow_mut();
+        p.queue.extend(&clean);
+        let excess = p
+            .queue
+            .len()
+            .saturating_sub((p.quantum * 2 + 512).max(1440));
+        p.queue.drain(..excess);
+    }
+    Ok(())
+}
+
+// Explicit links keep verification off default hardware and independent of
+// session-manager autoconnect policy. Both endpoints expose one mono port.
+fn link(core: &pw::core::Core, from: u32, to: u32) -> Result<pw::link::Link> {
+    Ok(core.create_object(
+        "link-factory",
+        &properties! {
+            "link.output.port"=>from.to_string(),
+            "link.input.port"=>to.to_string()
+        },
+    )?)
+}
+
+struct Probe {
+    audio: Vec<f32>,
+    recording: Recording,
+    output: Output,
+    processed: usize,
+}
+impl Probe {
+    fn new(input: &Audio, model: &str) -> Result<Self> {
+        let mut audio = Vec::with_capacity(input.length());
+        if input.rate == 48000 {
+            audio.extend_from_slice(&input.samples);
+        } else {
+            let mut converter = nnnoiseless::Resampler::new(input.rate as f64, 48000., 1);
+            converter.process(&input.samples, &mut audio);
+            converter.flush(&mut audio);
+        }
+        audio.resize(input.length(), 0.);
+        // Distinguish the call from the simultaneous microphone signal.
+        audio.reverse();
+        Ok(Self {
+            output: Output::new(model, Monitor::verification(audio.len() + 1))?,
+            audio,
+            recording: Recording::default(),
+            processed: 0,
+        })
+    }
+    fn start(&self, player: &mut Playback) {
+        player.queue.extend(SYNC);
+        player.queue.extend(&self.audio);
+        player.drained = true;
+    }
+    fn receive(&mut self, samples: &[f32]) -> Result<()> {
+        if self.processed == self.audio.len() {
+            return Ok(());
+        }
+        self.recording.append_samples(samples.iter().copied());
+        let Some(offset) = self.recording.offset else {
+            return Ok(());
+        };
+        let end = (self.recording.data.len() - offset).min(self.audio.len());
+        let payload = &self.recording.data[offset + self.processed..offset + end];
+        ensure!(
+            payload == &self.audio[self.processed..end],
+            "virtual sink playback mismatch at block starting {}",
+            self.processed
+        );
+        self.output.push(payload, end == self.audio.len())?;
+        self.processed = end;
+        Ok(())
+    }
+    fn verify(self, model: &str) -> Result<()> {
+        let actual = self.output.monitor.recorded();
+        let mut expected = Vec::new();
+        Pipeline::new(model, 48000)?.push(&self.audio, true, &mut expected)?;
+        ensure!(
+            actual == expected,
+            "denoised monitor mismatch ({} of {} samples received)",
+            actual.len(),
+            expected.len()
+        );
+        eprintln!(
+            "virtual sink to monitor: {} frames match offline denoising",
+            actual.len()
+        );
+        Ok(())
+    }
+}
+
+pub fn test(input: Audio, mut pipeline: Pipeline, model: &str) -> Result<Vec<f32>> {
+    let mut probe = Probe::new(&input, model)?;
+    pw::init();
+    let main = pw::main_loop::MainLoopRc::new(None)?;
+    let context = pw::context::ContextRc::new(&main, None)?;
+    let core = context.connect_rc(None).context("connect to PipeWire")?;
+    let source = microphone(&core, TEST_LATENCY)?;
+    let sink = sink(&core, TEST_LATENCY)?;
+    // A second native client plays the call and records the microphone.
+    let client = context.connect_rc(None)?;
+    let recorder = capture(
+        StreamBox::new(
+            &client,
+            "denoise-tray recorder",
             properties! {
                 "media.type"=>"Audio","media.category"=>"Capture","target.object"=>NAME,
-                "node.dont-fallback"=>"true","node.latency"=>"480/48000"
+                "node.autoconnect"=>"false","node.dont-fallback"=>"true","node.latency"=>TEST_LATENCY,
+                "adapter.auto-port-config"=>PORTS
             },
-        )?;
-        _consumer = recorder
-            .add_local_listener_with_user_data(record.clone())
-            .process(|s, r| {
-                let Some(mut buf) = s.dequeue_buffer() else {
-                    return;
-                };
-                let Some(d) = buf.datas_mut().first_mut() else {
-                    return;
-                };
-                let start = d.chunk().offset() as usize;
-                let end = start + d.chunk().size() as usize;
-                if let Some(bytes) = d.data().and_then(|b| b.get(start..end)) {
-                    r.borrow_mut().append(bytes);
-                }
-            })
-            .register()?;
-        connect(&recorder, Direction::Input)?;
-        while recorder.state() != StreamState::Streaming || source.state() != StreamState::Streaming
-        {
-            wait();
-            check(&recorder)?;
-            check(&source)?;
-            ensure!(
-                begin.elapsed() < Duration::from_secs(10),
-                "recorder did not link to {NAME} (check session manager)"
-            );
+        )?,
+        Recording::append,
+    )?;
+    let player = playback(StreamBox::new(
+        &client,
+        "denoise-tray caller",
+        properties! {
+            "media.type"=>"Audio","media.category"=>"Playback","target.object"=>SINK,
+            "node.autoconnect"=>"false","node.dont-fallback"=>"true","node.latency"=>TEST_LATENCY,
+            "adapter.auto-port-config"=>PORTS
+        },
+    )?)?;
+    let streams = [
+        &source.stream,
+        &sink.stream,
+        &recorder.stream,
+        &player.stream,
+    ];
+    let begin = Instant::now();
+    let wait = || -> Result<()> {
+        main.loop_().iterate(pw::loop_::Timeout::Finite(PERIOD));
+        for s in streams {
+            check(s)?;
         }
-        let mut p = play.borrow_mut();
-        p.clock = 0;
-        p.queue.extend(SYNC);
+        Ok(())
+    };
+    while streams.iter().any(|s| s.state() == StreamState::Connecting) {
+        wait()?;
+        ensure!(
+            begin.elapsed() < Duration::from_secs(5),
+            "PipeWire registration timed out"
+        );
     }
+    eprintln!(
+        "Denoised Microphone node={} Denoised Output node={}",
+        source.stream.node_id(),
+        sink.stream.node_id()
+    );
+    // A stream can be Paused before the daemon publishes its DSP port.
+    // Watch on the same connection that will request both links.
+    let nodes = streams.map(|s| s.node_id());
+    let ports = Rc::new(RefCell::new([None; 4]));
+    let found = ports.clone();
+    let registry = core.get_registry()?;
+    let _listener = registry
+        .add_listener_local()
+        .global(move |global| {
+            if global.type_ != pw::types::ObjectType::Port {
+                return;
+            }
+            let Some(node) = global
+                .props
+                .and_then(|p| p.get("node.id")?.parse::<u32>().ok())
+            else {
+                return;
+            };
+            if let Some(i) = nodes.iter().position(|&id| id == node) {
+                found.borrow_mut()[i] = Some(global.id);
+            }
+        })
+        .register();
+    while ports.borrow().contains(&None) {
+        wait()?;
+        ensure!(
+            begin.elapsed() < Duration::from_secs(5),
+            "PipeWire port registration timed out: {:?}",
+            ports.borrow()
+        );
+    }
+    let [mic, sink_port, record, call] = ports.borrow().map(Option::unwrap);
+    let _mic_link = link(&core, mic, record)?;
+    let _call_link = link(&core, call, sink_port)?;
+    while streams.iter().any(|s| s.state() != StreamState::Streaming) {
+        wait()?;
+        ensure!(
+            begin.elapsed() < Duration::from_secs(10),
+            "PipeWire duplex links did not start"
+        );
+    }
+    source.data.borrow_mut().clock = 0;
+    source.data.borrow_mut().queue.extend(SYNC);
+    probe.start(&mut player.data.borrow_mut());
+    let length = input.length();
+    // Match --offline block boundaries so resampler rounding is identical.
+    let block = (input.rate / 100).max(1) as usize;
     let mut cursor = 0;
-    let mut block = Vec::new();
     let mut output = Vec::new();
     let mut first = None;
-    while !stop.load(Ordering::Acquire) {
-        wait();
-        check(&source)?;
-        let mut p = play.borrow_mut();
-        output.clear();
-        if let Some(audio) = &file {
-            let length = audio.length();
-            ensure!(
-                begin.elapsed().as_secs_f64() < length as f64 / 48000. + 15.,
-                "virtual microphone capture timed out"
-            );
-            ensure!(p.gaps == 0, "source underrun during test");
-            let mut r = record.borrow_mut();
-            if let Some(offset) = r.offset {
-                if r.data.len() >= offset + length {
-                    let latency = r.received.unwrap().duration_since(first.unwrap());
-                    eprintln!(
-                        "input to recorded prefix={latency:?} quantum={} frames underruns={}",
-                        p.quantum, p.gaps
-                    );
-                    return Ok(r.data.drain(offset..offset + length).collect());
-                }
+    loop {
+        wait()?;
+        ensure!(
+            begin.elapsed().as_secs_f64() < length as f64 / 48000. + 15.,
+            "duplex test timed out (monitor received {} frames)",
+            probe.processed
+        );
+        let mut call = sink.data.borrow_mut();
+        if !call.is_empty() {
+            probe.receive(&call)?;
+            call.clear();
+        }
+        let mut p = source.data.borrow_mut();
+        ensure!(p.gaps == 0, "source underrun during test");
+        let mut r = recorder.data.borrow_mut();
+        if let Some(offset) = r.offset {
+            if r.data.len() >= offset + length && probe.processed == length {
+                let latency = r
+                    .received
+                    .unwrap()
+                    .duration_since(first.context("unexpected microphone prefix")?);
+                eprintln!(
+                    "input to recorded prefix={latency:?} quantum={} frames underruns={}",
+                    p.quantum, p.gaps
+                );
+                probe.verify(model)?;
+                return Ok(r.data.drain(offset..offset + length).collect());
             }
-            // The graph clock paces the synthetic device, including non-48k WAVs.
-            let end = (p.clock * audio.rate as usize / 48000).min(audio.samples.len());
-            if end == cursor {
-                continue;
+        }
+        let available = (p.clock * input.rate as usize / 48000).min(input.samples.len());
+        while cursor < available {
+            let end = (cursor + block).min(input.samples.len());
+            if end > available {
+                break;
             }
             first.get_or_insert_with(Instant::now);
-            p.drained = end == audio.samples.len();
-            pipeline.push(&audio.samples[cursor..end], p.drained, &mut output)?;
+            p.drained = end == input.samples.len();
+            output.clear();
+            pipeline.push(&input.samples[cursor..end], p.drained, &mut output)?;
+            p.queue.extend(&output);
             cursor = end;
-        } else if let Some(q) = &mic {
-            block.clear();
-            while let Some(x) = q.pop() {
-                block.push(x);
-            }
-            if block.is_empty() {
-                continue;
-            }
-            pipeline.push(&block, false, &mut output)?;
-            if let Some(m) = &mut monitor {
-                m.send(&output);
-            }
-            // Retain only recent speech while nobody has opened the source.
-            let excess =
-                (p.queue.len() + output.len()).saturating_sub((p.quantum * 2 + 512).max(1440));
-            let discard = excess.min(p.queue.len());
-            p.queue.drain(..discard);
         }
-        p.queue.extend(&output);
     }
-    Ok(Vec::new())
 }
 
 #[cfg(test)]
@@ -323,5 +558,47 @@ mod tests {
         let offset = r.offset.unwrap();
         assert_eq!(&r.data[offset..offset + 2], &[0.125, -0.25]);
         assert_eq!(p.gaps, 0);
+    }
+
+    #[test]
+    fn caller_reaches_monitor_for_every_model() -> Result<()> {
+        let input = Audio {
+            rate: 22050,
+            samples: (0..2531)
+                .map(|i| ((i * 31 % 101) as f32 - 50.) / 256.)
+                .collect(),
+        };
+        for model in crate::dsp::MODELS {
+            let mut probe = Probe::new(&input, model)?;
+            let mut caller = Playback::default();
+            probe.start(&mut caller);
+            probe.receive(&[0.; 67])?;
+            // Split the marker and straddle both model and graph boundaries.
+            for quantum in [7, 256, 480, 1024, 128].into_iter().cycle().take(25) {
+                let mut buf = vec![0; 4 * quantum];
+                caller.render(&mut buf);
+                let mut samples = Vec::new();
+                decode(&mut samples, &buf);
+                probe.receive(&samples)?;
+                if caller.queue.is_empty() {
+                    break;
+                }
+            }
+            assert_eq!(probe.processed, input.length());
+            probe.verify(model)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn damaged_call_fails_verification() -> Result<()> {
+        let input = Audio {
+            rate: 48000,
+            samples: vec![0.1; 480],
+        };
+        let mut probe = Probe::new(&input, "rnnoise")?;
+        probe.receive(&SYNC)?;
+        assert!(probe.receive(&[0.; 480]).is_err());
+        Ok(())
     }
 }

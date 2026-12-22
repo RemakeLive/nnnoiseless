@@ -1,4 +1,4 @@
-//! SGEMM for the fixed row-major shapes in i10. Each SIMD lane accumulates
+//! SGEMM for the fixed row-major shapes in the student plans. Each SIMD lane accumulates
 //! one output in increasing K order. No horizontal reduction or temporary C.
 
 /// Convolution weights occupy the left operand. On wasm, group six output
@@ -17,7 +17,10 @@ impl ConvWeights {
             not(feature = "reference")
         ))]
         let data = {
-            assert!(k > 0 && k <= data.len() && data.len().is_multiple_of(6 * k));
+            // The smaller exports have projections without complete SIMD tiles.
+            if !(data.len() / k).is_multiple_of(6) {
+                return Self { data, k };
+            }
             let mut packed = vec![0.; data.len()];
             for (src, dst) in data.chunks_exact(6 * k).zip(packed.chunks_exact_mut(6 * k)) {
                 super::transpose(src, dst, k);
@@ -40,9 +43,25 @@ impl ConvWeights {
             let channels = self.k / TAPS;
             let rows = self.data.len() / self.k;
             let n = out.len() / rows;
+            if !rows.is_multiple_of(6) {
+                if TAPS == 1 {
+                    return gemm(&self.data, x, out, self.k);
+                }
+                // Unpacked width-three convolution for non-tiled channel counts.
+                for (weights, row) in self.data.chunks_exact(self.k).zip(out.chunks_exact_mut(n)) {
+                    row.fill(0.);
+                    for (i, &weight) in weights.iter().enumerate() {
+                        let start = (i / TAPS) * (n + TAPS - 1) + i % TAPS;
+                        for (v, &sample) in row.iter_mut().zip(&x[start..]) {
+                            *v += weight * sample;
+                        }
+                    }
+                }
+                return;
+            }
             assert_eq!(self.k, channels * TAPS);
             assert_eq!(channels.checked_mul(n + TAPS - 1), Some(x.len()));
-            assert!(n.is_multiple_of(8) && out.len() == rows * n);
+            assert!(n.is_multiple_of(4) && out.len() == rows * n);
             // SAFETY: new packs complete six-row tiles. The TAPS-1 extra
             // elements per input row cover the last shifted vector load.
             unsafe { wasm::wide::<true, TAPS>(&self.data, x, out, self.k, n) }
@@ -62,18 +81,27 @@ pub fn gemm(a: &[f32], b: &[f32], c: &mut [f32], k: usize) {
     assert!(a.len() == m * k && b.len() == k * n && c.len() == m.checked_mul(n).unwrap());
     #[cfg(all(target_arch = "x86_64", not(feature = "reference")))]
     if n.is_multiple_of(8)
-        && m.is_multiple_of(6)
+        && m >= 6
         && is_x86_feature_detected!("fma")
         && is_x86_feature_detected!("avx2")
     {
-        // SAFETY: dimensions checked above. Each call uses six complete rows
-        // and only complete vectors; the CPU features are checked at runtime.
+        // Small has 64 channels. Use the same SIMD kernel for the first
+        // 60 rows and leave only the partial tile to the scalar path.
+        let tiled = m - m % 6;
+        let (lhs, tail) = a.split_at(tiled * k);
+        let (dst, rest) = c.split_at_mut(tiled * n);
+        // SAFETY: complete six-row tiles and vectors, CPU features checked above.
         unsafe {
             if is_x86_feature_detected!("avx512f") {
-                return x86::wide(a, b, c, k, n);
+                x86::wide(lhs, b, dst, k, n);
+            } else {
+                x86::narrow(lhs, b, dst, k, n);
             }
-            return x86::narrow(a, b, c, k, n);
         }
+        if !tail.is_empty() {
+            scalar(tail, b, rest, k, n);
+        }
+        return;
     }
     #[cfg(all(
         target_arch = "wasm32",
@@ -312,6 +340,7 @@ mod tests {
     #[test]
     fn tiles_and_tails() {
         for (m, k, n) in [
+            (64, 192, 128),
             (12, 18, 72),
             (6, 7, 12),
             (6, 72, 216),

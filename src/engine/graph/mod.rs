@@ -1,4 +1,4 @@
-//! Static execution plan for the 230-node FastEnhancer Students v1.5 duo export.
+//! Static execution plan for FastEnhancer Students.
 mod onnx;
 mod rf;
 mod stft;
@@ -23,7 +23,47 @@ use rf::{Block, Workspace};
 use std::{io, path::Path};
 use stft::Spectral;
 
+#[cfg(test)]
 const C: usize = 96;
+
+#[derive(Clone, Copy)]
+struct Plan {
+    channels: usize,
+    depth: usize,
+    freq: usize,
+    hidden: usize,
+    blocks: usize,
+    expand: &'static str,
+    exponent: &'static str,
+}
+impl Plan {
+    fn new(
+        channels: usize,
+        depth: usize,
+        freq: usize,
+        hidden: usize,
+        blocks: usize,
+        expand: &'static str,
+        exponent: &'static str,
+    ) -> Self {
+        Self {
+            channels,
+            depth,
+            freq,
+            hidden,
+            blocks,
+            expand,
+            exponent,
+        }
+    }
+    fn hop(self) -> usize {
+        if self.hidden == D {
+            HOP
+        } else {
+            512
+        }
+    }
+}
 const F: usize = 128;
 
 // Each 128-wide convolution row spans eight cache lines. Align the two
@@ -52,34 +92,44 @@ fn conv_buffer(storage: &mut [f32]) -> &mut [f32] {
     target_feature = "simd128",
     not(feature = "reference")
 ))]
-const COLS: usize = C * (F + 2);
+const PER_CHANNEL: usize = F + 2;
 #[cfg(not(all(
     target_arch = "wasm32",
     target_feature = "simd128",
     not(feature = "reference")
 )))]
-const COLS: usize = C * 3 * F;
+const PER_CHANNEL: usize = 3 * F;
 
 /// Explicit ONNX state, in cache_in / cache_out order.
 #[derive(Clone)]
 pub struct State {
-    history: [f32; DELAY_SAMPLES],
-    overlap: [f32; DELAY_SAMPLES],
-    hidden: [Box<[f32; D * D]>; 4],
+    history: Vec<f32>,
+    overlap: Vec<f32>,
+    hidden: [Vec<f32>; 4],
 }
 
 impl Default for State {
     fn default() -> Self {
-        Self {
-            history: [0.; DELAY_SAMPLES],
-            overlap: [0.; DELAY_SAMPLES],
-            hidden: std::array::from_fn(|_| Box::new([0.; D * D])),
-        }
+        Self::new(DELAY_SAMPLES, 4, D * D)
     }
 }
 
 impl State {
-    /// Clear all six caches without reallocating.
+    fn new(delay: usize, blocks: usize, size: usize) -> Self {
+        Self {
+            history: vec![0.; delay],
+            overlap: vec![0.; delay],
+            hidden: std::array::from_fn(|i| {
+                if i < blocks {
+                    vec![0.; size]
+                } else {
+                    Vec::new()
+                }
+            }),
+        }
+    }
+
+    /// Clear all caches without reallocating.
     pub fn reset(&mut self) {
         self.history.fill(0.);
         self.overlap.fill(0.);
@@ -88,7 +138,7 @@ impl State {
         }
     }
 
-    /// Borrow input history, synthesis overlap and four GRU states in ONNX order.
+    /// Borrow input history, synthesis overlap and GRU states in ONNX order. Unused trailing slots are empty.
     pub fn caches(&self) -> [&[f32]; 6] {
         let [a, b, c, d] = &self.hidden;
         [&self.history, &self.overlap, &a[..], &b[..], &c[..], &d[..]]
@@ -155,7 +205,7 @@ impl Conv {
     ))]
     fn padded(&self, x: &[f32], cols: &mut [f32], out: &mut [f32]) {
         // Store each channel once. The kernel loads its three shifted windows.
-        debug_assert_eq!(cols.len(), COLS);
+        debug_assert_eq!(cols.len(), self.bias.len() * PER_CHANNEL);
         for (src, row) in x
             .as_chunks::<F>()
             .0
@@ -198,10 +248,10 @@ struct Deconv {
     bias: Vec<f32>,
 }
 impl Deconv {
-    fn load(w: &mut Weights) -> io::Result<Self> {
-        let mut weight = vec![0.; 18 * C]; // 16 rows plus two for a full GEMM tile
+    fn load(w: &mut Weights, channels: usize) -> io::Result<Self> {
+        let mut weight = vec![0.; 18 * channels]; // 16 rows plus two for a full GEMM tile
         transpose(
-            &w.get("model.dec_post.2.weight", &[C, 2, 8])?,
+            &w.get("model.dec_post.2.weight", &[channels, 2, 8])?,
             &mut weight,
             16,
         );
@@ -211,7 +261,7 @@ impl Deconv {
         })
     }
     fn apply(&self, x: &[f32], cols: &mut [f32], mask: &mut [f32]) {
-        gemm(&self.weight, x, &mut cols[..18 * F], C);
+        gemm(&self.weight, x, &mut cols[..18 * F], self.weight.len() / 18);
         #[cfg(all(
             target_arch = "wasm32",
             target_feature = "simd128",
@@ -243,13 +293,14 @@ impl Deconv {
     }
 }
 
-/// Low-level i10 inference for callers that manage the raw delay themselves.
+/// Low-level student inference for callers that manage the raw delay themselves.
 ///
 /// One instance per stream. For arbitrary chunks and aligned output use
 /// [`super::Engine`].
 pub struct FrameEngine {
     /// Recurrent state. Clone and restore this value to replay from a hop boundary.
     pub state: State,
+    plan: Plan,
     spectral: Spectral,
     encoder: Vec<Conv>,
     reduce: Vec<f32>,
@@ -259,7 +310,7 @@ pub struct FrameEngine {
     post: Conv,
     decoder: Vec<Conv>,
     deconv: Deconv,
-    skips: [Vec<f32>; 4],
+    skips: Vec<Vec<f32>>,
     cols: Vec<f32>,
     concat: Vec<f32>,
     tmp: Vec<f32>,
@@ -268,7 +319,7 @@ pub struct FrameEngine {
 }
 
 impl FrameEngine {
-    /// Read a trusted i10 ONNX file and start with zero caches.
+    /// Read a trusted student ONNX file and start with zero caches.
     pub fn from_path(path: impl AsRef<Path>) -> io::Result<Self> {
         Self::from_bytes(&std::fs::read(path)?)
     }
@@ -276,91 +327,117 @@ impl FrameEngine {
     ///
     /// Checks graph structure and initializer shapes, without authenticating the file.
     pub fn from_bytes(bytes: &[u8]) -> io::Result<Self> {
-        let mut w = Weights::load_bytes(bytes)?;
-        let mut encoder = vec![Conv::load(&mut w, "model.enc_pre.0", C, 8, 2)?];
+        let (mut w, plan) = Weights::load_bytes(bytes)?;
+        let Plan {
+            channels: c,
+            depth,
+            freq: f,
+            hidden: d,
+            blocks: count,
+            ..
+        } = plan;
+        // One fewer encoder activation shifts all early val_N IDs by one.
+        let shift = 3 - depth;
+        let mut encoder = vec![Conv::load(&mut w, "model.enc_pre.0", c, 8, 2)?];
         let mut decoder = Vec::new();
-        for i in 0..3 {
+        for i in 0..depth {
             encoder.push(Conv::load(
                 &mut w,
                 &format!("model.encoder.{i}.0"),
-                C,
-                C,
+                c,
+                c,
                 3,
             )?);
             decoder.push(Conv::load(
                 &mut w,
                 &format!("model.decoder.{i}.0"),
-                C,
-                2 * C,
+                c,
+                2 * c,
                 1,
             )?);
             decoder.push(Conv::load(
                 &mut w,
                 &format!("model.decoder.{i}.2"),
-                C,
-                C,
+                c,
+                c,
                 3,
             )?);
         }
-        decoder.push(Conv::load(&mut w, "model.dec_post.0", C, 2 * C, 1)?);
-        let scale = w.get("val_194", &[1])?[0];
+        decoder.push(Conv::load(&mut w, "model.dec_post.0", c, 2 * c, 1)?);
+        let scale = w.get(&format!("val_{}", 194 - shift), &[1])?[0];
         let mut blocks = Vec::new();
-        for i in 0..4 {
-            blocks.push(Block::load(&mut w, i, scale)?)
+        for i in 0..count {
+            blocks.push(Block::load(&mut w, i, scale, plan)?)
         }
         Ok(Self {
-            state: State::default(),
-            spectral: Spectral::load(&mut w)?,
+            plan,
+            state: State::new(1024 - plan.hop(), count, f * d),
+            spectral: Spectral::load(&mut w, plan.exponent)?,
             encoder,
             decoder,
             blocks,
-            reduce: w.get("val_58", &[F, D])?,
-            pre: Conv::load(&mut w, "model.rf_pre.1", D, C, 1)?,
-            expand: w.get("val_642", &[D, F])?,
-            post: Conv::load(&mut w, "model.rf_post.1", C, D, 1)?,
-            deconv: Deconv::load(&mut w)?,
-            skips: std::array::from_fn(|_| vec![0.; C * F]),
-            cols: vec![0.; COLS + PAD],
-            concat: vec![0.; 2 * C * F + PAD],
-            tmp: vec![0.; C * F],
-            features: vec![0.; D * D],
-            work: Workspace::new(),
+            reduce: w.get(&format!("val_{}", 58 - shift), &[F, f])?,
+            pre: Conv::load(&mut w, "model.rf_pre.1", d, c, 1)?,
+            expand: w.get(plan.expand, &[f, F])?,
+            post: Conv::load(&mut w, "model.rf_post.1", c, d, 1)?,
+            deconv: Deconv::load(&mut w, c)?,
+            skips: vec![vec![0.; c * F]; depth + 1],
+            cols: vec![0.; c * PER_CHANNEL + PAD],
+            concat: vec![0.; 2 * c * F + PAD],
+            tmp: vec![0.; c * F],
+            features: vec![0.; f * d],
+            work: Workspace::new(f, d),
         })
     }
 
-    /// Consume exactly one hop, update all six caches and emit one delayed hop.
-    ///
-    /// Input is normalized mono PCM at 48 kHz. The first 704 output samples
-    /// precede the input. Append zero hops to flush the tail of a finite clip.
-    /// This method does no allocation, clipping or finiteness checks.
-    pub fn process_frame(&mut self, input: &[f32; HOP], out: &mut [f32; HOP]) {
+    /// Samples per raw inference call.
+    pub fn hop(&self) -> usize {
+        self.plan.hop()
+    }
+    /// Leading raw samples to discard.
+    pub fn delay(&self) -> usize {
+        1024 - self.hop()
+    }
+
+    /// Consume one normalized mono hop and emit one delayed hop without allocating.
+    /// Both slices must contain exactly `self.hop()` samples. Use zero hops to drain.
+    pub fn process_frame(&mut self, input: &[f32], out: &mut [f32]) {
+        assert_eq!(input.len(), self.hop());
+        assert_eq!(out.len(), self.hop());
+        let Plan {
+            channels: c,
+            depth,
+            freq: f,
+            hidden: d,
+            ..
+        } = self.plan;
         let cols = conv_buffer(&mut self.cols);
         let concat = conv_buffer(&mut self.concat);
         self.spectral.analyze(&mut self.state, input, cols);
         self.encoder[0].apply(&cols[..16 * F], &mut self.skips[0], true);
-        for i in 1..4 {
+        for i in 1..=depth {
             let (src, dst) = self.skips.split_at_mut(i);
             self.encoder[i].padded(&src[i - 1], cols, &mut dst[0]);
         }
 
         // Switch from [channel,frequency] to [frequency,hidden] for the GRUs.
-        gemm(&self.skips[3], &self.reduce, &mut self.tmp[..C * D], F);
+        gemm(&self.skips[depth], &self.reduce, &mut self.tmp[..c * f], F);
         self.pre
-            .apply(&self.tmp[..C * D], &mut cols[..D * D], false);
-        transpose(&cols[..D * D], &mut self.features, D);
+            .apply(&self.tmp[..c * f], &mut cols[..f * d], false);
+        transpose(&cols[..f * d], &mut self.features, f);
         for (block, h) in self.blocks.iter().zip(&mut self.state.hidden) {
             block.apply(&mut self.features, &mut h[..], &mut self.work);
         }
-        transpose(&self.features, &mut cols[..D * D], D);
-        gemm(&cols[..D * D], &self.expand, &mut self.tmp[..D * F], D);
-        let (current, _) = concat.split_at_mut(C * F);
-        self.post.apply(&self.tmp[..D * F], current, false);
+        transpose(&self.features, &mut cols[..f * d], d);
+        gemm(&cols[..f * d], &self.expand, &mut self.tmp[..d * F], f);
+        let (current, _) = concat.split_at_mut(c * F);
+        self.post.apply(&self.tmp[..d * F], current, false);
 
-        for i in 0..4 {
-            concat[C * F..].copy_from_slice(&self.skips[3 - i]);
+        for i in 0..=depth {
+            concat[c * F..].copy_from_slice(&self.skips[depth - i]);
             self.decoder[2 * i].apply(concat, &mut self.tmp, true);
-            if i < 3 {
-                self.decoder[2 * i + 1].padded(&self.tmp, cols, &mut concat[..C * F]);
+            if i < depth {
+                self.decoder[2 * i + 1].padded(&self.tmp, cols, &mut concat[..c * F]);
             }
         }
         self.deconv.apply(&self.tmp, cols, &mut concat[..1024]);
@@ -389,7 +466,7 @@ mod tests {
             bias: (0..C).map(|i| i as f32 / 128.).collect(),
         };
         let mut output = vec![f32::NAN; C * F];
-        layer.padded(&input, &mut vec![f32::NAN; COLS], &mut output);
+        layer.padded(&input, &mut vec![f32::NAN; C * PER_CHANNEL], &mut output);
         for ch in 0..C {
             let row = &input[(C - 1 - ch) * F..][..F];
             for i in 0..F {
