@@ -76,7 +76,7 @@ pub fn start(device: Device, input: bool, stop: Stop) -> Result<(Stream, Queue, 
     if let SupportedBufferSize::Range { min, max } = *spec.buffer_size() {
         config.buffer_size = cpal::BufferSize::Fixed((rate / 100).clamp(min, max));
     }
-    let queue = Arc::new(ArrayQueue::new(rate as usize / 25));
+    let queue = Arc::new(ArrayQueue::new((rate as usize / 25).max(4096)));
     macro_rules! dispatch {
         ($($variant:ident:$ty:ty),*)=>{match spec.sample_format(){
             $(SampleFormat::$variant=>open::<$ty>(&device,config,input,queue.clone(),stop),)*
