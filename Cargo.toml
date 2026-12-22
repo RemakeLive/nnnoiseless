@@ -1,4 +1,5 @@
 [workspace]
+members = [".", "app"]
 exclude = ["benches/criterion", "benchmarks", "gpu"]
 resolver = "2"
 

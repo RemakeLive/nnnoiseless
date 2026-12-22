@@ -1,0 +1,20 @@
+[package]
+name = "denoise-tray"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+nnnoiseless = { path = "..", default-features = false, features = ["engine","fastenhancer"] }
+anyhow = "1"
+cpal = "0.18.1"
+hound = "3.5"
+crossbeam-queue = "0.3"
+pipewire = { version = "0.10.1", features = ["v0_3_49"] }
+tempfile = "3"
+
+fltk = { version = "1.5", optional = true }
+tray-icon = { version = "0.28", default-features = false, features = ["ksni"], optional = true }
+
+[features]
+default = ["desktop"]
+desktop = ["dep:fltk", "dep:tray-icon"]
