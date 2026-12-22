@@ -5,6 +5,7 @@ use crate::{
     Audio,
 };
 use anyhow::{bail, ensure, Context, Result};
+use cpal::traits::HostTrait;
 use pipewire as pw;
 use pw::{
     properties::properties,
@@ -274,15 +275,27 @@ impl Output {
     }
 }
 
+pub enum MonitorTarget {
+    Off,
+    SystemDefault,
+    Device(cpal::Device),
+}
+
 pub enum Kind {
     Mic,
-    Sink(Option<cpal::Device>),
+    Sink(MonitorTarget),
 }
 
 pub struct VirtualDevice {
     pub slot: usize,
     pub name: String,
     pub kind: Kind,
+}
+
+fn rms(samples: &[f32]) -> f32 {
+    (samples.iter().map(|x| x * x).sum::<f32>() / samples.len() as f32)
+        .sqrt()
+        .min(1.)
 }
 
 pub fn live(
@@ -300,7 +313,9 @@ pub fn live(
         match opened {
             Ok((stream, queue, rate)) => Some((stream, queue, Pipeline::new(model, rate)?)),
             Err(e) if devices.iter().any(|d| matches!(d.kind, Kind::Sink(_))) => {
-                eprintln!("{}: {e:#}", tr("no_input"));
+                let message = format!("{}\n{e:#}", tr("mic_fallback"));
+                eprintln!("{message}");
+                feedback.report_error(message);
                 None
             }
             Err(e) => return Err(e),
@@ -318,15 +333,34 @@ pub fn live(
         match kind {
             Kind::Mic => {
                 let id = format!("denoise-tray.mic{slot}");
-                sources.push(named_microphone(&core, LIVE_LATENCY, &id, &name)?);
+                sources.push((slot - 1, named_microphone(&core, LIVE_LATENCY, &id, &name)?));
             }
-            Kind::Sink(device) => {
+            Kind::Sink(target) => {
+                let device = match target {
+                    MonitorTarget::Off => None,
+                    MonitorTarget::SystemDefault => cpal::default_host().default_output_device(),
+                    MonitorTarget::Device(device) => Some(device),
+                };
                 let id = format!("denoise-tray.sink{slot}");
                 let sink = named_sink(&core, LIVE_LATENCY, &id, &name)?;
-                let monitor = device
-                    .map(|d| Monitor::new(d, stop.clone(), Some(feedback.clone())))
-                    .transpose()?;
-                sinks.push((sink, Pipeline::new(model, 48000)?, monitor));
+                // Monitoring is best-effort: the virtual sink must exist even
+                // when the physical output is missing or fails to open.
+                // Surface the failure once and keep the rest of the graph.
+                let monitor = device.and_then(|d| {
+                    match Monitor::new(d, stop.clone(), Some(feedback.clone())) {
+                        Ok(monitor) => Some(monitor),
+                        Err(e) => {
+                            eprintln!("{}: {e:#}", tr("no_output"));
+                            if let Ok(mut slot) = feedback.error.lock() {
+                                if slot.is_none() {
+                                    *slot = Some(format!("{}: {e:#}", tr("no_output")));
+                                }
+                            }
+                            None
+                        }
+                    }
+                });
+                sinks.push((slot - 1, sink, Pipeline::new(model, 48000)?, monitor));
             }
         }
     }
@@ -334,47 +368,52 @@ pub fn live(
     let mut clean = Vec::new();
     while !stop.load(Ordering::Acquire) {
         main.loop_().iterate(pw::loop_::Timeout::Finite(PERIOD));
-        for source in &sources {
+        let mut level = None;
+        for (_, source) in &sources {
             check(&source.stream)?;
         }
         // The sink runs even when no microphone samples are available.
-        for (sink, pipeline, monitor) in &mut sinks {
+        for (index, sink, pipeline, monitor) in &mut sinks {
             check(&sink.stream)?;
             let mut samples = sink.data.borrow_mut();
             if !samples.is_empty() {
                 clean.clear();
                 pipeline.push(&samples, false, &mut clean)?;
+                feedback.activity[*index].store(true, Ordering::Relaxed);
+                if !clean.is_empty() {
+                    level = Some(rms(&clean).max(level.unwrap_or(0.)));
+                }
                 if let Some(monitor) = monitor {
                     monitor.send(&clean);
                 }
                 samples.clear();
             }
         }
-        let Some((_, queue, pipeline)) = &mut capture else {
-            continue;
-        };
-        block.clear();
-        while let Some(x) = queue.pop() {
-            block.push(x);
+        if let Some((_, queue, pipeline)) = &mut capture {
+            block.clear();
+            while let Some(x) = queue.pop() {
+                block.push(x);
+            }
+            if !block.is_empty() {
+                clean.clear();
+                pipeline.push(&block, false, &mut clean)?;
+                if !clean.is_empty() {
+                    level = Some(rms(&clean));
+                    for (index, source) in &sources {
+                        let mut p = source.data.borrow_mut();
+                        p.queue.extend(&clean);
+                        let excess = p
+                            .queue
+                            .len()
+                            .saturating_sub((p.quantum * 2 + 512).max(1440));
+                        p.queue.drain(..excess);
+                        feedback.activity[*index].store(true, Ordering::Relaxed);
+                    }
+                }
+            }
         }
-        if block.is_empty() {
-            continue;
-        }
-        clean.clear();
-        pipeline.push(&block, false, &mut clean)?;
-        // Peak-ish RMS of the denoised block for the window's level meter.
-        let energy = clean.iter().map(|x| x * x).sum::<f32>() / clean.len().max(1) as f32;
-        feedback
-            .level
-            .store(energy.sqrt().min(1.).to_bits(), Ordering::Relaxed);
-        for source in &sources {
-            let mut p = source.data.borrow_mut();
-            p.queue.extend(&clean);
-            let excess = p
-                .queue
-                .len()
-                .saturating_sub((p.quantum * 2 + 512).max(1440));
-            p.queue.drain(..excess);
+        if let Some(level) = level {
+            feedback.level.store(level.to_bits(), Ordering::Relaxed);
         }
     }
     Ok(())

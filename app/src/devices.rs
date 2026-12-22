@@ -15,16 +15,21 @@ use std::sync::{
 pub type Queue = Arc<ArrayQueue<f32>>;
 pub type Stop = Arc<AtomicBool>;
 
-// Channel back to the desktop UI: output level for the meter and the first
-// device error (e.g. a disconnected microphone) for user-visible reporting.
+// The UI consumes level and activity once per polling interval.
 #[derive(Default)]
 pub struct Feedback {
     pub level: AtomicU32,
+    pub activity: [AtomicBool; 6],
     pub error: Mutex<Option<String>>,
 }
 impl Feedback {
-    pub fn level(&self) -> f32 {
-        f32::from_bits(self.level.load(Ordering::Relaxed))
+    pub fn take_level(&self) -> f32 {
+        f32::from_bits(self.level.swap(0, Ordering::Relaxed))
+    }
+    pub fn report_error(&self, message: String) {
+        if let Ok(mut slot) = self.error.lock() {
+            slot.get_or_insert(message);
+        }
     }
     pub fn take_error(&self) -> Option<String> {
         self.error.lock().ok()?.take()
@@ -46,16 +51,12 @@ where
     let error = move |e| {
         eprintln!("{}: {e}", tr("audio"));
         if let Some(f) = &feedback {
-            if let Ok(mut slot) = f.error.lock() {
-                if slot.is_none() {
-                    let what = tr(if input { "mic" } else { "sink" });
-                    *slot = Some(format!(
-                        "{} ({what}): {e}.\n{}",
-                        tr("audio"),
-                        tr("disconnect")
-                    ));
-                }
-            }
+            let what = tr(if input { "mic" } else { "sink" });
+            f.report_error(format!(
+                "{} ({what}): {e}.\n{}",
+                tr("audio"),
+                tr("disconnect")
+            ));
         }
         stop.store(true, Ordering::Release);
     };
@@ -161,4 +162,15 @@ impl Monitor {
             self.queue.force_push(x);
         }
     }
+}
+
+#[test]
+fn feedback_is_consumed_once() {
+    let feedback = Feedback::default();
+    feedback.report_error(tr("mic_fallback").into());
+    feedback.level.store(0.25f32.to_bits(), Ordering::Relaxed);
+    assert_eq!(feedback.take_error().as_deref(), Some(tr("mic_fallback")));
+    assert_eq!(feedback.take_error(), None);
+    assert_eq!(feedback.take_level(), 0.25);
+    assert_eq!(feedback.take_level(), 0.);
 }

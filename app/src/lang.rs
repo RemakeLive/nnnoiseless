@@ -29,9 +29,11 @@ pub fn tr(key: &'static str) -> &'static str {
         ),
         "language" => ("Idioma", "Language"),
         "languages" => ("Español|English", "Español|English"),
+        "theme" => ("Tema", "Theme"),
+        "themes" => ("Claro|Oscuro|Sistema", "Light|Dark|System"),
         "restart" => (
-            "Reinicia la aplicación para cambiar el idioma.",
-            "Restart the app to change the language.",
+            "Reinicia la aplicación para cambiar el idioma o el tema.",
+            "Restart the app to change the language or theme.",
         ),
         "show" => ("Mostrar", "Show"),
         "power" => ("Iniciar/Detener", "Start/Stop"),
@@ -43,6 +45,14 @@ pub fn tr(key: &'static str) -> &'static str {
         "no_input" => (
             "No hay micrófono disponible.",
             "No microphone is available.",
+        ),
+        "mic_fallback" => (
+            "No se pudo abrir el micrófono. Las salidas seguirán funcionando.",
+            "Could not open the microphone. Outputs will keep running.",
+        ),
+        "no_output" => (
+            "No hay salida predeterminada disponible.",
+            "No default output is available.",
         ),
         "audio" => ("Error de audio", "Audio error"),
         "disconnect" => (

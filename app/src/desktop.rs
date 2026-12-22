@@ -9,7 +9,7 @@ use cpal::{traits::HostTrait, Device};
 use fltk::{
     app,
     button::{CheckButton, ToggleButton},
-    enums::{CallbackTrigger, Color},
+    enums::{CallbackTrigger, Color, FrameType},
     frame::Frame,
     group::{Group, Tabs},
     input::Input,
@@ -22,6 +22,7 @@ use std::{
     path::PathBuf,
     sync::{atomic::Ordering, Arc},
     thread::{self, JoinHandle},
+    time::{Duration, Instant},
 };
 use tray_icon::{
     menu::{Menu, MenuEvent, MenuItem},
@@ -62,6 +63,9 @@ fn config_path() -> Option<PathBuf> {
     Some(base.join("denoise-tray.conf"))
 }
 
+const DEFAULT_MONITOR: &str = "@default";
+const IDLE: Color = Color::from_rgb(128, 128, 128);
+
 #[derive(Default)]
 struct Slot {
     enabled: bool,
@@ -70,11 +74,35 @@ struct Slot {
     monitor: String,
 }
 
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Theme {
+    #[default]
+    Light,
+    Dark,
+    System,
+}
+
+impl Theme {
+    fn apply(self) {
+        app::set_scheme(match self {
+            Self::Light | Self::Dark => app::Scheme::Gleam,
+            Self::System => app::Scheme::Gtk,
+        });
+        if self == Self::Dark {
+            app::background(43, 43, 43);
+            app::background2(60, 60, 60);
+            // background2 can adjust the foreground for contrast.
+            app::foreground(240, 240, 240);
+        }
+    }
+}
+
 #[derive(Default)]
 struct Config {
     input: String,
     model: String,
     english: bool,
+    theme: Theme,
     slots: [Slot; 6],
 }
 impl Config {
@@ -94,6 +122,13 @@ impl Config {
                 "input" => this.input = value.to_string(),
                 "model" => this.model = value.to_string(),
                 "language" => this.english = value == "en",
+                "theme" => {
+                    this.theme = match value {
+                        "dark" => Theme::Dark,
+                        "system" => Theme::System,
+                        _ => Theme::Light,
+                    }
+                }
                 _ => {
                     let Some((number, field)) =
                         key.strip_prefix("dev").and_then(|s| s.split_once('.'))
@@ -119,10 +154,15 @@ impl Config {
     fn save(&self) {
         let Some(path) = config_path() else { return };
         let mut text = format!(
-            "input={}\nmodel={}\nlanguage={}\n",
+            "input={}\nmodel={}\nlanguage={}\ntheme={}\n",
             self.input,
             self.model,
-            if self.english { "en" } else { "es" }
+            if self.english { "en" } else { "es" },
+            match self.theme {
+                Theme::Light => "light",
+                Theme::Dark => "dark",
+                Theme::System => "system",
+            }
         );
         for (i, slot) in self.slots.iter().enumerate() {
             let n = i + 1;
@@ -139,6 +179,9 @@ impl Config {
         }
         let _ = std::fs::write(path, text);
     }
+    fn has_mic(&self) -> bool {
+        self.slots.iter().any(|s| s.enabled && !s.sink)
+    }
     fn devices(&self, names: &[String], outputs: &[Device]) -> Vec<graph::VirtualDevice> {
         let mut devices = Vec::new();
         for (i, slot) in self.slots.iter().enumerate() {
@@ -151,10 +194,15 @@ impl Config {
                 slot.name.clone()
             };
             let kind = if slot.sink {
-                let monitor = names
-                    .iter()
-                    .position(|n| n == &slot.monitor)
-                    .map(|i| outputs[i].clone());
+                let monitor = match slot.monitor.as_str() {
+                    "" => graph::MonitorTarget::Off,
+                    DEFAULT_MONITOR => graph::MonitorTarget::SystemDefault,
+                    name => names
+                        .iter()
+                        .position(|n| n == name)
+                        .map(|i| graph::MonitorTarget::Device(outputs[i].clone()))
+                        .unwrap_or(graph::MonitorTarget::Off),
+                };
                 graph::Kind::Sink(monitor)
             } else {
                 graph::Kind::Mic
@@ -199,25 +247,30 @@ fn selector(
     let mut choice = Choice::new(x, y, w, 30, label);
     choice.add_choice(first);
     for name in names {
-        choice.add_choice(&format!(" {name}"));
+        // Physical display names have @ stripped, so only the sentinel translates.
+        if name == DEFAULT_MONITOR {
+            choice.add_choice(tr("default"));
+        } else {
+            choice.add_choice(&format!(" {name}"));
+        }
     }
-    choice.set_value(
-        names
-            .iter()
-            .position(|n| n == saved)
-            .map_or(0, |i| i as i32 + 1),
-    );
+    choice.set_value(selection_index(names, saved));
     choice
 }
 
-fn selected(choice: &Choice, names: &[String]) -> String {
+fn selection_index(names: &[String], saved: &str) -> i32 {
     names
-        .get((choice.value() - 1) as usize)
-        .cloned()
-        .unwrap_or_default()
+        .iter()
+        .position(|n| n == saved)
+        .map_or(0, |i| i as i32 + 1)
+}
+
+fn selected(index: i32, names: &[String]) -> String {
+    names.get((index - 1) as usize).cloned().unwrap_or_default()
 }
 
 struct Row {
+    activity: Frame,
     enabled: CheckButton,
     name: Input,
     kind: Choice,
@@ -237,7 +290,7 @@ impl Row {
             enabled: self.enabled.value(),
             name: self.name.value().replace(['\r', '\n'], " "),
             sink,
-            monitor: selected(&self.monitor, names),
+            monitor: selected(self.monitor.value(), names),
         }
     }
 }
@@ -258,14 +311,17 @@ impl Drop for Worker {
 }
 
 pub fn run() -> Result<()> {
-    let _app = app::App::default().with_scheme(app::Scheme::Gleam);
+    let mut config = Config::load();
+    lang::init(config.english);
+    let _app = app::App::default();
+    config.theme.apply();
     let host = cpal::default_host();
     let inputs: Vec<_> = host.input_devices().into_iter().flatten().collect();
     let outputs: Vec<_> = host.output_devices()?.collect();
     let input_names = display_names(&inputs);
     let output_names = display_names(&outputs);
-    let mut config = Config::load();
-    lang::init(config.english);
+    let mut monitor_keys = output_names.clone();
+    monitor_keys.insert(0, DEFAULT_MONITOR.to_owned());
     let mut window = Window::new(200, 200, 720, 374, tr("title"));
     let tabs = Tabs::new(12, 12, 696, 350, "");
     let general = Group::new(12, 44, 696, 318, tr("general"));
@@ -286,12 +342,17 @@ pub fn run() -> Result<()> {
     input.emit(changed, ());
     model.emit(changed, ());
     let mut toggle = ToggleButton::new(220, 214, 340, 36, tr("start"));
-    toggle.set_selection_color(Color::from_rgb(60, 160, 90));
     let mut meter = Progress::new(220, 266, 340, 12, "");
     meter.set_minimum(0.);
     meter.set_maximum(1.);
-    meter.set_color(Color::from_rgb(230, 230, 230));
-    meter.set_selection_color(Color::from_rgb(60, 160, 90));
+    if config.theme == Theme::Light {
+        meter.set_color(Color::from_rgb(230, 230, 230));
+    }
+    if config.theme != Theme::System {
+        let active = Color::from_rgb(60, 160, 90);
+        toggle.set_selection_color(active);
+        meter.set_selection_color(active);
+    }
     general.end();
 
     let devices = Group::new(12, 44, 696, 318, tr("devices"));
@@ -302,7 +363,10 @@ pub fn run() -> Result<()> {
     let mut rows: [Row; 6] = std::array::from_fn(|i| {
         let slot = &config.slots[i];
         let y = 84 + 40 * i as i32;
-        let mut enabled = CheckButton::new(36, y, 56, 30, "");
+        let mut activity = Frame::new(24, y + 9, 12, 12, "");
+        activity.set_frame(FrameType::FlatBox);
+        activity.set_color(IDLE);
+        let mut enabled = CheckButton::new(42, y, 50, 30, "");
         enabled.set_label(&(i + 1).to_string());
         enabled.set_value(slot.enabled);
         let mut name = Input::new(100, y, 204, 30, "");
@@ -311,7 +375,7 @@ pub fn run() -> Result<()> {
         kind.add_choice(tr("mic"));
         kind.add_choice(tr("sink"));
         kind.set_value(slot.sink as i32);
-        let mut monitor = selector(462, y, 230, "", tr("off"), &output_names, &slot.monitor);
+        let mut monitor = selector(462, y, 230, "", tr("off"), &monitor_keys, &slot.monitor);
         if !slot.sink {
             monitor.deactivate();
         }
@@ -321,6 +385,7 @@ pub fn run() -> Result<()> {
         kind.emit(changed, ());
         monitor.emit(changed, ());
         Row {
+            activity,
             enabled,
             name,
             kind,
@@ -331,10 +396,13 @@ pub fn run() -> Result<()> {
     devices.end();
 
     let settings = Group::new(12, 44, 696, 318, tr("settings"));
-    let mut language = selector(220, 142, 340, tr("language"), tr("languages"), &[], "");
+    let mut language = selector(220, 112, 340, tr("language"), tr("languages"), &[], "");
     language.set_value(config.english as i32);
     language.emit(changed, ());
-    Frame::new(24, 186, 668, 30, tr("restart"));
+    let mut theme = selector(220, 164, 340, tr("theme"), tr("themes"), &[], "");
+    theme.set_value(config.theme as i32);
+    theme.emit(changed, ());
+    Frame::new(24, 216, 668, 30, tr("restart"));
     settings.end();
     tabs.end();
     window.end();
@@ -356,20 +424,42 @@ pub fn run() -> Result<()> {
         eprintln!("{}: {e}", tr("tray"));
     }
     window.set_callback(|w| w.hide());
+    if !config.has_mic() {
+        input.deactivate();
+    }
     window.show();
     let mut worker: Option<Worker> = None;
     let mut feedback: Option<Arc<Feedback>> = None;
     let mut previous = None;
     let mut smoothed = 0f32;
+    let poll = Duration::from_millis(50);
+    let mut next_poll = Instant::now() + poll;
     loop {
-        app::wait_for(0.05)?;
+        app::wait_for(
+            next_poll
+                .saturating_duration_since(Instant::now())
+                .as_secs_f64(),
+        )?;
         let selection = (input.value(), model.value());
         if edits.recv().is_some() {
-            config.input = selected(&input, &input_names);
+            config.input = selected(input.value(), &input_names);
             config.model = MODELS[selection.1 as usize].to_string();
             config.english = language.value() == 1;
-            config.slots = std::array::from_fn(|i| rows[i].slot(&output_names));
+            config.theme = match theme.value() {
+                1 => Theme::Dark,
+                2 => Theme::System,
+                _ => Theme::Light,
+            };
+            config.slots = std::array::from_fn(|i| rows[i].slot(&monitor_keys));
             config.save();
+        }
+        let has_mic = config.has_mic();
+        if has_mic != input.active() {
+            if has_mic {
+                input.activate();
+            } else {
+                input.deactivate();
+            }
         }
         if !window.shown() && tray.is_err() {
             break;
@@ -385,29 +475,24 @@ pub fn run() -> Result<()> {
                 toggle.set_value(!toggle.value());
             }
         }
-        // Decaying peak meter: jump up instantly, fall back smoothly.
-        let level = feedback.as_ref().map(|f| f.level()).unwrap_or(0.);
-        smoothed = level.max(smoothed * 0.75);
-        meter.set_value((smoothed * 2.5).min(1.) as f64);
         if worker
             .as_ref()
             .is_some_and(|w| w.thread.as_ref().unwrap().is_finished())
         {
-            // A dead worker means the pipeline stopped on its own; surface
-            // why instead of silently bouncing the button back.
-            let message = feedback.as_ref().and_then(|f| f.take_error());
             toggle.set_value(false);
-            if let Some(message) = message {
-                fltk::dialog::alert(
-                    window.x() + window.w() / 2,
-                    window.y() + window.h() / 2,
-                    &message,
-                );
-            }
+        }
+        // Capture can fail while the output pipelines continue running.
+        if let Some(message) = feedback.as_ref().and_then(|f| f.take_error()) {
+            fltk::dialog::alert(
+                window.x() + window.w() / 2,
+                window.y() + window.h() / 2,
+                &message,
+            );
         }
         if worker.is_some() && (!toggle.value() || previous != Some(selection)) {
             drop(worker.take());
             feedback = None;
+            next_poll = Instant::now();
             toggle.set_label(tr("start"));
             if let Ok(tray) = &tray {
                 let _ = tray.set_icon(Some(icon(false)?));
@@ -415,7 +500,7 @@ pub fn run() -> Result<()> {
         }
         if toggle.value() && worker.is_none() {
             let (i, m) = selection;
-            let source = if !config.slots.iter().any(|s| s.enabled && !s.sink) {
+            let source = if !has_mic {
                 None
             } else if i == 0 {
                 host.default_input_device()
@@ -428,15 +513,13 @@ pub fn run() -> Result<()> {
             let flag = stop.clone();
             let fb = Arc::new(Feedback::default());
             let fb_thread = fb.clone();
-            let fb_error = fb.clone();
             let thread = thread::spawn(move || {
-                let result = graph::live(source, devices, model_name, flag, fb_thread);
+                let result = graph::live(source, devices, model_name, flag, fb_thread.clone());
+                for active in &fb_thread.activity {
+                    active.store(false, Ordering::Relaxed);
+                }
                 if let Err(e) = &result {
-                    if let Ok(mut slot) = fb_error.error.lock() {
-                        if slot.is_none() {
-                            *slot = Some(format!("{}: {e:#}", tr("audio")));
-                        }
-                    }
+                    fb_thread.report_error(format!("{}: {e:#}", tr("audio")));
                 }
                 result
             });
@@ -451,6 +534,73 @@ pub fn run() -> Result<()> {
                 let _ = tray.set_icon(Some(icon(true)?));
             }
         }
+        // FLTK can wake early for redraws. Consume activity only once per interval.
+        if Instant::now() >= next_poll {
+            next_poll = Instant::now() + poll;
+            let level = feedback.as_ref().map_or(0., |f| f.take_level());
+            smoothed = level.max(smoothed * 0.75);
+            meter.set_value((smoothed * 2.5).min(1.) as f64);
+            for (i, row) in rows.iter_mut().enumerate() {
+                let active = feedback
+                    .as_ref()
+                    .is_some_and(|f| f.activity[i].swap(false, Ordering::Relaxed));
+                let color = if active && row.enabled.value() {
+                    Color::from_rgb(60, 180, 90)
+                } else {
+                    IDLE
+                };
+                if row.activity.color() != color {
+                    row.activity.set_color(color);
+                    row.activity.redraw();
+                }
+            }
+        }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn monitor_values_round_trip_independently_of_labels() {
+        let keys = [
+            DEFAULT_MONITOR.to_owned(),
+            "System default".to_owned(),
+            "Predeterminado del sistema".to_owned(),
+        ];
+        for (index, value) in [
+            "",
+            "@default",
+            "System default",
+            "Predeterminado del sistema",
+        ]
+        .iter()
+        .enumerate()
+        {
+            assert_eq!(selection_index(&keys, value), index as i32);
+            assert_eq!(selected(index as i32, &keys), *value);
+        }
+    }
+
+    #[test]
+    fn output_only_ignores_disabled_microphones() {
+        let mut config = Config::default();
+        config.slots[5] = Slot {
+            enabled: true,
+            sink: true,
+            monitor: "@default".into(),
+            ..Slot::default()
+        };
+        assert!(!config.has_mic());
+        let devices = config.devices(&[], &[]);
+        assert_eq!(devices[0].slot, 6);
+        assert!(matches!(
+            devices[0].kind,
+            graph::Kind::Sink(graph::MonitorTarget::SystemDefault)
+        ));
+        config.slots[2].enabled = true;
+        assert!(config.has_mic());
+    }
 }
