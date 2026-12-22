@@ -1,9 +1,9 @@
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-static ENGLISH: OnceLock<bool> = OnceLock::new();
+static ENGLISH: AtomicBool = AtomicBool::new(false);
 
-pub fn init(english: bool) {
-    let _ = ENGLISH.set(english);
+pub fn set_english(english: bool) {
+    ENGLISH.store(english, Ordering::Relaxed);
 }
 
 pub fn tr(key: &'static str) -> &'static str {
@@ -34,10 +34,7 @@ pub fn tr(key: &'static str) -> &'static str {
             "Claro|Oscuro|Sistema|Océano|Bosque|Solarized",
             "Light|Dark|System|Ocean|Forest|Solarized",
         ),
-        "restart" => (
-            "Reinicia la aplicación para cambiar el idioma o el tema.",
-            "Restart the app to change the language or theme.",
-        ),
+        "show_all_devices" => ("Mostrar todos los dispositivos", "Show all devices"),
         "show" => ("Mostrar", "Show"),
         "power" => ("Iniciar/Detener", "Start/Stop"),
         "quit" => ("Salir", "Quit"),
@@ -78,7 +75,7 @@ pub fn tr(key: &'static str) -> &'static str {
         "panic" => ("Falló el hilo de audio", "Audio thread panicked"),
         _ => return key,
     };
-    if *ENGLISH.get().unwrap_or(&false) {
+    if ENGLISH.load(Ordering::Relaxed) {
         en
     } else {
         es

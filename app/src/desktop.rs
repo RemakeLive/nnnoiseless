@@ -9,6 +9,7 @@ use cpal::{traits::HostTrait, Device};
 use fltk::{
     app,
     button::{CheckButton, ToggleButton},
+    draw,
     enums::{CallbackTrigger, Color, FrameType},
     frame::Frame,
     group::{Group, Tabs},
@@ -64,6 +65,7 @@ fn config_path() -> Option<PathBuf> {
 }
 
 const DEFAULT_MONITOR: &str = "@default";
+const ACTIVE: Color = Color::from_rgb(60, 160, 90);
 const IDLE: Color = Color::from_rgb(128, 128, 128);
 
 #[derive(Default)]
@@ -86,35 +88,22 @@ enum Theme {
 }
 
 impl Theme {
-    fn apply(self) {
+    fn apply(self, defaults: [(u8, u8, u8); 3]) {
         app::set_scheme(match self {
             Self::System => app::Scheme::Gtk,
             _ => app::Scheme::Gleam,
         });
         // background2 can adjust the foreground for contrast.
-        match self {
-            Self::Dark => {
-                app::background(43, 43, 43);
-                app::background2(60, 60, 60);
-                app::foreground(240, 240, 240);
-            }
-            Self::Ocean => {
-                app::background(20, 35, 50);
-                app::background2(34, 56, 78);
-                app::foreground(225, 238, 248);
-            }
-            Self::Forest => {
-                app::background(24, 38, 28);
-                app::background2(38, 58, 42);
-                app::foreground(232, 244, 232);
-            }
-            Self::Solarized => {
-                app::background(253, 246, 227);
-                app::background2(238, 232, 213);
-                app::foreground(80, 90, 100);
-            }
-            _ => (),
-        }
+        let [(r, g, b), (r2, g2, b2), (fr, fg, fb)] = match self {
+            Self::Dark => [(43, 43, 43), (60, 60, 60), (240, 240, 240)],
+            Self::Ocean => [(20, 35, 50), (34, 56, 78), (225, 238, 248)],
+            Self::Forest => [(24, 38, 28), (38, 58, 42), (232, 244, 232)],
+            Self::Solarized => [(253, 246, 227), (238, 232, 213), (80, 90, 100)],
+            Self::Light | Self::System => defaults,
+        };
+        app::background(r, g, b);
+        app::background2(r2, g2, b2);
+        app::foreground(fr, fg, fb);
     }
 }
 
@@ -124,16 +113,26 @@ struct Config {
     model: String,
     english: bool,
     theme: Theme,
+    show_all_devices: bool,
     slots: [Slot; 6],
 }
 impl Config {
     fn load() -> Self {
+        config_path().map_or_else(Self::default, |path| {
+            Self::from_file(std::fs::read_to_string(path))
+        })
+    }
+
+    fn from_file(contents: std::io::Result<String>) -> Self {
         let mut this = Self::default();
-        let Some(path) = config_path() else {
-            return this;
-        };
-        let Ok(text) = std::fs::read_to_string(path) else {
-            return this;
+        let text = match contents {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                this.slots[0].enabled = true;
+                this.slots[0].name = tr("title").to_owned();
+                return this;
+            }
+            Err(_) => return this,
         };
         for line in text.lines() {
             let Some((key, value)) = line.split_once('=') else {
@@ -143,6 +142,7 @@ impl Config {
                 "input" => this.input = value.to_string(),
                 "model" => this.model = value.to_string(),
                 "language" => this.english = value == "en",
+                "show_all_devices" => this.show_all_devices = value == "1",
                 "theme" => {
                     this.theme = match value {
                         "dark" => Theme::Dark,
@@ -178,7 +178,7 @@ impl Config {
     fn save(&self) {
         let Some(path) = config_path() else { return };
         let mut text = format!(
-            "input={}\nmodel={}\nlanguage={}\ntheme={}\n",
+            "input={}\nmodel={}\nlanguage={}\ntheme={}\nshow_all_devices={}\n",
             self.input,
             self.model,
             if self.english { "en" } else { "es" },
@@ -189,7 +189,8 @@ impl Config {
                 Theme::Ocean => "ocean",
                 Theme::Forest => "forest",
                 Theme::Solarized => "solarized",
-            }
+            },
+            self.show_all_devices as u8,
         );
         for (i, slot) in self.slots.iter().enumerate() {
             let n = i + 1;
@@ -244,22 +245,40 @@ impl Config {
     }
 }
 
-// Visible names after the same sanitizing and repeat suffixing the menu shows,
-// so a saved selection matches a stable string instead of a fragile index.
-fn display_names(devices: &[Device]) -> Vec<String> {
+// Keep the device alongside its label through filtering so both vectors have
+// the same order, even when several ALSA layers describe one device.
+fn device_list<T: ToString + Clone>(all: &[T], show_all: bool) -> (Vec<String>, Vec<T>) {
+    const PLUGINS: [&str; 7] = [
+        "discard all samples",
+        "rate converter",
+        "jack audio",
+        "open sound system",
+        "speex dsp",
+        "upmix",
+        "downmix",
+    ];
     let mut seen = std::collections::HashMap::new();
-    let mut names = Vec::new();
-    for d in devices {
-        let name = d.to_string().replace(['/', '|', '&', '\t', '@', '\\'], " ");
-        let count = seen.entry(name.clone()).or_insert(0usize);
-        *count += 1;
-        names.push(if *count > 1 {
-            format!("{name} ({count})")
-        } else {
-            name
-        });
-    }
-    names
+    all.iter()
+        .filter_map(|device| {
+            let raw = device.to_string();
+            if !show_all {
+                let lower = raw.to_ascii_lowercase();
+                if PLUGINS.iter().any(|plugin| lower.contains(plugin)) {
+                    return None;
+                }
+            }
+            let mut name = raw.replace(['/', '|', '&', '\t', '@', '\\'], " ");
+            let count = seen.entry(name.clone()).or_insert(0usize);
+            *count += 1;
+            if *count > 1 {
+                if !show_all {
+                    return None;
+                }
+                name.push_str(&format!(" ({count})"));
+            }
+            Some((name, device.clone()))
+        })
+        .unzip()
 }
 
 fn selector(
@@ -272,6 +291,12 @@ fn selector(
     saved: &str,
 ) -> Choice {
     let mut choice = Choice::new(x, y, w, 30, label);
+    populate(&mut choice, first, names, saved);
+    choice
+}
+
+fn populate(choice: &mut Choice, first: &str, names: &[String], saved: &str) {
+    choice.clear();
     choice.add_choice(first);
     for name in names {
         // Physical display names have @ stripped, so only the sentinel translates.
@@ -282,7 +307,6 @@ fn selector(
         }
     }
     choice.set_value(selection_index(names, saved));
-    choice
 }
 
 fn selection_index(names: &[String], saved: &str) -> i32 {
@@ -296,9 +320,29 @@ fn selected(index: i32, names: &[String]) -> String {
     names.get((index - 1) as usize).cloned().unwrap_or_default()
 }
 
+fn slot_switch(y: i32, enabled: bool) -> ToggleButton {
+    let mut switch = ToggleButton::new(42, y + 5, 38, 20, "");
+    switch.set_value(enabled);
+    switch.draw(|button| {
+        let (x, y) = (button.x(), button.y());
+        draw::set_draw_color(if button.value() { ACTIVE } else { IDLE });
+        draw::draw_rounded_rectf(x, y, 38, 20, 10);
+        draw::set_draw_color(Color::White);
+        draw::draw_pie(
+            x + if button.value() { 21 } else { 3 },
+            y + 3,
+            14,
+            14,
+            0.,
+            360.,
+        );
+    });
+    switch
+}
+
 struct Row {
     activity: Frame,
-    enabled: CheckButton,
+    enabled: ToggleButton,
     name: Input,
     kind: Choice,
     monitor: Choice,
@@ -339,19 +383,19 @@ impl Drop for Worker {
 
 pub fn run() -> Result<()> {
     let mut config = Config::load();
-    lang::init(config.english);
+    lang::set_english(config.english);
     let _app = app::App::default();
-    config.theme.apply();
+    let defaults = [Color::Background, Color::Background2, Color::Foreground].map(|c| c.to_rgb());
     let host = cpal::default_host();
-    let inputs: Vec<_> = host.input_devices().into_iter().flatten().collect();
-    let outputs: Vec<_> = host.output_devices()?.collect();
-    let input_names = display_names(&inputs);
-    let output_names = display_names(&outputs);
+    let all_inputs: Vec<_> = host.input_devices().into_iter().flatten().collect();
+    let all_outputs: Vec<_> = host.output_devices()?.collect();
+    let (mut input_names, mut inputs) = device_list(&all_inputs, config.show_all_devices);
+    let (mut output_names, mut outputs) = device_list(&all_outputs, config.show_all_devices);
     let mut monitor_keys = output_names.clone();
     monitor_keys.insert(0, DEFAULT_MONITOR.to_owned());
     let mut window = Window::new(200, 200, 720, 374, tr("title"));
     let tabs = Tabs::new(12, 12, 696, 350, "");
-    let general = Group::new(12, 44, 696, 318, tr("general"));
+    let mut general = Group::new(12, 44, 696, 318, tr("general"));
     let (changed, edits) = app::channel::<()>();
     let mut input = selector(
         220,
@@ -362,6 +406,7 @@ pub fn run() -> Result<()> {
         &input_names,
         &config.input,
     );
+    config.input = selected(input.value(), &input_names);
     let mut model = selector(220, 154, 340, tr("model"), &MODELS.join("|"), &[], "");
     if let Some(i) = MODELS.iter().position(|&m| m == config.model) {
         model.set_value(i as i32);
@@ -372,30 +417,42 @@ pub fn run() -> Result<()> {
     let mut meter = Progress::new(220, 266, 340, 12, "");
     meter.set_minimum(0.);
     meter.set_maximum(1.);
-    if config.theme == Theme::Light {
-        meter.set_color(Color::from_rgb(230, 230, 230));
-    }
-    if config.theme != Theme::System {
-        let active = Color::from_rgb(60, 160, 90);
-        toggle.set_selection_color(active);
-        meter.set_selection_color(active);
-    }
+    let meter_bg = meter.color();
+    let meter_selection = meter.selection_color();
+    let toggle_selection = toggle.selection_color();
+    let apply_theme = |theme: Theme, meter: &mut Progress, toggle: &mut ToggleButton| {
+        theme.apply(defaults);
+        meter.set_color(if theme == Theme::Light {
+            Color::from_rgb(230, 230, 230)
+        } else {
+            meter_bg
+        });
+        meter.set_selection_color(if theme == Theme::System {
+            meter_selection
+        } else {
+            ACTIVE
+        });
+        toggle.set_selection_color(if theme == Theme::System {
+            toggle_selection
+        } else {
+            ACTIVE
+        });
+    };
+    apply_theme(config.theme, &mut meter, &mut toggle);
     general.end();
 
-    let devices = Group::new(12, 44, 696, 318, tr("devices"));
-    Frame::new(24, 54, 68, 26, tr("enabled"));
-    Frame::new(100, 54, 204, 26, tr("name"));
-    Frame::new(314, 54, 138, 26, tr("kind"));
-    Frame::new(462, 54, 230, 26, tr("monitor"));
+    let mut devices = Group::new(12, 44, 696, 318, tr("devices"));
+    let mut enabled_label = Frame::new(24, 54, 68, 26, tr("enabled"));
+    let mut name_label = Frame::new(100, 54, 204, 26, tr("name"));
+    let mut kind_label = Frame::new(314, 54, 138, 26, tr("kind"));
+    let mut monitor_label = Frame::new(462, 54, 230, 26, tr("monitor"));
     let mut rows: [Row; 6] = std::array::from_fn(|i| {
         let slot = &config.slots[i];
         let y = 84 + 40 * i as i32;
         let mut activity = Frame::new(24, y + 9, 12, 12, "");
         activity.set_frame(FrameType::FlatBox);
         activity.set_color(IDLE);
-        let mut enabled = CheckButton::new(42, y, 50, 30, "");
-        enabled.set_label(&(i + 1).to_string());
-        enabled.set_value(slot.enabled);
+        let mut enabled = slot_switch(y, slot.enabled);
         let mut name = Input::new(100, y, 204, 30, "");
         name.set_value(&slot.name);
         let mut kind = Choice::new(314, y, 138, 30, "");
@@ -419,17 +476,19 @@ pub fn run() -> Result<()> {
             monitor,
         }
     });
-    Frame::new(24, 322, 668, 28, tr("apply"));
+    let mut apply_label = Frame::new(24, 322, 668, 28, tr("apply"));
     devices.end();
 
-    let settings = Group::new(12, 44, 696, 318, tr("settings"));
+    let mut settings = Group::new(12, 44, 696, 318, tr("settings"));
     let mut language = selector(220, 112, 340, tr("language"), tr("languages"), &[], "");
     language.set_value(config.english as i32);
     language.emit(changed, ());
     let mut theme = selector(220, 164, 340, tr("theme"), tr("themes"), &[], "");
     theme.set_value(config.theme as i32);
     theme.emit(changed, ());
-    Frame::new(24, 216, 668, 30, tr("restart"));
+    let mut show_all = CheckButton::new(220, 216, 340, 30, tr("show_all_devices"));
+    show_all.set_value(config.show_all_devices);
+    show_all.emit(changed, ());
     settings.end();
     tabs.end();
     window.end();
@@ -457,7 +516,7 @@ pub fn run() -> Result<()> {
     window.show();
     let mut worker: Option<Worker> = None;
     let mut feedback: Option<Arc<Feedback>> = None;
-    let mut previous = None;
+    let mut previous = (String::new(), 0);
     let mut smoothed = 0f32;
     let poll = Duration::from_millis(50);
     let mut next_poll = Instant::now() + poll;
@@ -467,10 +526,11 @@ pub fn run() -> Result<()> {
                 .saturating_duration_since(Instant::now())
                 .as_secs_f64(),
         )?;
-        let selection = (input.value(), model.value());
         if edits.recv().is_some() {
             config.input = selected(input.value(), &input_names);
-            config.model = MODELS[selection.1 as usize].to_string();
+            config.model = MODELS[model.value() as usize].to_string();
+            let old_theme = config.theme;
+            let old_language = config.english;
             config.english = language.value() == 1;
             config.theme = match theme.value() {
                 1 => Theme::Dark,
@@ -481,6 +541,62 @@ pub fn run() -> Result<()> {
                 _ => Theme::Light,
             };
             config.slots = std::array::from_fn(|i| rows[i].slot(&monitor_keys));
+            let relabel = old_language != config.english;
+            if relabel {
+                lang::set_english(config.english);
+                window.set_label(tr("title"));
+                general.set_label(tr("general"));
+                devices.set_label(tr("devices"));
+                settings.set_label(tr("settings"));
+                input.set_label(tr("mic"));
+                model.set_label(tr("model"));
+                toggle.set_label(tr(if toggle.value() { "stop" } else { "start" }));
+                enabled_label.set_label(tr("enabled"));
+                name_label.set_label(tr("name"));
+                kind_label.set_label(tr("kind"));
+                monitor_label.set_label(tr("monitor"));
+                apply_label.set_label(tr("apply"));
+                language.set_label(tr("language"));
+                theme.set_label(tr("theme"));
+                show_all.set_label(tr("show_all_devices"));
+                theme.clear();
+                theme.add_choice(tr("themes"));
+                theme.set_value(config.theme as i32);
+                for (row, slot) in rows.iter_mut().zip(&config.slots) {
+                    row.kind.clear();
+                    row.kind.add_choice(tr("mic"));
+                    row.kind.add_choice(tr("sink"));
+                    row.kind.set_value(slot.sink as i32);
+                }
+                show.set_text(tr("show"));
+                power.set_text(tr("power"));
+                quit.set_text(tr("quit"));
+                if let Ok(tray) = &tray {
+                    let _ = tray.set_tooltip(Some(tr("title")));
+                }
+            }
+            if old_theme != config.theme {
+                apply_theme(config.theme, &mut meter, &mut toggle);
+            }
+            let rebuild = show_all.value() != config.show_all_devices;
+            if rebuild {
+                config.show_all_devices = show_all.value();
+                (input_names, inputs) = device_list(&all_inputs, config.show_all_devices);
+                (output_names, outputs) = device_list(&all_outputs, config.show_all_devices);
+                monitor_keys = output_names.clone();
+                monitor_keys.insert(0, DEFAULT_MONITOR.to_owned());
+            }
+            if rebuild || relabel {
+                populate(&mut input, tr("default"), &input_names, &config.input);
+                config.input = selected(input.value(), &input_names);
+                for (row, slot) in rows.iter_mut().zip(&mut config.slots) {
+                    populate(&mut row.monitor, tr("off"), &monitor_keys, &slot.monitor);
+                    slot.monitor = selected(row.monitor.value(), &monitor_keys);
+                }
+            }
+            if rebuild || relabel || old_theme != config.theme {
+                window.redraw();
+            }
             config.save();
         }
         let has_mic = config.has_mic();
@@ -519,7 +635,9 @@ pub fn run() -> Result<()> {
                 &message,
             );
         }
-        if worker.is_some() && (!toggle.value() || previous != Some(selection)) {
+        if worker.is_some()
+            && (!toggle.value() || previous.0 != config.input || previous.1 != model.value())
+        {
             drop(worker.take());
             feedback = None;
             next_poll = Instant::now();
@@ -529,7 +647,7 @@ pub fn run() -> Result<()> {
             }
         }
         if toggle.value() && worker.is_none() {
-            let (i, m) = selection;
+            let (i, m) = (input.value(), model.value());
             let source = if !has_mic {
                 None
             } else if i == 0 {
@@ -558,7 +676,7 @@ pub fn run() -> Result<()> {
                 thread: Some(thread),
             });
             feedback = Some(fb);
-            previous = Some(selection);
+            previous = (config.input.clone(), m);
             toggle.set_label(tr("stop"));
             if let Ok(tray) = &tray {
                 let _ = tray.set_icon(Some(icon(true)?));
@@ -592,6 +710,65 @@ pub fn run() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_missing_config_enables_the_first_microphone() {
+        let first = Config::from_file(Err(std::io::ErrorKind::NotFound.into()));
+        assert!(!first.show_all_devices);
+        assert!(first.slots[0].enabled && !first.slots[0].sink);
+        assert_eq!(first.slots[0].name, tr("title"));
+        assert!(first.slots[1..]
+            .iter()
+            .all(|s| !s.enabled && s.name.is_empty()));
+
+        let empty = Config::from_file(Ok(String::new()));
+        assert!(empty.slots.iter().all(|s| !s.enabled && s.name.is_empty()));
+        let saved = Config::from_file(Ok(
+            "show_all_devices=1\ndev2.enabled=1\ndev2.kind=sink".into()
+        ));
+        assert!(saved.show_all_devices);
+        assert!(!saved.slots[0].enabled && saved.slots[0].name.is_empty());
+        assert!(saved.slots[1].enabled && saved.slots[1].sink);
+    }
+
+    #[test]
+    fn simplified_devices_keep_servers_and_first_hardware_layer() {
+        let all = [
+            "Discard all samples (playback) or generate zero samples (capture)",
+            "Rate Converter Plugin Using Libav FFmpeg Library",
+            "Rate Converter Plugin Using Samplerate Library",
+            "Rate Converter Plugin Using Speex Resampler",
+            "JACK Audio Connection Kit",
+            "Open Sound System",
+            "Plugin using Speex DSP (resample, agc, denoise, echo, dereverb)",
+            "Plugin for channel upmix (4,6,8)",
+            "Plugin for channel downmix (stereo) with a simple spacialization",
+            "PipeWire Sound Server",
+            "PulseAudio Sound Server",
+            "Default ALSA Output (currently PipeWire Media Server)",
+            "HD-Audio Generic",
+            "HD-Audio Generic",
+            "EMEET SmartCam C960 Ultra, USB Audio",
+            "EMEET SmartCam C960 Ultra, USB Audio",
+            "EMEET SmartCam C960 Ultra, USB Audio",
+            "EMEET SmartCam C960 Ultra, USB Audio",
+            "USB/Mic",
+            "USB|Mic",
+        ];
+        let (names, devices) = device_list(&all, false);
+        assert_eq!(
+            devices,
+            [all[9], all[10], all[11], all[12], all[14], all[18]]
+        );
+        assert_eq!(
+            names,
+            [all[9], all[10], all[11], all[12], all[14], "USB Mic"]
+        );
+        let (names, devices) = device_list(&all, true);
+        assert_eq!(devices, all);
+        assert_eq!(names[13], "HD-Audio Generic (2)");
+        assert_eq!(names[17], "EMEET SmartCam C960 Ultra, USB Audio (4)");
+    }
 
     #[test]
     fn monitor_values_round_trip_independently_of_labels() {
