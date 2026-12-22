@@ -71,9 +71,9 @@ or build from source with `cargo build --release -p denoise-tray`. See the
 
 ## Licensing
 
-Original code (Linux tray app, web app, training code and scripts) is
+Code (Linux tray app, web app, scripts) is MIT and training code is
 Apache-2.0 — © 2026 nglmercer (RemakeLive); please retain the [NOTICE](NOTICE)
 for credit. The Rust crate remains BSD-3-Clause ([COPYING](COPYING), upstream
-notices intact), FastEnhancer student models are MIT, and the native weights
-trained in this repository have no redistribution license yet. The full
-per-asset map is in the [model catalog](docs/models.md#license-map).
+notices intact), FastEnhancer student models trained by nglmercer are MIT, and
+the native weights trained in this repository have no redistribution license
+yet. The full per-asset map is in the [model catalog](docs/models.md#license-map).

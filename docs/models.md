@@ -82,19 +82,20 @@ reproduced by the inference smoke tests.
 
 ## License map
 
-Original code in this repository is Apache-2.0 (© 2026 nglmercer,
+Code and training are licensed separately (© 2026 nglmercer,
 RemakeLive; retain the root `NOTICE` for credit). Model weights are not
-covered by that grant except where the table says so — training code and
-the weights it produces are licensed separately.
+covered by either grant except where the table says so — the training
+code license does not license the weights it produces.
 
 | Asset | License | Redistribution |
 |---|---|---|
 | Rust crate (`src/`, incl. default `src/weights.rnn`) | BSD-3-Clause (upstream) | Retain `COPYING` notices |
-| Original code: `app/` (denoise-tray), web app (`web/src`), training code (`training/*.py`, `training/*.rs`), `scripts/`, `benchmarks/`, `gpu/`, `benches/` | Apache-2.0 — `app/LICENSE`, `training/LICENSE`, `web/LICENSE` | Credit nglmercer / RemakeLive |
-| FastEnhancer student ONNX (`web/public/models/`, `app/models/`) | MIT via nglmercer/fastenhancer-students | Retain `web/public/licenses/FastEnhancer-MIT.txt`; teacher Voice Isolator (Apache-2.0) not distributed |
-| Native weights trained here (`training/*.rnn`, `training/results/**/*.rnn`) | **None granted yet** | Provenance/redistribution review incomplete — do not mirror or repackage (see Native RNNoise above) |
+| Code: `app/` (denoise-tray), web app (`web/src`), `scripts/`, `benchmarks/`, `gpu/`, `benches/` | MIT — `app/LICENSE`, `web/LICENSE` | Preserve copyright + permission notice (credit) |
+| Training code (`training/*.py`, `training/*.rs`) | Apache-2.0 — `training/LICENSE` | Retain `NOTICE` (credit) and license |
+| FastEnhancer student ONNX, trained by nglmercer (`web/public/models/`, `app/models/`) | MIT via nglmercer/fastenhancer-students | Retain `web/public/licenses/FastEnhancer-MIT.txt`; teacher Voice Isolator (Apache-2.0) not distributed |
+| Native weights trained here, of nglmercer's authorship (`training/*.rnn`, `training/results/**/*.rnn`) | **None granted yet** — neither MIT nor Apache-2.0 | Provenance/redistribution review incomplete — do not mirror or repackage (see Native RNNoise above) |
 | Legacy research bundle checkpoints (`.pth` in the release) | Per-bundle notices | Checkpoints, not deployment models; do not deserialize untrusted files |
-| Generated demo voices/audio (`scripts/` outputs) | Upstream per-asset terms, some CC BY-NC | See `scripts/README-demo.md` / `scripts/README-voices.md`; not Apache-2.0 |
+| Generated demo voices/audio (`scripts/` outputs) | Upstream per-asset terms, some CC BY-NC | See `scripts/README-demo.md` / `scripts/README-voices.md`; not MIT/Apache-2.0 |
 
 [student-source]: https://github.com/nglmercer/fastenhancer-students/tree/ce43457df4972d99a1b379c1e97b5c6000712c89
 
