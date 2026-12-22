@@ -4,6 +4,8 @@ Real-time speech denoising in Rust. The default RNNoise-style backend runs
 on the CPU without the C RNNoise library. Use it from Rust, from the
 WAV/PCM CLI, or in the browser through WebAssembly.
 
+[![CI](https://github.com/RemakeLive/nnnoiseless/actions/workflows/web.yml/badge.svg)](https://github.com/RemakeLive/nnnoiseless/actions/workflows/web.yml)
+
 [Open the audio studio](https://remakelive.github.io/nnnoiseless/) ·
 [Try FastEnhancer large](https://remakelive.github.io/nnnoiseless/?engine=large) ·
 [Compare models](https://remakelive.github.io/nnnoiseless/comparison.html)
@@ -44,12 +46,28 @@ The optional rb50 and rc05 research presets target competing voices.
 The [optional native ONNX backend](docs/fastenhancer.md) uses the same
 [model files](web/public/models) as the studio.
 
+## On Linux: denoise-tray
+
+[![denoise-tray, the Linux tray app, on its General tab: system-default microphone, rnnoise model, Start button and gain slider.](docs/assets/denoise-tray.png)](app/README.md)
+
+`denoise-tray` is a PipeWire desktop app for calls: it publishes a denoised
+virtual microphone and independent virtual outputs (with monitoring) that any
+call application can select, with up to six slots, a live output meter, and a
+−6 to +6 dB gain slider. All five models (RNNoise and the four FastEnhancer
+students) run embedded in Rust — no external runtime or model files needed.
+
+Download the Linux build from the
+[denoise-tray v0.3 release](https://github.com/RemakeLive/nnnoiseless/releases/tag/denoise-tray-v0.3),
+or build from source with `cargo build --release -p denoise-tray`. See the
+[denoise-tray guide](app/README.md) for setup, devices, and verification.
+
 ## Explore
 
 - [Documentation index](docs/README.md): usage, development, and research.
 - [Model catalog](docs/models.md): native RNNoise presets
   and the [optional FastEnhancer Students backend](docs/fastenhancer.md).
 - [Browser guide](web/README.md) for building, testing and publishing the demo.
+- [Linux tray app](app/README.md): PipeWire virtual microphone and outputs for calls.
 
 The Rust crate is BSD-3-Clause ([COPYING](COPYING)). Model terms and
 publication status are documented separately in the [model catalog](docs/models.md).
