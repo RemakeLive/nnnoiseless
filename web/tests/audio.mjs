@@ -31,6 +31,29 @@ try {
   const base = server.resolvedUrls.local[0];
   await page.goto(new URL('?lang=en&voice=es-mx', base).href);
   await page.waitForSelector('#download:enabled');
+  await page.evaluate(() => document.fonts.ready);
+  const initialViewport = page.viewportSize();
+  for (const [width, height] of [[1280, 720], [1440, 900], [1866, 965], [2560, 1440]]) {
+    await page.setViewportSize({ width, height });
+    const layout = await page.evaluate(() => {
+      const controls = document.querySelector('.control-panel').getBoundingClientRect();
+      const player = document.querySelector('#studio').getBoundingClientRect();
+      return {
+        horizontalOverflow: document.documentElement.scrollWidth > innerWidth,
+        verticalOverflow: document.documentElement.scrollHeight > innerHeight + 1,
+        sideBySide: controls.right <= player.left && Math.abs(controls.top - player.top) < 1,
+        fillsWidth: player.right - controls.left >= innerWidth * .94,
+        allTracksVisible: ['#wave-before', '#wave-after', '#download'].every(selector => {
+          const box = document.querySelector(selector).getBoundingClientRect();
+          return box.height > 0 && box.top >= 0 && box.bottom <= innerHeight;
+        }),
+      };
+    });
+    assert.deepEqual(layout, {
+      horizontalOverflow: false, verticalOverflow: false, sideBySide: true, fillsWidth: true, allTracksVisible: true,
+    }, 'studio layout at ' + width + '×' + height);
+  }
+  await page.setViewportSize(initialViewport);
   assert.equal(new URL(await page.getAttribute('.compare', 'href')).searchParams.has('engine'), false);
   assert.equal(await page.getAttribute('#voice', 'data-value'), 'es-mx');
   assert.equal(await page.innerText('#clip-info'), 'Español (México) · Fan');
