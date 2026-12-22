@@ -30,7 +30,10 @@ pub fn tr(key: &'static str) -> &'static str {
         "language" => ("Idioma", "Language"),
         "languages" => ("Español|English", "Español|English"),
         "theme" => ("Tema", "Theme"),
-        "themes" => ("Claro|Oscuro|Sistema", "Light|Dark|System"),
+        "themes" => (
+            "Claro|Oscuro|Sistema|Océano|Bosque|Solarized",
+            "Light|Dark|System|Ocean|Forest|Solarized",
+        ),
         "restart" => (
             "Reinicia la aplicación para cambiar el idioma o el tema.",
             "Restart the app to change the language or theme.",

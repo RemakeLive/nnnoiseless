@@ -80,19 +80,40 @@ enum Theme {
     Light,
     Dark,
     System,
+    Ocean,
+    Forest,
+    Solarized,
 }
 
 impl Theme {
     fn apply(self) {
         app::set_scheme(match self {
-            Self::Light | Self::Dark => app::Scheme::Gleam,
             Self::System => app::Scheme::Gtk,
+            _ => app::Scheme::Gleam,
         });
-        if self == Self::Dark {
-            app::background(43, 43, 43);
-            app::background2(60, 60, 60);
-            // background2 can adjust the foreground for contrast.
-            app::foreground(240, 240, 240);
+        // background2 can adjust the foreground for contrast.
+        match self {
+            Self::Dark => {
+                app::background(43, 43, 43);
+                app::background2(60, 60, 60);
+                app::foreground(240, 240, 240);
+            }
+            Self::Ocean => {
+                app::background(20, 35, 50);
+                app::background2(34, 56, 78);
+                app::foreground(225, 238, 248);
+            }
+            Self::Forest => {
+                app::background(24, 38, 28);
+                app::background2(38, 58, 42);
+                app::foreground(232, 244, 232);
+            }
+            Self::Solarized => {
+                app::background(253, 246, 227);
+                app::background2(238, 232, 213);
+                app::foreground(80, 90, 100);
+            }
+            _ => (),
         }
     }
 }
@@ -126,6 +147,9 @@ impl Config {
                     this.theme = match value {
                         "dark" => Theme::Dark,
                         "system" => Theme::System,
+                        "ocean" => Theme::Ocean,
+                        "forest" => Theme::Forest,
+                        "solarized" => Theme::Solarized,
                         _ => Theme::Light,
                     }
                 }
@@ -162,6 +186,9 @@ impl Config {
                 Theme::Light => "light",
                 Theme::Dark => "dark",
                 Theme::System => "system",
+                Theme::Ocean => "ocean",
+                Theme::Forest => "forest",
+                Theme::Solarized => "solarized",
             }
         );
         for (i, slot) in self.slots.iter().enumerate() {
@@ -448,6 +475,9 @@ pub fn run() -> Result<()> {
             config.theme = match theme.value() {
                 1 => Theme::Dark,
                 2 => Theme::System,
+                3 => Theme::Ocean,
+                4 => Theme::Forest,
+                5 => Theme::Solarized,
                 _ => Theme::Light,
             };
             config.slots = std::array::from_fn(|i| rows[i].slot(&monitor_keys));
