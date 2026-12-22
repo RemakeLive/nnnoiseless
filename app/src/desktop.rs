@@ -36,9 +36,19 @@ fn icon() -> Result<Icon> {
 fn selector(y: i32, label: &'static str, first: &str, devices: &[Device]) -> Choice {
     let mut choice = Choice::new(96, y, 286, 30, label);
     choice.add_choice(first);
+    let mut seen = std::collections::HashMap::new();
     for d in devices {
         // Avoid FLTK menu path, shortcut and mnemonic syntax in ALSA names.
         let name = d.to_string().replace(['/', '|', '&', '\t', '@', '\\'], " ");
+        // ALSA exposes direct and conversion variants of one device under the
+        // same visible name; suffix repeats so menu indices stay aligned.
+        let count = seen.entry(name.clone()).or_insert(0usize);
+        *count += 1;
+        let name = if *count > 1 {
+            format!("{name} ({count})")
+        } else {
+            name
+        };
         choice.add_choice(&format!(" {name}"));
     }
     choice.set_value(0);
