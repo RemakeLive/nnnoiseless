@@ -1,7 +1,7 @@
 use crate::{devices::Stop, dsp::MODELS, graph};
 use anyhow::{Context, Result};
 use cpal::{traits::HostTrait, Device};
-use fltk::{app, button::ToggleButton, menu::Choice, prelude::*, window::Window};
+use fltk::{app, button::ToggleButton, enums::Color, menu::Choice, prelude::*, window::Window};
 use std::{
     sync::atomic::Ordering,
     thread::{self, JoinHandle},
@@ -34,7 +34,7 @@ fn icon() -> Result<Icon> {
 }
 
 fn selector(y: i32, label: &'static str, first: &str, devices: &[Device]) -> Choice {
-    let mut choice = Choice::new(96, y, 286, 30, label);
+    let mut choice = Choice::new(108, y, 276, 30, label);
     choice.add_choice(first);
     let mut seen = std::collections::HashMap::new();
     for d in devices {
@@ -76,11 +76,13 @@ pub fn run() -> Result<()> {
     let inputs: Vec<_> = host.input_devices()?.collect();
     let outputs: Vec<_> = host.output_devices()?.collect();
     let mut window = Window::new(200, 200, 402, 204, "Denoised Microphone");
-    let input = selector(18, "Input", "System default", &inputs);
-    let output = selector(62, "Output", "Virtual output off", &outputs);
-    let model = selector(106, "Model", &MODELS.join("|"), &[]);
-    let mut toggle = ToggleButton::new(96, 152, 286, 34, "Start");
+    let input = selector(18, "Micrófono", "Predeterminado del sistema", &inputs);
+    let output = selector(62, "Escuchar en", "Apagado", &outputs);
+    let model = selector(106, "Modelo IA", &MODELS.join("|"), &[]);
+    let mut toggle = ToggleButton::new(108, 152, 276, 34, "Start");
+    toggle.set_selection_color(Color::from_rgb(60, 160, 90));
     window.end();
+    window.size_range(402, 204, 402, 204);
     let show = MenuItem::new("Show", true, None);
     let quit = MenuItem::new("Quit", true, None);
     let menu = Menu::new();
