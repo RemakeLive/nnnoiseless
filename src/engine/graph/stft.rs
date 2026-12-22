@@ -1,4 +1,4 @@
-//! Windowing, power-law compression, encoder layout and overlap-add for large.
+//! Windowing, power-law compression, encoder layout and overlap-add for FastEnhancer.
 use super::super::kernels::spectral::{reversed, transforms, Fft, Inverse, Pair, N};
 use super::{onnx::Weights, State, DELAY_SAMPLES, HOP};
 use std::io;
@@ -21,7 +21,7 @@ pub(super) struct Spectral {
 
 impl Spectral {
     /// Resolve both windows and the scalar constants used by the exported DFTs.
-    pub fn load(w: &mut Weights) -> io::Result<Self> {
+    pub fn load(w: &mut Weights, exponent: &str) -> io::Result<Self> {
         let (analysis, synthesis) = transforms();
         Ok(Self {
             analysis,
@@ -31,14 +31,14 @@ impl Spectral {
             bins: vec![[0.; 2]; BINS],
             floor: w.get("val_35", &[])?[0],
             compress: w.get("val_36", &[])?[0],
-            expand: w.get("val_662", &[])?[0],
+            expand: w.get(exponent, &[])?[0],
             scale: w.get("scalar_tensor_default", &[])?[0],
             divisor: w.get("scalar_tensor_default_1", &[])?[0],
         })
     }
 
-    /// Nodes 0..18. Fold Pad, Reshape and Transpose into the im2col for enc_pre.
-    pub fn analyze(&mut self, state: &mut State, input: &[f32; HOP], cols: &mut [f32]) {
+    /// Fold Pad, Reshape and Transpose into the im2col for enc_pre.
+    pub fn analyze(&mut self, state: &mut State, input: &[f32], cols: &mut [f32]) {
         for (i, (&sample, &win)) in state
             .history
             .iter()
@@ -48,8 +48,10 @@ impl Spectral {
         {
             self.analysis.data[reversed(i)] = [f64::from(sample * win), 0.];
         }
-        state.history.copy_within(HOP.., 0);
-        state.history[DELAY_SAMPLES - HOP..].copy_from_slice(input);
+        let hop = input.len();
+        let delay = state.history.len();
+        state.history.copy_within(hop.., 0);
+        state.history[delay - hop..].copy_from_slice(input);
         self.analysis.transform();
         for (bin, &[r, j]) in self.bins.iter_mut().zip(&self.analysis.data) {
             let (r, j) = (r as f32, j as f32);
@@ -71,8 +73,8 @@ impl Spectral {
         }
     }
 
-    /// Nodes 178..229. Nyquist and all negative-frequency bins are zero.
-    pub fn synthesize(&mut self, state: &mut State, mask: &[f32], out: &mut [f32; HOP]) {
+    /// Nyquist and all negative-frequency bins are zero.
+    pub fn synthesize(&mut self, state: &mut State, mask: &[f32], out: &mut [f32]) {
         #[cfg(not(all(
             target_arch = "wasm32",
             target_feature = "simd128",
@@ -124,13 +126,13 @@ impl Spectral {
                 let real = i32x4_shuffle::<0, 2, 4, 6>(read4(src), read4(&src[4..]));
                 let x = f32x4_sub(f32x4_mul(real, scale), dc);
                 let mut y = f32x4_mul(x, read4(&self.window_inv[i..]));
-                if i < DELAY_SAMPLES {
+                if i < state.overlap.len() {
                     y = f32x4_add(y, read4(&state.overlap[i..]));
                 }
-                if i < HOP {
+                if i < out.len() {
                     write4(&mut out[i..], y);
                 } else {
-                    write4(&mut state.overlap[i - HOP..], y);
+                    write4(&mut state.overlap[i - out.len()..], y);
                 }
             }
         }
@@ -141,13 +143,13 @@ impl Spectral {
         )))]
         for (i, (&[r, _], &win)) in self.synthesis.data.iter().zip(&self.window_inv).enumerate() {
             let mut y = (r / (N as f32) * self.scale - dc) * win;
-            if i < DELAY_SAMPLES {
+            if i < state.overlap.len() {
                 y += state.overlap[i]
             }
-            if i < HOP {
+            if i < out.len() {
                 out[i] = y
             } else {
-                state.overlap[i - HOP] = y
+                state.overlap[i - out.len()] = y
             }
         }
     }
@@ -185,7 +187,7 @@ mod tests {
             // The missing Nyquist coefficient of the impulse at index 3 is -1.
             let impulse = if i == 3 { 1. } else { 0. };
             let nyquist = if i.is_multiple_of(2) { -1. } else { 1. } / N as f32;
-            let previous = if i < DELAY_SAMPLES { 0.5 } else { 0. };
+            let previous = if i < state.overlap.len() { 0.5 } else { 0. };
             assert!(
                 (v - (impulse - nyquist + previous)).abs() < 5e-7,
                 "index {i}"

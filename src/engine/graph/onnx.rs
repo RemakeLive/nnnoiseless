@@ -65,7 +65,7 @@ pub(super) struct Weights(HashMap<String, (Vec<u64>, Vec<f32>)>);
 
 impl Weights {
     /// Check the fixed plan and collect its inline FLOAT initializers.
-    pub fn load_bytes(mut data: &[u8]) -> io::Result<Self> {
+    pub fn load_bytes(mut data: &[u8]) -> io::Result<(Self, super::Plan)> {
         let mut graph = None;
         let mut ir = None;
         let mut opset = None;
@@ -81,12 +81,12 @@ impl Weights {
         let graph = graph.ok_or_else(|| invalid("missing ONNX graph"))?;
         // Serialized OperatorSetIdProto with empty domain and version 20.
         if ir != Some(10) || opset != Some(&[0x0a, 0, 0x10, 20][..]) {
-            return Err(invalid("expected large ONNX IR 10 and opset 20"));
+            return Err(invalid("expected student ONNX IR 10 and opset 20"));
         }
         Self::graph(graph)
     }
 
-    fn graph(mut data: &[u8]) -> io::Result<Self> {
+    fn graph(mut data: &[u8]) -> io::Result<(Self, super::Plan)> {
         let mut weights = Self(HashMap::new());
         // FNV-1a of serialized NodeProtos and INT64 TensorProtos in graph order.
         // Reject other plans (even when all weight dimensions happen to agree).
@@ -101,10 +101,18 @@ impl Weights {
                 signature = (signature ^ u64::from(b)).wrapping_mul(0x100000001b3);
             }
         }
-        if signature != 0x31178e3c472ebc3e {
-            return Err(invalid("unsupported large graph signature"));
-        }
-        Ok(weights)
+        // The exporter numbers anonymous tensors differently for each depth.
+        // Pin the wiring as well as checking each FLOAT shape at load time.
+        use super::Plan;
+        let plan = match signature {
+            // channels, encoder depth, frequencies, hidden width, GRUs, expansion, exponent
+            0xcce5357c07824182 => Plan::new(24, 2, 24, 20, 2, "val_359", "val_377"),
+            0x01412a39754b0a0c => Plan::new(48, 2, 36, 36, 3, "val_500", "val_518"),
+            0x206c58e50fcce0df => Plan::new(64, 3, 48, 48, 3, "val_501", "val_521"),
+            0x31178e3c472ebc3e => Plan::new(96, 3, 72, 72, 4, "val_642", "val_662"),
+            _ => return Err(invalid("unsupported student graph signature")),
+        };
+        Ok((weights, plan))
     }
 
     fn read_float(&mut self, mut data: &[u8]) -> io::Result<bool> {
