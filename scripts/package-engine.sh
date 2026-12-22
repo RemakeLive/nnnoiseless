@@ -34,7 +34,10 @@ cp "$WORK/pkg/nnnoiseless.js" "$WORK/pkg/nnnoiseless_bg.wasm" \
 cp engine/index.js engine/index.d.ts "$PKG/"
 cp engine/README.md "$PKG/README.md"
 cp COPYING "$PKG/" 2>/dev/null || true
+cp NOTICE "$PKG/" 2>/dev/null || true
 cp web/public/models/*.onnx "$PKG/models/"
+mkdir -p "$PKG/licenses"
+cp web/public/licenses/*.txt "$PKG/licenses/"
 
 cat > "$PKG/package.json" <<EOF
 {
@@ -53,7 +56,10 @@ cat > "$PKG/package.json" <<EOF
     "nnnoiseless.d.ts",
     "nnnoiseless_bg.wasm",
     "nnnoiseless_bg.wasm.d.ts",
-    "models/"
+    "models/",
+    "licenses/",
+    "COPYING",
+    "NOTICE"
   ],
   "sideEffects": false
 }
