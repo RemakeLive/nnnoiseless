@@ -51,8 +51,11 @@ impl Feedback {
 
     pub fn apply_gain(&self, samples: &mut [f32]) {
         let gain = f32::from_bits(self.gain.load(Ordering::Relaxed));
+        // Stay bit-transparent at exactly 0 dB and do not clamp here: the
+        // denoiser output is unclipped by design, and the hardware render
+        // path already clamps when encoding to the device.
         for sample in samples {
-            *sample = (*sample * gain).clamp(-1., 1.);
+            *sample *= gain;
         }
     }
 
@@ -652,7 +655,7 @@ mod tests {
     }
 
     #[test]
-    fn live_gain_changes_clip_and_return_to_exact_unity() {
+    fn live_gain_scales_unclipped_and_returns_to_exact_unity() {
         let feedback = Feedback::default();
         let original = [0.1234567, -0.8, 0.8];
         let mut samples = original;
@@ -661,10 +664,11 @@ mod tests {
         feedback.set_gain(6.);
         feedback.apply_gain(&mut samples);
         assert!((samples[0] - original[0] * 1.9952623).abs() < 1e-6);
-        assert_eq!(samples[1..], [-1., 1.]);
+        // Over-scale peaks pass through: only the hardware render path clips.
+        assert_eq!(samples[1..], [-0.8 * 1.9952623, 0.8 * 1.9952623]);
         feedback.set_gain(-6.);
         feedback.apply_gain(&mut samples);
-        assert!((samples[2] - 0.5011872).abs() < 1e-6);
+        assert!((samples[2] - 0.8).abs() < 1e-5);
         feedback.set_gain(0.);
         samples = original;
         feedback.apply_gain(&mut samples);
