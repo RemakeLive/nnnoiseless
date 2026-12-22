@@ -1,6 +1,6 @@
 [workspace]
 members = [".", "app"]
-exclude = ["benches/criterion", "benchmarks", "gpu"]
+exclude = ["benches/criterion", "benchmarks", "gpu", "gui"]
 resolver = "2"
 
 [package]
