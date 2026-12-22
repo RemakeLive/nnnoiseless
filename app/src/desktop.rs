@@ -588,10 +588,20 @@ pub fn run() -> Result<()> {
             }
             if rebuild || relabel {
                 populate(&mut input, tr("default"), &input_names, &config.input);
-                config.input = selected(input.value(), &input_names);
+                // A saved device hidden by the filter falls back to the first
+                // entry in the menu; keep the saved name instead of clobbering
+                // it, so unhiding restores the original selection.
+                let hidden = |saved: &str, names: &[String]| {
+                    !saved.is_empty() && !names.contains(&saved.to_string())
+                };
+                if !hidden(&config.input, &input_names) {
+                    config.input = selected(input.value(), &input_names);
+                }
                 for (row, slot) in rows.iter_mut().zip(&mut config.slots) {
                     populate(&mut row.monitor, tr("off"), &monitor_keys, &slot.monitor);
-                    slot.monitor = selected(row.monitor.value(), &monitor_keys);
+                    if !hidden(&slot.monitor, &monitor_keys) {
+                        slot.monitor = selected(row.monitor.value(), &monitor_keys);
+                    }
                 }
             }
             if rebuild || relabel || old_theme != config.theme {
