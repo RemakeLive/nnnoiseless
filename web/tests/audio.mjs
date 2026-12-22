@@ -173,7 +173,7 @@ try {
   for (const name of presets) {
     await choose(name);
     if (name === 'rb50' || name === 'rc05') {
-      assert.equal(new URL(await page.getAttribute('.compare', 'href')).hash, '#krisp-benchmark');
+      assert.equal(new URL(await page.getAttribute('.compare', 'href')).hash, '#krisp-duo-title');
       assert.equal(await page.textContent('#model-description'), 'Research preset for reducing competing voices.');
     }
     const saved = page.waitForEvent('download');

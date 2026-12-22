@@ -40,7 +40,7 @@ watch(overlay, visible => {
 });
 const isResearchPreset = computed(() => settings.backend === 'rb50' || settings.backend === 'rc05');
 const comparison = computed(() => localizedHref(isResearchPreset.value
-  ? './comparison.html#krisp-benchmark'
+  ? './comparison.html#krisp-duo-title'
   : engineChosen.value
     ? './comparison.html?engine=' + settings.backend + '#frontier'
     : './comparison.html#frontier'));

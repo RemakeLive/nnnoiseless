@@ -102,6 +102,12 @@
         "backgroundWpm": 7.41
       },
       {
+        "model": "rc05",
+        "wer": 28.36,
+        "deletions": 87,
+        "backgroundWpm": 7.17
+      },
+      {
         "model": "Krisp Default",
         "wer": 23.54,
         "deletions": 65,
