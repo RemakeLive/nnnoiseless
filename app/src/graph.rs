@@ -353,7 +353,11 @@ impl<'a> Hardware<'a> {
         };
         props.insert(
             "node.link-group",
-            if input { "denoise-tray-in" } else { "denoise-tray-out" },
+            if input {
+                "denoise-tray-in"
+            } else {
+                "denoise-tray-out"
+            },
         );
         let (target, flags) = if let Some(name) = name {
             props.insert("adapter.auto-port-config", PORTS);
