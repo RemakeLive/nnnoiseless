@@ -196,8 +196,11 @@ export function useMicrophone(settings: Settings) {
 
   watch(() => settings.backend, () => {
     if (!session) return;
+    // Rebuild the capture chain with the new backend instead of dropping the
+    // microphone: overlapping restarts are safe because startMic bails at
+    // every checkpoint once its session has been replaced.
     stopMic();
-    micError.value = { type: 'backendChanged' };
+    void startMic();
   });
 
   watch([() => settings.attenuationDb, () => settings.vadThreshold], ([attenuation, vad]) => {
