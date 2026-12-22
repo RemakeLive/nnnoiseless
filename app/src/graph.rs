@@ -1,5 +1,5 @@
 use crate::{
-    devices::{self, Monitor, Stop},
+    devices::{self, Feedback, Monitor, Stop},
     dsp::Pipeline,
     Audio,
 };
@@ -18,7 +18,10 @@ use std::{
     cell::RefCell,
     collections::VecDeque,
     rc::Rc,
-    sync::atomic::Ordering,
+    sync::{
+        atomic::Ordering,
+        Arc,
+    },
     time::{Duration, Instant},
 };
 
@@ -84,7 +87,9 @@ impl Playback {
     fn render(&mut self, bytes: &mut [u8]) {
         self.quantum = bytes.len() / 4;
         self.clock += self.quantum;
-        if !self.started && (self.queue.len() >= self.quantum + 512 || self.drained) {
+        // Prime on two quanta plus margin so a slow scheduling period right
+        // after start does not immediately re-underrun the stream.
+        if !self.started && (self.queue.len() >= self.quantum * 2 + 512 || self.drained) {
             self.started = true;
         }
         if self.started && self.queue.len() < self.quantum && !self.drained {
@@ -258,8 +263,9 @@ pub fn live(
     output: Option<cpal::Device>,
     model: &str,
     stop: Stop,
+    feedback: Arc<Feedback>,
 ) -> Result<()> {
-    let (_capture, queue, rate) = devices::start(input, true, stop.clone())?;
+    let (_capture, queue, rate) = devices::start(input, true, stop.clone(), Some(feedback.clone()))?;
     let mut pipeline = Pipeline::new(model, rate)?;
     pw::init();
     let main = pw::main_loop::MainLoopRc::new(None)?;
@@ -267,7 +273,7 @@ pub fn live(
     let core = context.connect_rc(None).context("connect to PipeWire")?;
     let source = microphone(&core, LIVE_LATENCY)?;
     let mut remote = if let Some(device) = output {
-        let monitor = Monitor::new(device, stop.clone())?;
+        let monitor = Monitor::new(device, stop.clone(), Some(feedback.clone()))?;
         Some((sink(&core, LIVE_LATENCY)?, Output::new(model, monitor)?))
     } else {
         None
@@ -295,6 +301,11 @@ pub fn live(
         }
         clean.clear();
         pipeline.push(&block, false, &mut clean)?;
+        // Peak-ish RMS of the denoised block for the window's level meter.
+        let energy = clean.iter().map(|x| x * x).sum::<f32>() / clean.len().max(1) as f32;
+        feedback
+            .level
+            .store(energy.sqrt().min(1.).to_bits(), Ordering::Relaxed);
         let mut p = source.data.borrow_mut();
         p.queue.extend(&clean);
         let excess = p

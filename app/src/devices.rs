@@ -7,12 +7,28 @@ use cpal::{
 use crossbeam_queue::ArrayQueue;
 use nnnoiseless::Resampler;
 use std::sync::{
-    atomic::{AtomicBool, Ordering},
-    Arc,
+    atomic::{AtomicBool, AtomicU32, Ordering},
+    Arc, Mutex,
 };
 
 pub type Queue = Arc<ArrayQueue<f32>>;
 pub type Stop = Arc<AtomicBool>;
+
+// Channel back to the desktop UI: output level for the meter and the first
+// device error (e.g. a disconnected microphone) for user-visible reporting.
+#[derive(Default)]
+pub struct Feedback {
+    pub level: AtomicU32,
+    pub error: Mutex<Option<String>>,
+}
+impl Feedback {
+    pub fn level(&self) -> f32 {
+        f32::from_bits(self.level.load(Ordering::Relaxed))
+    }
+    pub fn take_error(&self) -> Option<String> {
+        self.error.lock().ok()?.take()
+    }
+}
 
 fn open<T: SizedSample + FromSample<f32>>(
     device: &Device,
@@ -20,6 +36,7 @@ fn open<T: SizedSample + FromSample<f32>>(
     input: bool,
     q: Queue,
     stop: Stop,
+    feedback: Option<Arc<Feedback>>,
 ) -> Result<Stream>
 where
     f32: FromSample<T>,
@@ -27,6 +44,16 @@ where
     let channels = config.channels as usize;
     let error = move |e| {
         eprintln!("audio device: {e}");
+        if let Some(f) = &feedback {
+            if let Ok(mut slot) = f.error.lock() {
+                if slot.is_none() {
+                    let what = if input { "micrófono" } else { "salida" };
+                    *slot = Some(format!(
+                        "Error de audio en {what}: {e}.\n¿Se desconectó el dispositivo?"
+                    ));
+                }
+            }
+        }
         stop.store(true, Ordering::Release);
     };
     let stream = if input {
@@ -65,7 +92,12 @@ where
     stream.play()?;
     Ok(stream)
 }
-pub fn start(device: Device, input: bool, stop: Stop) -> Result<(Stream, Queue, u32)> {
+pub fn start(
+    device: Device,
+    input: bool,
+    stop: Stop,
+    feedback: Option<Arc<Feedback>>,
+) -> Result<(Stream, Queue, u32)> {
     let spec = if input {
         device.default_input_config()?
     } else {
@@ -79,7 +111,7 @@ pub fn start(device: Device, input: bool, stop: Stop) -> Result<(Stream, Queue, 
     let queue = Arc::new(ArrayQueue::new((rate as usize / 25).max(4096)));
     macro_rules! dispatch {
         ($($variant:ident:$ty:ty),*)=>{match spec.sample_format(){
-            $(SampleFormat::$variant=>open::<$ty>(&device,config,input,queue.clone(),stop),)*
+            $(SampleFormat::$variant=>open::<$ty>(&device,config,input,queue.clone(),stop.clone(),feedback.clone()),)*
             other=>bail!("unsupported device format {other}")
         }}
     }
@@ -93,8 +125,8 @@ pub struct Monitor {
     scratch: Vec<f32>,
 }
 impl Monitor {
-    pub fn new(device: Device, stop: Stop) -> Result<Self> {
-        let (stream, queue, rate) = start(device, false, stop)?;
+    pub fn new(device: Device, stop: Stop, feedback: Option<Arc<Feedback>>) -> Result<Self> {
+        let (stream, queue, rate) = start(device, false, stop, feedback)?;
         Ok(Self {
             _stream: Some(stream),
             queue,
