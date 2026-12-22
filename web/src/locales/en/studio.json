@@ -55,6 +55,7 @@
     "save": "Save WAV"
   },
   "processing": {
+    "cancel": "Cancel",
     "starting": "Starting engine…",
     "decodeFailed": "Could not decode audio. Try a WAV file.",
     "sampleUnavailable": "Sample unavailable. Try another voice.",

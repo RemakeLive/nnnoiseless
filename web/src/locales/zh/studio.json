@@ -55,6 +55,7 @@
     "save": "保存 WAV"
   },
   "processing": {
+    "cancel": "取消",
     "starting": "正在启动引擎…",
     "decodeFailed": "无法解码音频。请尝试使用 WAV 文件。",
     "sampleUnavailable": "无法加载示例。请尝试其他语音。",

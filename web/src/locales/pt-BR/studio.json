@@ -55,6 +55,7 @@
     "save": "Salvar WAV"
   },
   "processing": {
+    "cancel": "Cancelar",
     "starting": "Iniciando o mecanismo…",
     "decodeFailed": "Não foi possível decodificar o áudio. Tente um arquivo WAV.",
     "sampleUnavailable": "Amostra indisponível. Tente outra voz.",

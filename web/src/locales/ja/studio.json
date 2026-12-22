@@ -55,6 +55,7 @@
     "save": "WAV を保存"
   },
   "processing": {
+    "cancel": "キャンセル",
     "starting": "エンジンを起動中…",
     "decodeFailed": "音声をデコードできませんでした。WAV ファイルをお試しください。",
     "sampleUnavailable": "サンプルを読み込めませんでした。別の音声をお試しください。",

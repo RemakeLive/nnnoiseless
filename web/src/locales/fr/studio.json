@@ -55,6 +55,7 @@
     "save": "Enregistrer en WAV"
   },
   "processing": {
+    "cancel": "Annuler",
     "starting": "Démarrage du moteur…",
     "decodeFailed": "Impossible de décoder l’audio. Essayez un fichier WAV.",
     "sampleUnavailable": "Extrait indisponible. Essayez une autre voix.",

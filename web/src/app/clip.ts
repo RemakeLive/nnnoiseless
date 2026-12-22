@@ -1,10 +1,9 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
-import { denoiseBuffer } from '../pkg/nnnoiseless.js';
 import { errorMessage } from './errors';
 import { isolate } from './isolator';
-import { enhance } from './models';
+import { enhance, runWorker, type RenderResult } from './models';
 import { usePlayback } from './playback';
-import { assets, defaultSeed, rate as sampleRate, renderScene, scenes, type Renderer, type Scene } from './scenes';
+import { assets, defaultSeed, rate as sampleRate, type renderScene, scenes, type Renderer, type Scene } from './scenes';
 import type { Backend, Clip, Settings } from './types';
 import { catalog, monitorGain, preferredVoice } from './voiceCatalog';
 
@@ -46,13 +45,36 @@ export function useClip(settings: Settings) {
   const processStatus = shallowRef<ProcessStatus>({ type: 'starting' });
   const playback = usePlayback(clip, denoised, noise);
   const cache = new Map<string, Float32Array>();
-  let loading: AbortController | undefined;
-  let processing: AbortController | undefined;
+  const engineChosen = ref(params.get('engine') === settings.backend);
+  const overlay = ref(false);
+  let active: AbortController | undefined;
+  let timer: number | undefined;
   let currentVoice = '';
+
+  function selection() {
+    return {
+      voice: voiceId.value, scene: scene.value, level: level.value, seed: seed.value,
+      renderer: renderer.value, file: localFile.value, ...settings,
+    };
+  }
+
+  // Keep the last settled buffers by reference. Replacing a pending request
+  // never changes the rollback point, even if the new mix is already decoded.
+  function snapshot() {
+    return {
+      choice: selection(), chosen: engineChosen.value, currentVoice,
+      clip: clip.value, denoised: denoised.value, noise: noise.value,
+      achieved: achieved.value, fallback: fallback.value,
+      status: clipStatus.value, process: processStatus.value,
+      duration: playback.duration.value, position: playback.position.value,
+    };
+  }
+  let settled = snapshot();
 
   function updateLink() {
     if (localFile.value) return;
     const url = new URL(location.href);
+    if (engineChosen.value) url.searchParams.set('engine', settings.backend);
     url.searchParams.set('voice', voiceId.value);
     url.searchParams.set('scene', scene.value);
     url.searchParams.set('snr', String(level.value));
@@ -72,100 +94,145 @@ export function useClip(settings: Settings) {
     return samples;
   }
 
-  async function loadClip() {
-    loading?.abort();
-    processing?.abort();
-    const controller = loading = new AbortController();
-    const { signal } = controller;
+  function finish() {
+    active = undefined;
+    clearTimeout(timer);
+    timer = undefined;
+    overlay.value = false;
+  }
+
+  function cancel() {
+    if (timer === undefined) return;
+    active?.abort();
+    finish();
+    const { voice, scene: background, level: snr, seed: take, renderer: mix, file, ...previous } = settled.choice;
+    voiceId.value = voice;
+    scene.value = background;
+    level.value = snr;
+    seed.value = take;
+    renderer.value = mix;
+    localFile.value = file;
+    Object.assign(settings, previous);
+    engineChosen.value = settled.chosen;
+    currentVoice = settled.currentVoice;
+    clip.value = settled.clip;
+    denoised.value = settled.denoised;
+    noise.value = settled.noise;
+    achieved.value = settled.achieved;
+    fallback.value = settled.fallback;
+    clipStatus.value = settled.status;
+    processStatus.value = settled.process;
+    playback.resetTimeline(settled.duration, settled.position);
+    // A selection may have interrupted the initial, uncommitted load.
+    if (settled.status === 'loading') void render(true, false);
+  }
+
+  function clipWorker() {
+    return new Worker(new URL('./clip.worker.ts', import.meta.url), { type: 'module' });
+  }
+
+  async function prepare(signal: AbortSignal) {
     const file = localFile.value;
     const selectedVoice = voice.value.id;
     const position = !file && currentVoice === selectedVoice ? playback.position.value : 0;
-    playback.stopPlayback(position);
     clipStatus.value = 'decoding';
-    processStatus.value = { type: 'idle' };
-    clip.value = denoised.value = noise.value = null;
+    clip.value = noise.value = null;
     achieved.value = null;
     fallback.value = false;
     const options = { scene: scene.value, snr: level.value, seed: seed.value, renderer: renderer.value };
-    try {
-      const clean = file ? await decode(await file.arrayBuffer()) : await fetchSamples(`audio/${selectedVoice}.wav`, signal);
-      if (signal.aborted) return;
-      let samples = clean;
-      if (!file) {
-        const bank: Record<string, Float32Array> = {};
-        try {
-          await Promise.all(assets(options).map(async name => {
-            bank[name] = await fetchSamples(`noise/${name}.flac`, signal);
-          }));
-        } catch {
-          if (signal.aborted) return;
-          fallback.value = true;
-          options.renderer = 'synthetic';
-        }
-        if (signal.aborted) return;
-        const mix = renderScene(clean, options, bank);
-        samples = mix.samples;
-        noise.value = mix.noise;
-        achieved.value = mix.achieved;
-        updateLink();
+    const clean = file ? await decode(await file.arrayBuffer()) : await fetchSamples(`audio/${selectedVoice}.wav`, signal);
+    signal.throwIfAborted();
+    let samples = clean;
+    if (!file && options.scene !== 'clean') {
+      const bank: Record<string, Float32Array> = {};
+      try {
+        await Promise.all(assets(options).map(async name => {
+          bank[name] = await fetchSamples(`noise/${name}.flac`, signal);
+        }));
+      } catch {
+        signal.throwIfAborted();
+        fallback.value = true;
+        options.renderer = 'synthetic';
       }
-      clip.value = { samples, sampleRate, monitorGain: file ? 1 : monitorGain(selectedVoice) };
-      currentVoice = file ? '' : selectedVoice;
-      clipStatus.value = 'ready';
-      playback.resetTimeline(samples.length / sampleRate, position);
-      void processClip();
-    } catch (error) {
-      if (signal.aborted) return;
-      clipStatus.value = 'unavailable';
-      processStatus.value = { type: file ? 'decodeFailed' : 'sampleUnavailable' };
-      console.warn(errorMessage(error));
+      signal.throwIfAborted();
+      const mix = await runWorker<ReturnType<typeof renderScene>>(clipWorker, { samples, options, bank }, signal);
+      signal.throwIfAborted();
+      samples = mix.samples;
+      noise.value = mix.noise;
+      achieved.value = mix.achieved;
     }
+    clip.value = { samples, sampleRate, monitorGain: file ? 1 : monitorGain(selectedVoice) };
+    currentVoice = file ? '' : selectedVoice;
+    clipStatus.value = 'ready';
+    playback.resetTimeline(samples.length / sampleRate, position);
+    return clip.value;
   }
 
-  async function processClip() {
-    if (!clip.value) return;
-    processing?.abort();
-    processing = new AbortController();
-    const { signal } = processing;
+  // One gate for source and settings changes. Abort terminates the current
+  // worker synchronously. Only the owner may publish results or close the gate.
+  async function render(reload: boolean, transition = true) {
+    active?.abort();
+    const controller = active = new AbortController();
+    const { signal } = controller;
+    if (transition && timer === undefined) {
+      settled.position = playback.position.value;
+      timer = window.setTimeout(() => { overlay.value = true; }, 180);
+    }
     playback.stopPlayback(playback.position.value);
-    const { samples, sampleRate } = clip.value;
-    const { backend, attenuationDb, vadThreshold, lookahead } = settings;
     denoised.value = null;
-    if (backend !== 'rnnoise') processStatus.value = { type: 'loadingModel', engine: backend };
-
+    processStatus.value = { type: 'idle' };
     try {
-      let elapsed: number;
-      if (backend === 'rnnoise') {
-        const started = performance.now();
-        denoised.value = denoiseBuffer(samples, sampleRate, attenuationDb, vadThreshold, lookahead);
-        elapsed = performance.now() - started;
-      } else {
-        const progress = (percent: number) => {
-          if (!signal.aborted) processStatus.value = { type: 'processing', percent };
-        };
-        const result = backend === 'voice-isolator'
+      const { samples } = reload || !clip.value ? await prepare(signal) : clip.value;
+      signal.throwIfAborted();
+      const { backend } = settings;
+      const progress = (percent: number) => {
+        if (!signal.aborted) processStatus.value = { type: 'processing', percent };
+      };
+      if (backend !== 'rnnoise') processStatus.value = { type: 'loadingModel', engine: backend };
+      const result = backend === 'rnnoise'
+        ? await runWorker<RenderResult>(clipWorker, { samples, settings: { ...settings } }, signal)
+        : backend === 'voice-isolator'
           ? await isolate(samples, signal, progress)
           : await enhance(backend, samples, signal, progress);
-        if (signal.aborted) return;
-        denoised.value = result.output;
-        elapsed = result.elapsed;
-      }
-      const speed = samples.length / sampleRate * 1000 / Math.max(0.1, elapsed);
-      processStatus.value = { type: 'processed', elapsed, speed };
+      signal.throwIfAborted();
+      denoised.value = result.output;
+      const speed = samples.length / sampleRate * 1000 / Math.max(0.1, result.elapsed);
+      processStatus.value = { type: 'processed', elapsed: result.elapsed, speed };
     } catch (error) {
-      if (!signal.aborted) processStatus.value = { type: 'processingFailed', error };
+      if (signal.aborted) return;
+      if (clip.value) processStatus.value = { type: 'processingFailed', error };
+      else {
+        clipStatus.value = 'unavailable';
+        processStatus.value = { type: localFile.value ? 'decodeFailed' : 'sampleUnavailable' };
+        console.warn(errorMessage(error));
+      }
+    } finally {
+      if (active === controller) {
+        finish();
+        if (clip.value) updateLink();
+        settled = snapshot();
+      }
     }
   }
 
-  watch([voiceId, scene, level, seed, renderer, localFile], () => void loadClip());
-  watch(settings, () => void processClip());
+  watch(selection, (next, prev) => {
+    const keys = Object.keys(next) as (keyof typeof next)[];
+    // Restoring the snapshot must not start a second render.
+    if (keys.every(key => next[key] === settled.choice[key])) {
+      cancel();
+      return;
+    }
+    if (next.backend !== prev.backend) engineChosen.value = true;
+    const source = ['voice', 'scene', 'level', 'seed', 'renderer', 'file'] as const;
+    void render(source.some(key => next[key] !== prev[key]));
+  });
   onBeforeUnmount(() => {
-    loading?.abort();
-    processing?.abort();
+    active?.abort();
+    finish();
   });
 
   return {
     voiceId, voice, scene, level, seed, renderer, noise, achieved, fallback, localFile, clip, denoised, clipStatus, processStatus,
-    loadClip, ...playback,
+    engineChosen, overlay, cancel, loadClip: () => render(true, false), retry: () => render(true), ...playback,
   };
 }
