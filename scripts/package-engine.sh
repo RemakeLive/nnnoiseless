@@ -6,6 +6,14 @@ set -eu
 
 cd "$(dirname "$0")/.."
 VERSION="${1:-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)}"
+
+# npm rejects the manifest unless the version is valid semver; fail before
+# building instead of publishing an uninstallable artifact.
+case "$VERSION" in
+    *[!0-9A-Za-z.-]*) echo "invalid version characters: $VERSION" >&2; exit 1 ;;
+esac
+echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
+    || { echo "not valid semver: $VERSION" >&2; exit 1; }
 NAME="nnnoiseless-engine"
 WORK="target/engine-package"
 DIST="dist"

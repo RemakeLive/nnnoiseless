@@ -42,12 +42,16 @@ jobs:
           fi
 
       - name: Package the engine
-        run: sh scripts/package-engine.sh "${{ steps.version.outputs.value }}"
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: sh scripts/package-engine.sh "$VERSION"
 
       - name: Smoke test the package
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
         run: |
           WORK=$(mktemp -d)
-          tar xzf "dist/nnnoiseless-engine-${{ steps.version.outputs.value }}.tar.gz" -C "$WORK"
+          tar xzf "dist/nnnoiseless-engine-$VERSION.tar.gz" -C "$WORK"
           cat > "$WORK/smoke.mjs" <<'SMOKE'
           import { init, createLargeStream, renderOffline, HOP } from './nnnoiseless-engine/index.js';
           import { readFileSync } from 'node:fs';
@@ -66,10 +70,12 @@ jobs:
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.value }}
         run: |
-          TAG="engine-v${{ steps.version.outputs.value }}"
+          TAG="engine-v$VERSION"
           gh release create "$TAG" \
-            --title "nnnoiseless engine v${{ steps.version.outputs.value }}" \
+            --target "$GITHUB_SHA" \
+            --title "nnnoiseless engine v$VERSION" \
             --notes "Browser-ready pure-Rust denoising engine (WebAssembly) with production models. See the packaged README for usage." \
-            "dist/nnnoiseless-engine-${{ steps.version.outputs.value }}.tar.gz" \
-            || gh release upload "$TAG" "dist/nnnoiseless-engine-${{ steps.version.outputs.value }}.tar.gz" --clobber
+            "dist/nnnoiseless-engine-$VERSION.tar.gz" \
+            || gh release upload "$TAG" "dist/nnnoiseless-engine-$VERSION.tar.gz" --clobber
