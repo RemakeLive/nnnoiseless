@@ -8,14 +8,7 @@ sea legible. Lo que no se pudo medir está marcado como *decisión*.
 La fuente de verdad en código es [`crates/tokens`](crates/tokens/src/lib.rs).
 Si un valor cambia, cambia ahí y después en este documento.
 
-## Uso
-
-```sh
-cd gui
-cargo run --release -- entrada.wav                # aplicación
-cargo run -p gui-widgets --example gallery         # catálogo de componentes
-GUI_SNAPSHOT_DIR=/tmp/shots cargo test             # tests y capturas PNG
-```
+Para instalar y usar la aplicación, ver [README.md](README.md).
 
 ## 1. Principios
 
@@ -73,8 +66,9 @@ ninguna fuente: no se puede identificar con certeza la de la captura.
 | `size::KNOB_L / KNOB_S` | 108 / 60 | Diámetro de los knobs |
 | `size::KNOB_STROKE` | 8 | Grosor del arco |
 
-Ventana de referencia: 1200 × 800. Rejilla: cabecera, escenario a todo el ancho
-y dos filas de dos paneles iguales.
+Ventana de referencia: 1280 × 860. Rejilla: cabecera, escenario a todo el ancho y
+cinco paneles numerados en el orden en que los recorre la señal: ecualizador,
+modelo, reducción, ajuste fino y niveles.
 
 ## 5. Componentes
 
@@ -83,13 +77,14 @@ recibe números normalizados, textos y mensajes.
 
 | Componente | Archivo | En la referencia | Estados |
 |---|---|---|---|
-| Panel | `panel.rs` | Tarjetas | — |
+| Panel y sección con título | `panel.rs` | Tarjetas | — |
+| Curva de ecualización | `eq.rs` | Propio | normal, hover, arrastre, inactivo |
 | Botón cápsula | `button.rs` | PRESETS, MONITOR | normal, hover, inactivo |
 | Botón principal | `button.rs` | REVERSE | normal, hover, inactivo |
 | Botón de icono | `icon.rs` | LOAD, SAVE, RECORD | normal, hover, inactivo |
 | Segmentado | `segmented.rs` | DRONE / EVENT | elegido, normal, inactivo |
 | Cápsula de valor | `text.rs` | 478.88 MS | — |
-| Knob grande y pequeño | `knob.rs` | GRAIN LENGTH, SMOOTHNESS | reposo, arrastre |
+| Knob grande y pequeño | `knob.rs` | GRAIN LENGTH, SMOOTHNESS | reposo, arrastre, inactivo |
 | Onda con marcadores | `waveform.rs` | Escenario | vacía, con datos, con fantasma |
 | Medidor con fader | `meter.rs` | INPUT / OUTPUT | reposo, arrastre |
 | Progreso | `progress.rs` | PLAYBACK SPEED | — |
@@ -100,7 +95,11 @@ recibe números normalizados, textos y mensajes.
 redondos. En cero no se dibuja arco.
 
 **Onda.** Tres capas simétricas: pico con `WAVE`, más dos capas blancas
-translúcidas que aclaran el centro.
+translúcidas que aclaran el centro. La altura sigue `amplitud ^ 0.6` para que se
+vean a la vez el ruido débil y la voz. El escenario apila entrada y salida; la
+entrada queda atenuada detrás de la salida, así que la diferencia es lo eliminado.
+
+**Inactivo.** Un control que el modelo elegido ignora se atenúa y no responde.
 
 **Interacción de knob y fader** (compartida en `drag.rs`): arrastrar cambia el
 valor (200 px recorren el rango del knob), la rueda avanza un paso y el doble
@@ -110,13 +109,13 @@ clic restaura el valor inicial.
 
 - El nombre y la medusa: son la marca del producto original.
 - Los puntos de paginación bajo TRANSPOSE: ningún control los necesita.
-- MONITOR y PLAY: la GUI todavía no reproduce audio.
+- PLAY: la GUI permite escuchar el micrófono en vivo, pero no reproduce archivos.
 
 ## 7. Accesibilidad: límites conocidos
 
 - El texto blanco sobre la zona cian del botón principal tiene poco contraste.
   La etiqueta va centrada, sobre el tramo medio.
-- Los knobs y faders no se pueden manejar con teclado: el canvas de iced 0.14
+- Los knobs, faders y puntos del ecualizador no se pueden manejar con teclado: el canvas de iced 0.14
   no recibe foco.
 
 ## 8. Arquitectura
@@ -134,15 +133,28 @@ core ◄──── engine ◄───┘
 | `gui-tokens` | Colores, medidas y gradientes como datos | nada externo |
 | `gui-widgets` | Componentes iced | `core`, `engine`, `nnnoiseless` |
 | `gui-core` | Audio, ajustes, sesión y puertos | iced, `nnnoiseless`, E/S |
-| `gui-engine` | Adaptadores RNNoise y WAV | iced, `widgets` |
+| `gui-engine` | Catálogo de modelos, WAV y tarjeta de sonido | iced, `widgets` |
 | `nnnoiseless-gui` | Vistas y conexión de todo | — |
 
-**Puertos** (`core/src/ports.rs`): `Denoiser` y `AudioStore`. Para añadir un
-motor se implementa `Denoiser` en `gui-engine` y se cambia una línea de `main.rs`.
+**Puertos** (`core/src/ports.rs`): `Denoiser` (modelos), `AudioStore` (archivos) y
+`LiveHost` (micrófono y altavoces). Para añadir un modelo basta una entrada en
+`engine/src/models.rs`; la interfaz lo muestra sin cambios.
 
 **Sesión** (`core/src/session.rs`): máquina de estados pura. Recibe un `Event`,
 cambia su estado y devuelve como mucho un `Effect`; la app lo ejecuta en un hilo.
 Cada trabajo lleva un id, así que un resultado cancelado o viejo se descarta.
+
+**Cadena de señal**, idéntica en vivo y con archivos:
+
+```text
+entrada → ganancia → ecualizador → modelo → ganancia → salida
+```
+
+**Tiempo real** (`core/src/live.rs`): los callbacks de audio solo mueven muestras
+por colas sin bloqueo; todo lo demás ocurre en el hilo del trabajo. Los modelos
+entregan la salida alineada con la entrada, por eso cada columna de la pantalla
+compara el mismo instante. Al cambiar de modelo se vacía el anterior antes de
+seguir, y la alineación se conserva.
 
 **Escala.** En `core` el audio siempre es ±1.0. Solo el adaptador de RNNoise
 convierte a ±32768.
