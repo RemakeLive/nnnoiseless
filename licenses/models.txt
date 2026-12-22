@@ -1,11 +1,21 @@
-FastEnhancer Students v1.4.0
-https://github.com/hernan-lc/fastenhancer-students/tree/ce43457df4972d99a1b379c1e97b5c6000712c89
-Nine unmodified ONNX exports trained by @nglmercer and released under MIT.
-See FastEnhancer-MIT.txt for the architecture and base weights.
-The distillation teacher was Inworld Voice Isolator (Voice-Isolator-Apache-2.0.txt).
-The teacher is not distributed with this demo.
+FastEnhancer Students
+https://github.com/hernan-lc/fastenhancer-students
 
-Hush by Weya AI
-https://huggingface.co/weya-ai/hush/tree/e4ce7721d519438e8c2fa0b1f7cc27e1868fff99
-The original onnx/advanced_dfnet16k_model_best_onnx.tar.gz is served as
-models/hush.bin with identical bytes. See Hush-Apache-2.0.txt.
+Six unmodified ONNX exports trained by @nglmercer under the upstream MIT
+license. Local filenames and upstream names are listed below.
+
+Pinned source (ce43457df4972d99a1b379c1e97b5c6000712c89):
+https://github.com/hernan-lc/fastenhancer-students/tree/ce43457df4972d99a1b379c1e97b5c6000712c89
+  nano.onnx — weights/tiny.onnx
+  base.onnx — weights/base.onnx
+  mini.onnx — weights/small.onnx
+
+Release v1.5.0:
+https://github.com/hernan-lc/fastenhancer-students/releases/tag/v1.5.0
+  large.onnx — i10.onnx
+  rb50.onnx — rb50.onnx
+  rc05.onnx — rc05.onnx
+
+See FastEnhancer-MIT.txt for the upstream MIT notice.
+The distillation teacher was Inworld Voice Isolator
+(Voice-Isolator-Apache-2.0.txt). The teacher is not distributed with this demo.
