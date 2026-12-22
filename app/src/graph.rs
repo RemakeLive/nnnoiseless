@@ -236,7 +236,7 @@ fn named_microphone<'a>(
         properties! {
             "media.type"=>"Audio","media.category"=>"Capture","media.role"=>"Communication",
             "media.class"=>"Audio/Source","node.name"=>name,"node.description"=>description,
-            "node.virtual"=>"true","node.latency"=>latency,"audio.channels"=>"1","audio.position"=>"[ MONO ]",
+            "node.virtual"=>"true","node.latency"=>latency,"node.link-group"=>"denoise-tray","audio.channels"=>"1","audio.position"=>"[ MONO ]",
             "priority.session"=>"1","adapter.auto-port-config"=>PORTS
         },
     )?;
@@ -259,7 +259,7 @@ fn named_sink<'a>(
         properties! {
             "media.type"=>"Audio","media.category"=>"Playback","media.class"=>"Audio/Sink",
             "node.name"=>name,"node.description"=>description,"node.virtual"=>"true",
-            "node.latency"=>latency,"audio.channels"=>"1","audio.position"=>"[ MONO ]",
+            "node.latency"=>latency,"node.link-group"=>"denoise-tray","audio.channels"=>"1","audio.position"=>"[ MONO ]",
             "priority.session"=>"1","adapter.auto-port-config"=>PORTS
         },
     )?;
@@ -349,7 +349,7 @@ impl<'a> Hardware<'a> {
             "media.type"=>"Audio",
             "media.category"=>if input {"Capture"} else {"Playback"},
             "media.role"=>"Communication",
-            "node.latency"=>LIVE_LATENCY
+            "node.latency"=>LIVE_LATENCY,"node.link-group"=>"denoise-tray"
         };
         let (target, flags) = if let Some(name) = name {
             props.insert("adapter.auto-port-config", PORTS);
