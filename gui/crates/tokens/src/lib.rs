@@ -49,6 +49,8 @@ pub mod color {
     pub const TEXT: Rgba = Rgba::hex(0xFFFFFF);
     pub const TEXT_MUTED: Rgba = Rgba::hex(0xA3A3B8);
     pub const TEXT_DISABLED: Rgba = Rgba::hex(0x6B6B83);
+    /// Dims the window behind a dialog.
+    pub const SCRIM: Rgba = Rgba::hex(0x12111B).alpha(0.8);
 }
 
 /// Evenly spaced gradient stops.
@@ -99,6 +101,7 @@ pub mod size {
     pub const KNOB_L: f32 = 108.0;
     pub const KNOB_S: f32 = 60.0;
     pub const KNOB_STROKE: f32 = 8.0;
+    pub const DIALOG: f32 = 640.0;
     pub const WINDOW: (f32, f32) = (1280.0, 860.0);
 }
 

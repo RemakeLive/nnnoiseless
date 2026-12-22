@@ -96,6 +96,7 @@ impl Gallery {
             (Icon::Stop, "STOP"),
             (Icon::Close, "CLOSE"),
             (Icon::Refresh, "REFRESH"),
+            (Icon::Cable, "CABLE"),
         ];
         let icons = row(icons.map(|(i, l)| field(icon_button(i, Some(Message::Press)), l)))
             .push(field(icon_button(Icon::Save, None), "DISABLED"))

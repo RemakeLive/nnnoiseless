@@ -20,6 +20,7 @@ pub enum Icon {
     Stop,
     Close,
     Refresh,
+    Cable,
 }
 
 struct Glyph {
@@ -95,6 +96,21 @@ impl<M> Program<M> for Glyph {
                         .collect();
                     line(&turn);
                     line(&[(5.5, -7.0), (5.0, -2.7), (0.8, -3.2)]);
+                }
+                Icon::Cable => {
+                    // A plug: two prongs, the body and its lead.
+                    line(&[(-2.5, -7.0), (-2.5, -3.0)]);
+                    line(&[(2.5, -7.0), (2.5, -3.0)]);
+                    line(&[
+                        (-5.0, -3.0),
+                        (5.0, -3.0),
+                        (5.0, 0.0),
+                        (2.5, 3.0),
+                        (-2.5, 3.0),
+                        (-5.0, 0.0),
+                        (-5.0, -3.0),
+                    ]);
+                    line(&[(0.0, 3.0), (0.0, 7.0)]);
                 }
                 Icon::Close => {
                     line(&[(-5.0, -5.0), (5.0, 5.0)]);
