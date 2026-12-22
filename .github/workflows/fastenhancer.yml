@@ -22,6 +22,10 @@ on:
 permissions:
   contents: read
 
+env:
+  FASTENHANCER_STUDENTS_REPOSITORY: nglmercer/fastenhancer-students
+  FASTENHANCER_STUDENTS_REF: ce43457df4972d99a1b379c1e97b5c6000712c89
+
 jobs:
   fastenhancer:
     name: FastEnhancer CPU (${{ matrix.os }})
@@ -37,8 +41,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          repository: hernan-lc/fastenhancer-students
-          ref: ce43457df4972d99a1b379c1e97b5c6000712c89
+          repository: ${{ env.FASTENHANCER_STUDENTS_REPOSITORY }}
+          ref: ${{ env.FASTENHANCER_STUDENTS_REF }}
           path: upstream-students
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable

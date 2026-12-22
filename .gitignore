@@ -34,3 +34,8 @@ web/src/pkg-engine/
 __pycache__/
 *.pyc
 dist/
+
+# Local env overrides (web/.env.example stays tracked as the template).
+web/.env
+web/.env.local
+web/.env.*.local

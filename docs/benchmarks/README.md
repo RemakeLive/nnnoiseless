@@ -1,6 +1,6 @@
 # Local speech and room measurements
 
-[Dashboard](https://nglmercer.github.io/nnnoiseless/comparison.html#frontier) · [Chart definitions](../comparison.md) · [Aggregate data](../../web/src/comparison/studio.json)
+[Dashboard](https://remakelive.github.io/nnnoiseless/comparison.html#frontier) · [Chart definitions](../comparison.md) · [Aggregate data](../../web/src/comparison/studio.json)
 
 ## VoiceBank–DEMAND p257
 
@@ -22,7 +22,7 @@ RNNoise on 429 of 431 recordings at 48 kHz.
 The [VoiceBank–DEMAND corpus](https://doi.org/10.7488/ds/2117) is credited to
 Cassia Valentini-Botinhao. We used the [48 kHz test archive](https://www.kaggle.com/datasets/quanninhhoang/voicebank-demand)
 and checked every pair against the IDs and input SI-SDR in the
-[published manifest](https://github.com/hernan-lc/fastenhancer-students/blob/ce43457df4972d99a1b379c1e97b5c6000712c89/docs/strict-p257.json)
+[published manifest](https://github.com/nglmercer/fastenhancer-students/blob/ce43457df4972d99a1b379c1e97b5c6000712c89/docs/strict-p257.json)
 within 0.002 dB. One speaker cannot establish performance across languages.
 
 Rust runs RNNoise. The upstream streaming helper runs the
@@ -36,7 +36,7 @@ The Xeon reference retains the six published means and four earlier local
 scores. The i10 paired scores and room measurements come instead from an
 Intel Xeon Platinum 8259CL at 2.50 GHz running ONNX Runtime 1.32.0 with one
 thread per stream; its ONNX weights are byte-identical to the
-[fastenhancer-students v1.5.0 release](https://github.com/hernan-lc/fastenhancer-students/releases/tag/v1.5.0),
+[fastenhancer-students v1.5.0 release](https://github.com/nglmercer/fastenhancer-students/releases/tag/v1.5.0),
 with the streaming helper pinned at commit ce43457df4972d99a1b379c1e97b5c6000712c89.
 The same procedure reproduced the published tono9 mean on that machine
 before measuring i10. The default RNNoise file contains 87,521 bytes including six
@@ -150,7 +150,7 @@ work=$(mktemp -d)
 python -m venv "$work/venv"
 . "$work/venv/bin/activate"
 python -m pip install -r benchmarks/requirements.txt scipy==1.18.1
-git clone https://github.com/hernan-lc/fastenhancer-students "$work/students"
+git clone https://github.com/nglmercer/fastenhancer-students "$work/students"
 git -C "$work/students" checkout ce43457df4972d99a1b379c1e97b5c6000712c89
 curl -fL https://www.kaggle.com/api/v1/datasets/download/quanninhhoang/voicebank-demand -o "$work/test.zip"
 curl -fL https://raw.githubusercontent.com/microsoft/DNS-Challenge/785ab12275d5cf9341c5e946b0eee9f8825ece3b/DNSMOS/DNSMOS/sig_bak_ovr.onnx -o "$work/dns.onnx"

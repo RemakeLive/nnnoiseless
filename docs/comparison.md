@@ -2,7 +2,7 @@
 
 [Documentation index](README.md)
 
-The [Comparison page](https://nglmercer.github.io/nnnoiseless/comparison.html#frontier)
+The [Comparison page](https://remakelive.github.io/nnnoiseless/comparison.html#frontier)
 opens on the Xeon reference for the studio's engines. Choose **Rust** or
 **WebAssembly** for measured AMD BC-250 processing time, or **Xeon** for the
 older reference including Voice Isolator. The [local report](benchmarks/README.md)
@@ -60,7 +60,7 @@ uses six published p257 means and four locally measured means, an estimate
 for RNNoise speed and a separate 48-room test. At its reported precision,
 mix90 and v9 share a point. The published comparison of tono9 and Voice
 Isolator uses the reference speeds (2.5× and 0.12×, about 21× apart).
-The [paired p257 result](https://github.com/hernan-lc/fastenhancer-students/blob/39c341edfb2421464078110bf912e22dcb89bd4b/docs/strict-p257-tono9.json)
+The [paired p257 result](https://github.com/nglmercer/fastenhancer-students/blob/39c341edfb2421464078110bf912e22dcb89bd4b/docs/strict-p257-tono9.json)
 uses unrounded scores. DNSMOS percentages compare model scores, not
 percentages of listeners. Select any model by keyboard or pointer and open
 **All reported values** for the underlying data.
@@ -163,7 +163,7 @@ pinned upstream evaluation JSON and README to
 `python3 benchmarks/prepare-published.py EVALUATION_JSON UPSTREAM_README web/src/comparison/published.json`.
 
 [speech]: https://huggingface.co/datasets/hf-internal-testing/librispeech_asr_dummy/resolve/9bdb584900393a31cdaf379d9eab732d1f3370ac/clean/librispeech_asr_dummy-validation.parquet
-[release]: https://github.com/nglmercer/nnnoiseless/releases/tag/fastenhancer-students-48k-v1
+[release]: https://github.com/RemakeLive/nnnoiseless/releases/tag/fastenhancer-students-48k-v1
 
 ## Update the README screenshot
 

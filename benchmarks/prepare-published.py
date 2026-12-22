@@ -8,7 +8,7 @@ import math
 from pathlib import Path
 import statistics
 
-UPSTREAM = "https://github.com/hernan-lc/fastenhancer-students"
+UPSTREAM = "https://github.com/nglmercer/fastenhancer-students"
 REVISION = "19170318047a4a26860a0024a7b76313d1b5bcc1"
 VALIDATION_URL = f"{UPSTREAM}/releases/download/v1.0.0/strict-p257.json"
 VALIDATION_SHA = "64723e667aeddc9029dd27db19b7b2af4f2a0ff7c2db027cea7c0fed5aa4b04b"

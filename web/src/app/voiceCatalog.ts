@@ -1,3 +1,4 @@
+import { huggingFaceOwner } from '../projectLinks';
 import kokoro from './voices.json';
 import phonon from './phonon.json';
 import levels from './voiceLevels.json';
@@ -6,9 +7,9 @@ import takes from './takes.json';
 
 const engines: Record<string, {model: string; repo: string}> = {
   kokoro: {model: 'Kokoro 82M', repo: 'hexgrad/Kokoro-82M'},
-  phonon: {model: 'Gradium Phonon 40M', repo: 'melser/phonon-40m-multilingual-onnx'},
-  zonos: {model: 'ZONOS3-Mini', repo: 'melser/ZONOS3-Mini-onnx'},
-  reverb: {model: 'Reverb TTS', repo: 'melser/Reverb-TTS-onnx'},
+  phonon: {model: 'Gradium Phonon 40M', repo: `${huggingFaceOwner}/phonon-40m-multilingual-onnx`},
+  zonos: {model: 'ZONOS3-Mini', repo: `${huggingFaceOwner}/ZONOS3-Mini-onnx`},
+  reverb: {model: 'Reverb TTS', repo: `${huggingFaceOwner}/Reverb-TTS-onnx`},
   supertonic: {model: 'Supertonic 3', repo: 'Supertone/supertonic-3'},
 };
 

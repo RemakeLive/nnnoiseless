@@ -37,7 +37,7 @@
       "1272-128104-0002",
       "1272-128104-0003"
     ],
-    "modelReleaseUrl": "https://github.com/nglmercer/nnnoiseless/releases/tag/fastenhancer-students-48k-v1",
+    "modelReleaseUrl": "https://github.com/RemakeLive/nnnoiseless/releases/tag/fastenhancer-students-48k-v1",
     "workload": "Human-read English speech with simulated acoustics",
     "notes": "Native release inference and ONNX Runtime CPU (one thread); no microphone, device I/O or listening panel.",
     "onnxRuntime": "1.32.0",

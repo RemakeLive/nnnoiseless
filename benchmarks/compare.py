@@ -27,7 +27,7 @@ DATASET_URL = (
     "9bdb584900393a31cdaf379d9eab732d1f3370ac/clean/librispeech_asr_dummy-validation.parquet"
 )
 DATASET_SHA = "fd11276386797f22ccd59b7e6e438fea37681795e08e767d85c2d069fe8ddeb6"
-RELEASE_URL = "https://github.com/nglmercer/nnnoiseless/releases/tag/fastenhancer-students-48k-v1"
+RELEASE_URL = "https://github.com/RemakeLive/nnnoiseless/releases/tag/fastenhancer-students-48k-v1"
 STUDENT_SHA = {
     "nano": "e1cbd1ee493dd5ee3a2168925b197769d8a287cc5bfd403a1961bf92769af81e",
     "base": "1875884b9643d5e41024cd108cf180a6223e7a499d3252f03fd9afa9d8ea703d",

@@ -1,6 +1,6 @@
 {
   "validation": {
-    "source": "https://github.com/hernan-lc/fastenhancer-students/releases/download/v1.0.0/strict-p257.json",
+    "source": "https://github.com/nglmercer/fastenhancer-students/releases/download/v1.0.0/strict-p257.json",
     "sha256": "64723e667aeddc9029dd27db19b7b2af4f2a0ff7c2db027cea7c0fed5aa4b04b",
     "clips": 431,
     "rows": [
@@ -58,7 +58,7 @@
     }
   },
   "reverberation": {
-    "source": "https://github.com/nglmercer/nnnoiseless/tree/main/docs/benchmarks",
+    "source": "https://github.com/RemakeLive/nnnoiseless/tree/main/docs/benchmarks",
     "cases": 12,
     "rows": [
       {

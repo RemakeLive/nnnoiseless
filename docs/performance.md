@@ -59,5 +59,5 @@ Use the `.exe` suffix on Windows. Run one benchmark at a time, keep
 settings fixed across revisions, and report the active instruction set. Use
 [held-out evaluation](model-results.md) to measure acoustic quality.
 
-[baseline]: https://github.com/nglmercer/nnnoiseless/blob/42aee03a247060f7180c9184dd4e865ddf233a80/BASELINE.md
-[comparison]: https://github.com/nglmercer/nnnoiseless/blob/42aee03a247060f7180c9184dd4e865ddf233a80/COMPARATIVA.md
+[baseline]: https://github.com/RemakeLive/nnnoiseless/blob/42aee03a247060f7180c9184dd4e865ddf233a80/BASELINE.md
+[comparison]: https://github.com/RemakeLive/nnnoiseless/blob/42aee03a247060f7180c9184dd4e865ddf233a80/COMPARATIVA.md

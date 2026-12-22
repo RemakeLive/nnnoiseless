@@ -1,6 +1,6 @@
 # Studio noise scenes
 
-[Try rain with Spanish speech](https://nglmercer.github.io/nnnoiseless/?lang=es&voice=es-mx&scene=rain&snr=6&seed=732&mix=recorded).
+[Try rain with Spanish speech](https://remakelive.github.io/nnnoiseless/?lang=es&voice=es-mx&scene=rain&snr=6&seed=732&mix=recorded).
 Press **Noise only** to hear the background. Use **Original** and **Denoised**
 (Alt+A and Alt+B) to compare the same passage. **New take** changes the
 background while keeping the voice, listening position and SNR target.

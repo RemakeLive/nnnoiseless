@@ -80,7 +80,7 @@ upstream notices. The source does not provide a complete per-file
 training-data manifest. Its acoustic quality figures are not independently
 reproduced by the inference smoke tests.
 
-[student-source]: https://github.com/hernan-lc/fastenhancer-students/tree/ce43457df4972d99a1b379c1e97b5c6000712c89
+[student-source]: https://github.com/nglmercer/fastenhancer-students/tree/ce43457df4972d99a1b379c1e97b5c6000712c89
 
-[student-release]: https://github.com/nglmercer/nnnoiseless/releases/tag/fastenhancer-students-48k-v1
-[p257]: https://github.com/hernan-lc/fastenhancer-students/releases/download/v1.0.0/strict-p257.json
+[student-release]: https://github.com/RemakeLive/nnnoiseless/releases/tag/fastenhancer-students-48k-v1
+[p257]: https://github.com/nglmercer/fastenhancer-students/releases/download/v1.0.0/strict-p257.json

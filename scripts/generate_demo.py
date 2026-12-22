@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import urllib.request
 import wave
@@ -14,8 +15,9 @@ from tokenizers import Tokenizer
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / ".cache/phonon"
 OUTPUT = ROOT / "web/public/audio"
-REVISION = "9375004a11378f4631b8df4b0f2f6dad79b2981b"
-URL = f"https://huggingface.co/melser/phonon-40m-multilingual-onnx/resolve/{REVISION}"
+REVISION = os.environ.get("PHONON_REVISION", "9375004a11378f4631b8df4b0f2f6dad79b2981b")
+HF_OWNER = os.environ.get("HF_OWNER", "melser")
+URL = f"https://huggingface.co/{HF_OWNER}/phonon-40m-multilingual-onnx/resolve/{REVISION}"
 MANIFEST_SHA = "780d362806fe440f9ff051fe698c9da4e0e0c0494a4124a64eaa995ac70d0424"
 CATALOG = json.loads((ROOT / "web/src/app/phonon.json").read_text(encoding="utf-8"))
 CATALOG += [row for row in json.loads((ROOT / "web/src/app/scenarios.json").read_text(encoding="utf-8"))
