@@ -227,48 +227,6 @@ onMounted(async () => {
       </div>
       <p id="mic-error" role="alert" :hidden="!micError">{{ micErrorText }}</p>
     </section>
-    <section class="settings" aria-labelledby="settings-title">
-      <div class="engine-row">
-        <h2 id="settings-title">{{ t('studio.settings.title') }}</h2>
-        <button id="reset" type="button" :hidden="!usesRnnoise" @click="resetSettings">{{ t('studio.settings.reset') }}</button>
-        <EnginePicker v-model="settings.backend" :disabled="!ready || micStatus === 'starting'" />
-      </div>
-      <details v-if="!usesRnnoise" id="model-card">
-        <summary id="model-name">{{ modelName }}</summary>
-        <p id="model-description">{{ modelDescription }}</p>
-        <dl id="model-specs">
-          <div><dt>{{ t('studio.settings.runtime') }}</dt><dd>{{ usesIsolator ? 'ONNX Runtime · CPU' : 'ONNX Runtime Web' }}</dd></div>
-          <div><dt>{{ t('studio.settings.sampleRate') }}</dt><dd>48 kHz</dd></div>
-          <div><dt>{{ t('studio.settings.processing') }}</dt><dd>{{ t('studio.settings.onDevice') }}</dd></div>
-        </dl>
-        <a v-if="benchmark" class="engine-result" :href="comparison">
-          <span>{{ t('studio.settings.measured') }} <span aria-hidden="true">↗</span></span>
-          <span class="result-values">
-            <b>{{ formatNumber(benchmark.quality!, { minimumFractionDigits: 2 }) }} dB</b> SI-SDR
-            <b>{{ speed(benchmark) }}</b> {{ t('studio.settings.realtime') }}
-          </span>
-        </a>
-      </details>
-      <div v-else class="fields">
-        <div v-for="slider in sliders" :key="slider.id" class="field">
-          <div class="row">
-            <label :for="`ctl-${slider.id}`">{{ t(`studio.settings.${slider.id}.label`) }}</label>
-            <output :id="`out-${slider.id}`" :for="`ctl-${slider.id}`">{{ sliderValue(slider.field) }}</output>
-          </div>
-          <input
-            :id="`ctl-${slider.id}`"
-            v-model.number="settings[slider.field]"
-            type="range"
-            min="0"
-            :max="slider.max"
-            :step="slider.step"
-            :disabled="!usesRnnoise"
-            :style="{ '--level': percentOf(settings[slider.field], slider.max) }"
-          >
-          <p>{{ t(`studio.settings.${slider.id}.description`) }}</p>
-        </div>
-      </div>
-    </section>
     <div class="intro">
       <div>
         <h2>{{ t('studio.heading') }}</h2>
@@ -284,94 +242,142 @@ onMounted(async () => {
         </label>
       </div>
     </div>
-    <SceneMixer v-if="isSample" v-model:voice="voiceId" v-model:scene="scene" v-model:level="level"
-      v-model:seed="seed" v-model:renderer="renderer" :ready="ready" :engine="settings.backend"
-      :has-noise="!!noise" :solo="activeTrack === 'noise'" :fallback="fallback" :achieved="achieved"
-      @preview="play('noise')" @retry="retry"/>
-    <section id="studio" class="deck" :data-playing="activeTrack" :aria-label="t('studio.clip.label')">
-      <div class="clip">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m4-8v12m4-16v20m4-16v12m4-10v8m4-6v4"/></svg>
-        <strong id="clip-info" role="status">{{ clipLabel }}</strong>
-        <span id="format">{{ clip ? t('studio.clip.format') : '' }}</span>
+    <div class="workbench">
+      <div class="control-panel">
+        <section class="settings" aria-labelledby="settings-title">
+          <div class="engine-row">
+            <h2 id="settings-title">{{ t('studio.settings.title') }}</h2>
+            <button id="reset" type="button" :hidden="!usesRnnoise" @click="resetSettings">{{ t('studio.settings.reset') }}</button>
+            <EnginePicker v-model="settings.backend" :disabled="!ready || micStatus === 'starting'" />
+          </div>
+          <details v-if="!usesRnnoise" id="model-card">
+            <summary id="model-name">{{ modelName }}</summary>
+            <p id="model-description">{{ modelDescription }}</p>
+            <dl id="model-specs">
+              <div><dt>{{ t('studio.settings.runtime') }}</dt><dd>{{ usesIsolator ? 'ONNX Runtime · CPU' : 'ONNX Runtime Web' }}</dd></div>
+              <div><dt>{{ t('studio.settings.sampleRate') }}</dt><dd>48 kHz</dd></div>
+              <div><dt>{{ t('studio.settings.processing') }}</dt><dd>{{ t('studio.settings.onDevice') }}</dd></div>
+            </dl>
+            <a v-if="benchmark" class="engine-result" :href="comparison">
+              <span>{{ t('studio.settings.measured') }} <span aria-hidden="true">↗</span></span>
+              <span class="result-values">
+                <b>{{ formatNumber(benchmark.quality!, { minimumFractionDigits: 2 }) }} dB</b> SI-SDR
+                <b>{{ speed(benchmark) }}</b> {{ t('studio.settings.realtime') }}
+              </span>
+            </a>
+          </details>
+          <div v-else class="fields">
+            <div v-for="slider in sliders" :key="slider.id" class="field">
+              <div class="row">
+                <label :for="`ctl-${slider.id}`">{{ t(`studio.settings.${slider.id}.label`) }}</label>
+                <output :id="`out-${slider.id}`" :for="`ctl-${slider.id}`">{{ sliderValue(slider.field) }}</output>
+              </div>
+              <input
+                :id="`ctl-${slider.id}`"
+                v-model.number="settings[slider.field]"
+                type="range"
+                min="0"
+                :max="slider.max"
+                :step="slider.step"
+                :disabled="!usesRnnoise"
+                :style="{ '--level': percentOf(settings[slider.field], slider.max) }"
+              >
+              <p>{{ t(`studio.settings.${slider.id}.description`) }}</p>
+            </div>
+          </div>
+        </section>
+        <SceneMixer v-if="isSample" v-model:voice="voiceId" v-model:scene="scene" v-model:level="level"
+          v-model:seed="seed" v-model:renderer="renderer" :ready="ready" :engine="settings.backend"
+          :has-noise="!!noise" :solo="activeTrack === 'noise'" :fallback="fallback" :achieved="achieved"
+          @preview="play('noise')" @retry="retry"/>
       </div>
-      <blockquote id="transcript" :lang="voice.lang" :hidden="!isSample || !clip">{{ voice.text }}</blockquote>
-      <div id="waveforms" :style="{ '--progress': progress }">
-        <figure v-for="track in tracks" :key="track.id" :class="{ playing: activeTrack === track.id }">
-          <figcaption>
-            <button
-              :id="`play-${track.id}`"
-              type="button"
-              :aria-label="t(`studio.clip.${track.id}.${activeTrack === track.id ? 'pause' : 'play'}`)"
-              :aria-keyshortcuts="'Alt+' + track.label"
-              :title="'Alt + ' + track.label"
-              :data-active="activeTrack === track.id"
-              :disabled="track.id === 'before' ? !clip : !denoised"
-              @click="play(track.id)"
-            ></button>
-            <h2>{{ t(`studio.clip.${track.id}.title`) }}</h2><span class="track" :title="'Alt + ' + track.label"><small>Alt + </small>{{ track.label }}</span>
-          </figcaption>
-          <Waveform
-            :id="`wave-${track.id}`"
-            :track="track.id"
-            :samples="track.id === 'before' ? clip?.samples ?? null : denoised"
-            :aria-label="t(`studio.clip.${track.id}.waveform`)"
-            @seek="clip && seek($event * duration)"
-          />
-        </figure>
-        <div class="transport">
-          <TransportMeter :samples="playingSamples" :position="position" :rate="clip?.sampleRate ?? 48000" />
-          <div class="volume">
-            <button id="volume-toggle" type="button" :aria-expanded="volumeOpen" :aria-label="t('studio.clip.volume')" @click="volumeOpen = !volumeOpen">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 9v6h4l5 4V5L8 9H4Z"/>
-                <path v-if="volume === 0" d="m16 9.5 5 5m0-5-5 5"/>
-                <template v-else>
-                  <path d="M16 9.5a3.5 3.5 0 0 1 0 5"/>
-                  <path v-if="volume >= .5" d="M18.5 6.8a7.5 7.5 0 0 1 0 10.4"/>
-                </template>
-              </svg>
+      <section id="studio" class="deck" :data-playing="activeTrack" :aria-label="t('studio.clip.label')">
+        <div class="clip">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m4-8v12m4-16v20m4-16v12m4-10v8m4-6v4"/></svg>
+          <strong id="clip-info" role="status">{{ clipLabel }}</strong>
+          <span id="format">{{ clip ? t('studio.clip.format') : '' }}</span>
+        </div>
+        <blockquote id="transcript" :lang="voice.lang" :hidden="!isSample || !clip">{{ voice.text }}</blockquote>
+        <div id="waveforms" :style="{ '--progress': progress }">
+          <figure v-for="track in tracks" :key="track.id" :class="{ playing: activeTrack === track.id }">
+            <figcaption>
+              <button
+                :id="`play-${track.id}`"
+                type="button"
+                :aria-label="t(`studio.clip.${track.id}.${activeTrack === track.id ? 'pause' : 'play'}`)"
+                :aria-keyshortcuts="'Alt+' + track.label"
+                :title="'Alt + ' + track.label"
+                :data-active="activeTrack === track.id"
+                :disabled="track.id === 'before' ? !clip : !denoised"
+                @click="play(track.id)"
+              ></button>
+              <h2>{{ t(`studio.clip.${track.id}.title`) }}</h2><span class="track" :title="'Alt + ' + track.label"><small>Alt + </small>{{ track.label }}</span>
+            </figcaption>
+            <div class="waveform-plot">
+              <Waveform
+                :id="`wave-${track.id}`"
+                :track="track.id"
+                :samples="track.id === 'before' ? clip?.samples ?? null : denoised"
+                :aria-label="t(`studio.clip.${track.id}.waveform`)"
+                @seek="clip && seek($event * duration)"
+              />
+            </div>
+          </figure>
+          <div class="transport">
+            <TransportMeter :samples="playingSamples" :position="position" :rate="clip?.sampleRate ?? 48000" />
+            <div class="volume">
+              <button id="volume-toggle" type="button" :aria-expanded="volumeOpen" :aria-label="t('studio.clip.volume')" @click="volumeOpen = !volumeOpen">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 9v6h4l5 4V5L8 9H4Z"/>
+                  <path v-if="volume === 0" d="m16 9.5 5 5m0-5-5 5"/>
+                  <template v-else>
+                    <path d="M16 9.5a3.5 3.5 0 0 1 0 5"/>
+                    <path v-if="volume >= .5" d="M18.5 6.8a7.5 7.5 0 0 1 0 10.4"/>
+                  </template>
+                </svg>
+              </button>
+              <input
+                v-if="volumeOpen"
+                id="volume"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                :value="volumePercent"
+                :aria-label="t('studio.clip.volume')"
+                :aria-valuetext="t('studio.clip.volumeValue', { value: volumePercent })"
+                :style="{ '--level': volumeLevel }"
+                @input="setVolume(($event.currentTarget as HTMLInputElement).valueAsNumber / 100)"
+              >
+            </div>
+            <button id="rewind" type="button" :aria-label="t('studio.clip.rewind')" @click="seek(0)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14m14-14L9 12l10 7Z"/></svg>
             </button>
+            <span id="position">{{ displayPosition }}</span>
             <input
-              v-if="volumeOpen"
-              id="volume"
+              id="seek"
               type="range"
               min="0"
-              max="100"
-              step="1"
-              :value="volumePercent"
-              :aria-label="t('studio.clip.volume')"
-              :aria-valuetext="t('studio.clip.volumeValue', { value: volumePercent })"
-              :style="{ '--level': volumeLevel }"
-              @input="setVolume(($event.currentTarget as HTMLInputElement).valueAsNumber / 100)"
+              :max="duration"
+              step="0.01"
+              :value="position"
+              :disabled="!clip"
+              :aria-label="t('studio.clip.position')"
+              :aria-valuetext="t('studio.clip.positionReadout', { position: displayPosition, duration: displayDuration })"
+              :style="{ '--level': progress }"
+              @input="seek(($event.currentTarget as HTMLInputElement).valueAsNumber)"
             >
+            <span id="duration">{{ displayDuration }}</span>
           </div>
-          <button id="rewind" type="button" :aria-label="t('studio.clip.rewind')" @click="seek(0)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14m14-14L9 12l10 7Z"/></svg>
-          </button>
-          <span id="position">{{ displayPosition }}</span>
-          <input
-            id="seek"
-            type="range"
-            min="0"
-            :max="duration"
-            step="0.01"
-            :value="position"
-            :disabled="!clip"
-            :aria-label="t('studio.clip.position')"
-            :aria-valuetext="t('studio.clip.positionReadout', { position: displayPosition, duration: displayDuration })"
-            :style="{ '--level': progress }"
-            @input="seek(($event.currentTarget as HTMLInputElement).valueAsNumber)"
-          >
-          <span id="duration">{{ displayDuration }}</span>
         </div>
-      </div>
-      <div class="results">
-        <span id="process-time" role="status">{{ processText }}</span>
-        <button id="download" type="button" :disabled="!denoised" @click="download">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/></svg><span>{{ t('studio.clip.save') }}</span>
-        </button>
-      </div>
-    </section>
+        <div class="results">
+          <span id="process-time" role="status">{{ processText }}</span>
+          <button id="download" type="button" :disabled="!denoised" @click="download">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/></svg><span>{{ t('studio.clip.save') }}</span>
+          </button>
+        </div>
+      </section>
+    </div>
     <footer>
       <span><a href="./licenses/models.txt">{{ t('studio.footer.modelCredits') }}</a> · WebAssembly
         <strong id="badge-status" :class="{ ok: ready, bad: engineStatus === 'failed' }">
