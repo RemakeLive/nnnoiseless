@@ -69,5 +69,11 @@ or build from source with `cargo build --release -p denoise-tray`. See the
 - [Browser guide](web/README.md) for building, testing and publishing the demo.
 - [Linux tray app](app/README.md): PipeWire virtual microphone and outputs for calls.
 
-The Rust crate is BSD-3-Clause ([COPYING](COPYING)). Model terms and
-publication status are documented separately in the [model catalog](docs/models.md).
+## Licensing
+
+Original code (Linux tray app, web app, training code and scripts) is
+Apache-2.0 — © 2026 nglmercer (RemakeLive); please retain the [NOTICE](NOTICE)
+for credit. The Rust crate remains BSD-3-Clause ([COPYING](COPYING), upstream
+notices intact), FastEnhancer student models are MIT, and the native weights
+trained in this repository have no redistribution license yet. The full
+per-asset map is in the [model catalog](docs/models.md#license-map).
