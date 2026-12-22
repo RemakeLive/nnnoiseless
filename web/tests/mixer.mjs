@@ -21,7 +21,7 @@ try {
     await page.waitForSelector('html[data-motion=reduce]');
     await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'));
   };
-  await page.goto(base + '?voice=es-mx&scene=fan&mix=recorded&seed=731&snr=6');
+  await page.goto(base + '?lang=es&voice=es-mx&scene=fan&mix=recorded&seed=731&snr=6');
   await ready();
   assert.deepEqual(requests.filter(x => x.endsWith('.flac')).map(x => x.split('/').pop()), ['desk.flac']);
   const original = await wave();

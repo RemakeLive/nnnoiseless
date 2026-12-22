@@ -14,10 +14,14 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', msg => { if (msg.text().includes('[intlify]')) errors.push(msg.text()); });
   const base = server.resolvedUrls.local[0];
+  await page.goto(base + '?engine=rnnoise');
+  await page.waitForSelector('#download:enabled');
+  assert.equal(await page.getAttribute('html', 'lang'), 'en');
+  assert.equal(await page.getAttribute('#voice', 'data-value'), 'savannah');
   for (const path of ['?voice=es-mx', 'comparison.html?lang=zh-CN&engine=nano#frontier']) {
     await page.goto(base + path);
     await page.waitForSelector(path.startsWith('?') ? '#download:enabled' : '#platform');
-    assert.equal(await page.getAttribute('#ui-language', 'data-value'), path.startsWith('?') ? 'pt-BR' : 'zh');
+    assert.equal(await page.getAttribute('#ui-language', 'data-value'), path.startsWith('?') ? 'en' : 'zh');
     assert.equal(await page.locator('#ui-language-list [role=option]').count(), Object.keys(registry).length);
     for (const [locale, { language }] of Object.entries(registry)) {
       await pick(page, '#ui-language', locale);

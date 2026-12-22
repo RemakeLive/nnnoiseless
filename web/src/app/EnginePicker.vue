@@ -10,11 +10,13 @@ import type { Backend } from './types';
 const backend = defineModel<Backend>({ required: true });
 defineProps<{ disabled: boolean }>();
 const bySize = ref(false);
-// Browser availability comes from shipped presets, not benchmark coverage.
 const studioModels = [...datasets.wasm, ...datasets.reference.filter(model =>
   presets.some(preset => preset === studioEngine(model)) &&
   !datasets.wasm.some(measured => measured.name === model.name)
 )];
+// The two speaker-isolation presets have the same weight size and delay as
+// large but are not included in the studio's measured CPU/quality dataset.
+const researchPresets = ['rb50', 'rc05'] as const;
 const options = computed(() => {
   const models = hasIsolator ? [...studioModels, localIsolator] : studioModels;
   const engines = models.map(model => {
@@ -31,6 +33,17 @@ const options = computed(() => {
       keywords: [family, model.name, rate, model.params].join(' '),
     };
   });
+  for (const value of researchPresets) {
+    if (engines.some(engine => engine.value === value)) continue;
+    const size = 2.0893;
+    const family = 'FastEnhancer · ONNX';
+    engines.push({
+      value, order: 1, size, color: '#526ab5', badge: modelSize({ mb: size }), label: value,
+      group: bySize.value ? undefined : family,
+      detail: [bySize.value ? family : '', '48 kHz', t('frontier.delay', { value: 14.7 })].filter(Boolean).join(' · '),
+      keywords: [family, value, '48 kHz'].join(' '),
+    });
+  }
   return engines.sort((a, b) => {
     if (!bySize.value && a.order !== b.order) return a.order - b.order;
     return a.size - b.size;

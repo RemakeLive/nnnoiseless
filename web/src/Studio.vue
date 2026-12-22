@@ -33,12 +33,17 @@ const ready = computed(() => engineStatus.value === 'ready');
 const benchmark = computed(() => datasets.wasm.find(model => studioEngine(model) === settings.backend));
 const loadingDialog = ref<HTMLDialogElement>();
 watch(overlay, visible => {
-  if (visible) loadingDialog.value?.showModal();
-  else loadingDialog.value?.close();
+  const dialog = loadingDialog.value;
+  if (!dialog) return;
+  if (visible) dialog.showModal();
+  else dialog.close();
 });
-const comparison = computed(() => localizedHref(engineChosen.value
-  ? './comparison.html?engine=' + settings.backend + '#frontier'
-  : './comparison.html#frontier'));
+const isResearchPreset = computed(() => settings.backend === 'rb50' || settings.backend === 'rc05');
+const comparison = computed(() => localizedHref(isResearchPreset.value
+  ? './comparison.html#krisp-benchmark'
+  : engineChosen.value
+    ? './comparison.html?engine=' + settings.backend + '#frontier'
+    : './comparison.html#frontier'));
 const usesRnnoise = computed(() => settings.backend === 'rnnoise');
 const usesIsolator = computed(() => settings.backend === 'voice-isolator');
 const modelName = computed(() => {
@@ -47,6 +52,7 @@ const modelName = computed(() => {
 });
 const modelDescription = computed(() => {
   if (usesIsolator.value) return t('studio.settings.isolatorDescription');
+  if (isResearchPreset.value) return t('studio.settings.models.research');
   return t(`studio.settings.models.${settings.backend}`);
 });
 const meterLabel = computed(() => t(usesRnnoise.value
@@ -69,7 +75,6 @@ const volumePercent = computed(() => Math.round(volume.value * 100));
 const volumeLevel = computed(() => volumePercent.value + '%');
 const micErrorText = computed(() => {
   const error = micError.value;
-  if (error?.type === 'backendChanged') return t('studio.mic.backendChanged');
   if (error) return t('studio.mic.unavailable', { error: localizedDiagnostic(error.error) });
   return '';
 });
@@ -96,6 +101,7 @@ const processText = computed(() => {
       return t(`studio.processing.${status.type}`);
   }
 });
+const transitionText = computed(() => processText.value || (clipStatus.value === 'decoding' ? clipLabel.value : t('studio.processing.starting')));
 const playingSamples = computed(() => {
   if (activeTrack.value === 'before') return clip.value?.samples;
   if (activeTrack.value === 'after') return denoised.value ?? undefined;
@@ -193,27 +199,31 @@ onMounted(async () => {
     <LanguagePicker />
   </header>
   <main id="main">
-    <section id="microphone" class="mic" aria-labelledby="mic-title">
-      <h1 id="mic-title">{{ t('studio.mic.title') }}<span>.</span></h1>
-      <p>{{ t(usesIsolator ? 'studio.mic.filesOnly' : 'studio.mic.headphones') }}</p>
-      <div class="mic-console">
-        <div id="vad-meter" :hidden="usesIsolator" role="meter" aria-labelledby="meter-label"
-          aria-valuemin="0" aria-valuemax="1" :aria-valuenow="Number(meter.toFixed(2))">
-          <div v-for="side in 2" :key="side" class="meter-wing">
-            <i v-for="(height, i) in bars" :key="i" :style="{ height: height + '%' }" :class="{ lit: meter * bars.length > i }"></i>
-          </div>
-        </div>
-        <button id="btn-mic" type="button" :disabled="!ready || usesIsolator || micStatus === 'starting'" :class="{ danger: micStatus === 'running' }" @click="toggleMic">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect v-if="micStatus === 'running'" x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/>
-            <g v-else><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></g>
-          </svg>
-          {{ t(`studio.mic.status.${micStatus}`) }}
-        </button>
+    <section id="microphone" class="mic" :data-status="micStatus" aria-labelledby="mic-title">
+      <div class="mic-heading">
+        <h1 id="mic-title">{{ t('studio.mic.title') }}</h1>
+        <p>{{ t(usesIsolator ? 'studio.mic.filesOnly' : 'studio.mic.headphones') }}</p>
       </div>
-      <div class="mic-controls" :hidden="usesIsolator">
-        <div><span id="meter-label">{{ meterLabel }}</span> <output id="vad-value">{{ fixedDecimal(meter) }}</output></div>
-        <label class="checkbox"><input id="ctl-bypass" :disabled="usesIsolator" v-model="bypass" type="checkbox"><span>{{ t('studio.mic.bypass') }}</span></label>
+      <div class="mic-monitor">
+        <div class="mic-console">
+          <div id="vad-meter" :hidden="usesIsolator" role="meter" aria-labelledby="meter-label"
+            aria-valuemin="0" aria-valuemax="1" :aria-valuenow="Number(meter.toFixed(2))">
+            <div v-for="side in 2" :key="side" class="meter-wing">
+              <i v-for="(height, i) in bars" :key="i" :style="{ height: height + '%' }" :class="{ lit: meter * bars.length > i }"></i>
+            </div>
+          </div>
+          <button id="btn-mic" type="button" :disabled="!ready || usesIsolator || micStatus === 'starting'" @click="toggleMic">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect v-if="micStatus === 'running'" x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/>
+              <g v-else><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></g>
+            </svg>
+            <span>{{ t(`studio.mic.status.${micStatus}`) }}</span>
+          </button>
+        </div>
+        <div class="mic-controls" :hidden="usesIsolator">
+          <div class="mic-reading"><span id="meter-label">{{ meterLabel }}</span> <output id="vad-value">{{ fixedDecimal(meter) }}</output></div>
+          <label class="checkbox"><input id="ctl-bypass" :disabled="usesIsolator" v-model="bypass" type="checkbox"><span>{{ t('studio.mic.bypass') }}</span></label>
+        </div>
       </div>
       <p id="mic-error" role="alert" :hidden="!micError">{{ micErrorText }}</p>
     </section>
@@ -375,8 +385,9 @@ onMounted(async () => {
         </template></span>
     </footer>
   </main>
-  <dialog ref="loadingDialog" class="transition" :aria-label="processText || clipLabel" @cancel.prevent="cancel">
+  <dialog ref="loadingDialog" class="transition" aria-labelledby="transition-status" @cancel.prevent="cancel">
     <div class="spinner" aria-hidden="true"></div>
-    <button type="button" @click="cancel">{{ t('studio.processing.cancel') }} <kbd>Esc</kbd></button>
+    <p id="transition-status" role="status">{{ transitionText }}</p>
+    <button type="button" autofocus @click="cancel">{{ t('studio.processing.cancel') }} <kbd>Esc</kbd></button>
   </dialog>
 </template>

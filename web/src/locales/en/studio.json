@@ -94,7 +94,8 @@
       "nano": "The smallest model. Try this first on slower devices.",
       "base": "A lightweight option for continuous microphone use.",
       "mini": "A larger alternative to Base for low CPU use.",
-      "large": "The flagship: strongest noise and echo reduction of the lineup."
+      "large": "The flagship: strongest noise and echo reduction of the lineup.",
+      "research": "Research preset for reducing competing voices."
     },
     "isolatorDescription": "Runs on this computer’s CPU. Processing can take several times the length of the recording."
   },
@@ -110,7 +111,6 @@
       "running": "Stop microphone"
     },
     "unavailable": "Microphone unavailable: {error}",
-    "backendChanged": "Microphone stopped; restart it to change backend.",
     "filesOnly": "Voice Isolator processes samples and files only. Choose another engine for live audio."
   },
   "footer": {

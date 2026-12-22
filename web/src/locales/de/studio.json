@@ -94,7 +94,8 @@
       "nano": "Das kleinste Modell. Probiere es zuerst auf langsameren Geräten.",
       "base": "Eine ressourcenschonende Option für den dauerhaften Mikrofoneinsatz.",
       "mini": "Unter 1 MB groß. Bewahrt störungsfreie Sprache am besten und liegt bei Rauschen nur 0,45 dB hinter large.",
-      "large": "Unser Spitzenmodell mit 2,1 MB. Höchste Klangtreue bei Rauschen und nur 14,7 ms Latenz."
+      "large": "Unser Spitzenmodell mit 2,1 MB. Höchste Klangtreue bei Rauschen und nur 14,7 ms Latenz.",
+      "research": "Forschungsmodell zur Unterdrückung konkurrierender Stimmen."
     },
     "isolatorDescription": "Läuft auf der CPU dieses Computers. Die Verarbeitung kann ein Vielfaches der Aufnahmedauer beanspruchen."
   },
@@ -110,7 +111,6 @@
       "running": "Mikrofon stoppen"
     },
     "unavailable": "Mikrofon nicht verfügbar: {error}",
-    "backendChanged": "Das Mikrofon wurde gestoppt. Starte es neu, um das Backend zu wechseln.",
     "filesOnly": "Voice Isolator verarbeitet nur Hörbeispiele und Dateien. Wähle für das Mikrofon ein anderes Modell."
   },
   "footer": {

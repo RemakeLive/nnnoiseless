@@ -29,7 +29,7 @@ function resolveLocale(): Locale {
   } catch {
     // Storage can be disabled in embedded or private contexts.
   }
-  return navigator.languages.map(matchLocale).find(code => code !== undefined) ?? 'en';
+  return 'en';
 }
 
 export const i18n = createI18n({

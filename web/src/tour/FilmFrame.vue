@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import LabBrand from '../LabBrand.vue';
 import { easeOut } from '../reveal';
+import { siteUrl } from '../projectLinks';
 import { active } from '../presentation/Timeline';
 import AnimatedNumber from '../presentation/AnimatedNumber.vue';
 import AnimatedRanking from '../presentation/AnimatedRanking.vue';
@@ -76,7 +77,7 @@ const seconds = computed(() => props.reduced || props.still ? cue.value.duration
       <div v-else class="outro">
         <div><h2>{{ es ? 'Tu voz.' : 'Your voice.' }}<br/>
           <em>{{ es ? 'Tú eliges.' : 'Your call.' }}</em></h2>
-          <p>nglmercer.github.io/nnnoiseless</p>
+          <p>{{ siteUrl.replace(/^https?:\/\//, '') }}</p>
         </div>
         <svg viewBox="-220 -220 440 440" aria-hidden="true">
           <circle r="215" fill="#23212a"/>

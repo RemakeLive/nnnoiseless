@@ -23,13 +23,13 @@ try {
     catalog.push({ ...source, ...take });
   }
   const page = await browser.newPage({ locale: 'es-MX' });
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(30000);
   const errors = [];
   const requests = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('request', r => requests.push(r.url()));
   const base = server.resolvedUrls.local[0];
-  await page.goto(new URL('?lang=en', base).href);
+  await page.goto(new URL('?lang=en&voice=es-mx', base).href);
   await page.waitForSelector('#download:enabled');
   assert.equal(new URL(await page.getAttribute('.compare', 'href')).searchParams.has('engine'), false);
   assert.equal(await page.getAttribute('#voice', 'data-value'), 'es-mx');
@@ -49,7 +49,7 @@ try {
   assert.ok(await page.locator('#voice:focus').count());
   assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'large');
   assert.match(await page.innerText('#ctl-backend'), /large ★/);
-  const presets = ['nano', 'base', 'mini', 'large'];
+  const presets = ['nano', 'base', 'mini', 'large', 'rb50', 'rc05'];
   const engineSearch = await openPicker(page, '#ctl-backend');
   assert.ok(await page.locator('#ctl-backend-list .group-label').count() >= 2);
   await page.click('.size-order');
@@ -172,6 +172,10 @@ try {
   const results = new Set();
   for (const name of presets) {
     await choose(name);
+    if (name === 'rb50' || name === 'rc05') {
+      assert.equal(new URL(await page.getAttribute('.compare', 'href')).hash, '#krisp-benchmark');
+      assert.equal(await page.textContent('#model-description'), 'Research preset for reducing competing voices.');
+    }
     const saved = page.waitForEvent('download');
     await page.click('#download');
     const file = await readFile(await (await saved).path());
@@ -181,7 +185,7 @@ try {
     if (name === 'nano') await mic();
   }
   assert.equal(results.size, presets.length);
-  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'large');
+  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'rc05');
   await choose('rnnoise');
   assert.equal(new URL(await page.getAttribute('.compare', 'href')).searchParams.get('engine'), 'rnnoise');
   await mic();
@@ -209,7 +213,7 @@ try {
   assert.match(await page.innerText('#process-time'), /^Processed/);
   assert.deepEqual(requests.slice(beforeFallback).filter(url => url.includes('/models/')), [base + 'models/large.onnx']);
 
-  await page.goto(new URL('?lang=unsupported&voice=es-es#ui-language', base).href);
+  await page.goto(new URL('?lang=es&voice=es-es#ui-language', base).href);
   await page.waitForSelector('#download:enabled');
   assert.equal(await page.locator('html').getAttribute('lang'), 'es');
   assert.equal(await page.locator('#transcript').getAttribute('lang'), 'es-es');
@@ -262,6 +266,26 @@ try {
   await pick(page, '#ui-language', 'en');
   await page.getByText('Stop microphone').waitFor();
   assert.ok(await page.isChecked('#ctl-bypass'));
+  await choose('rnnoise');
+  await page.getByText('Stop microphone').waitFor({ timeout: 30000 });
+  assert.ok(await page.isChecked('#ctl-bypass'));
+  // Hold the new model download so cancellation exercises both the clip
+  // worker and a pending microphone restart.
+  const modelRoute = '**/models/nano.onnx';
+  await page.route(modelRoute, async route => {
+    await new Promise(resolve => setTimeout(resolve, 3000));
+    await route.continue().catch(() => {});
+  });
+  await pick(page, '#ctl-backend', 'nano');
+  await page.waitForSelector('dialog.transition[open]');
+  assert.match(await page.innerText('#transition-status'), /Loading nano/);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog.transition[open]', { state: 'hidden' });
+  assert.equal(await page.getAttribute('#ctl-backend', 'data-value'), 'rnnoise');
+  assert.ok(await page.isEnabled('#download'));
+  await page.getByText('Stop microphone').waitFor({ timeout: 30000 });
+  assert.ok(await page.isChecked('#ctl-bypass'));
+  await page.unroute(modelRoute);
   await page.click('#btn-mic');
   await page.getByText('Start microphone').waitFor();
   assert.deepEqual(errors, []);

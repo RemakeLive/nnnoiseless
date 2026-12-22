@@ -26,7 +26,7 @@ async function decode(bytes: ArrayBuffer) {
 
 export function useClip(settings: Settings) {
   const params = new URLSearchParams(location.search);
-  const voiceId = ref(preferredVoice(params.get('voice'), navigator.languages).id);
+  const voiceId = ref(preferredVoice(params.get('voice'), ['en-US']).id);
   const voice = computed(() => catalog.find(item => item.id === voiceId.value) ?? catalog[0]);
   const scene = ref<Scene>(scenes.find(id => id === params.get('scene')) ?? 'fan');
   const snr = Number(params.get('snr') || '6');
