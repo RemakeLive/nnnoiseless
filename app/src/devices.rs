@@ -1,18 +1,26 @@
 use crate::lang::tr;
-use anyhow::{anyhow, bail, Result};
-use cpal::{
-    traits::{DeviceTrait, StreamTrait},
-    BufferSize, Device, FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig,
-    SupportedBufferSize,
-};
-use crossbeam_queue::ArrayQueue;
+use anyhow::{ensure, Context, Result};
 use nnnoiseless::Resampler;
-use std::sync::{
-    atomic::{AtomicBool, AtomicU32, Ordering},
-    Arc, Mutex,
+use pipewire as pw;
+use pw::spa::{
+    param::audio::{AudioFormat, AudioInfoRaw},
+    utils::Direction,
+};
+use std::{
+    cell::{Cell, RefCell},
+    collections::{BTreeMap, VecDeque},
+    rc::{Rc, Weak},
+    sync::{
+        atomic::{AtomicBool, AtomicU32, Ordering},
+        Arc, Mutex,
+    },
+    time::{Duration, Instant},
 };
 
-pub type Queue = Arc<ArrayQueue<f32>>;
+pub fn trace_enabled() -> bool {
+    std::env::var_os("DENOISE_TRAY_TRACE").is_some()
+}
+
 pub type Stop = Arc<AtomicBool>;
 
 // The UI consumes level and activity once per polling interval.
@@ -36,225 +44,481 @@ impl Feedback {
     }
 }
 
-fn open<T: SizedSample + FromSample<f32>>(
-    device: &Device,
-    config: StreamConfig,
-    input: bool,
-    q: Queue,
-    stop: Stop,
-    feedback: Option<Arc<Feedback>>,
-) -> Result<Stream>
-where
-    f32: FromSample<T>,
-{
-    let channels = config.channels as usize;
-    let error = move |e| {
-        eprintln!("{}: {e}", tr("audio"));
-        if let Some(f) = &feedback {
-            let what = tr(if input { "mic" } else { "sink" });
-            f.report_error(format!(
-                "{} ({what}): {e}.\n{}",
-                tr("audio"),
-                tr("disconnect")
-            ));
-        }
-        stop.store(true, Ordering::Release);
-    };
-    let stream = if input {
-        device.build_input_stream(
-            config,
-            move |data: &[T], _| {
-                for frame in data.chunks_exact(channels) {
-                    q.force_push(
-                        frame.iter().map(|&x| f32::from_sample(x)).sum::<f32>() / channels as f32,
-                    );
-                }
-            },
-            error,
-            None,
-        )?
-    } else {
-        // Allow for the graph quantum and non-integral model hops before
-        // starting (or recovering from an underrun).
-        let mut primed = false;
-        device.build_output_stream(
-            config,
-            move |data: &mut [T], _| {
-                if !primed && q.len() >= (data.len() / channels + 512).min(q.capacity()) {
-                    primed = true;
-                }
-                for frame in data.chunks_exact_mut(channels) {
-                    let sample = if primed { q.pop() } else { None };
-                    primed = sample.is_some();
-                    frame.fill(T::from_sample(sample.unwrap_or_default().clamp(-1., 1.)));
-                }
-            },
-            error,
-            None,
-        )?
-    };
-    stream.play()?;
-    Ok(stream)
+#[derive(Clone, Debug)]
+pub struct Node {
+    pub name: String,
+    pub label: String,
+    pub input: bool,
+    pub virtual_node: bool,
 }
 
-// ALSA may validate a different period range at build time.
-fn buffer_candidates(rate: u32, supported: SupportedBufferSize) -> Vec<BufferSize> {
-    let mut sizes = Vec::with_capacity(4);
-    if let SupportedBufferSize::Range { min, max } = supported {
-        for frames in [(rate / 100).clamp(min, max), max, min] {
-            let size = BufferSize::Fixed(frames);
-            if !sizes.contains(&size) {
-                sizes.push(size);
-            }
-        }
-    }
-    sizes.push(BufferSize::Default);
-    sizes
-}
-
-pub fn try_in_order<C, T>(
-    candidates: impl IntoIterator<Item = C>,
-    mut open: impl FnMut(C) -> Result<T>,
-    empty_error: &'static str,
-) -> Result<T> {
-    let mut last_error = None;
-    for candidate in candidates {
-        match open(candidate) {
-            Ok(value) => return Ok(value),
-            Err(error) => last_error = Some(error),
-        }
-    }
-    Err(last_error.unwrap_or_else(|| anyhow!(empty_error)))
-}
-
-pub fn start(
-    device: Device,
-    input: bool,
-    stop: Stop,
-    feedback: Option<Arc<Feedback>>,
-) -> Result<(Stream, Queue, u32)> {
-    let spec = if input {
-        device.default_input_config()?
-    } else {
-        device.default_output_config()?
-    };
-    let config: StreamConfig = spec.into();
-    let rate = config.sample_rate;
-    let build_and_play = |config: StreamConfig| {
-        // The queue must outlast several periods of whichever buffer size
-        // actually opens: a large fallback buffer would otherwise overflow
-        // a queue sized for the preferred 10ms period.
-        let frames = match config.buffer_size {
-            BufferSize::Fixed(n) => n as usize,
-            BufferSize::Default => rate as usize / 50,
+impl Node {
+    fn parse<'a>(get: impl Fn(&str) -> Option<&'a str>) -> Option<Self> {
+        let input = match get("media.class")? {
+            "Audio/Source" => true,
+            "Audio/Sink" => false,
+            _ => return None,
         };
-        let queue = Arc::new(ArrayQueue::new((frames * 4).max(4096)));
-        macro_rules! dispatch {
-            ($($variant:ident:$ty:ty),*)=>{match spec.sample_format(){
-                $(SampleFormat::$variant=>open::<$ty>(&device,config,input,queue.clone(),stop.clone(),feedback.clone()).map(|stream|(stream,queue)),)*
-                other=>bail!("{}: {other}", tr("format"))
-            }}
+        // Registry ids and object serials change when hardware is reconnected.
+        let name = get("node.name")?;
+        if name.is_empty() || name.starts_with("denoise-tray.") || name.contains(['\n', '\r']) {
+            return None;
         }
-        dispatch!(F32:f32,F64:f64,I8:i8,I16:i16,I24:cpal::I24,I32:i32,I64:i64,U8:u8,U16:u16,U24:cpal::U24,U32:u32,U64:u64)
-    };
-    let configs = buffer_candidates(rate, *spec.buffer_size())
-        .into_iter()
-        .map(|buffer_size| StreamConfig {
-            buffer_size,
-            ..config
-        });
-    let (stream, queue) = try_in_order(configs, build_and_play, tr("audio"))?;
-    Ok((stream, queue, rate))
-}
-
-pub struct Monitor {
-    _stream: Option<Stream>,
-    queue: Queue,
-    converter: Option<Resampler>,
-    scratch: Vec<f32>,
-}
-impl Monitor {
-    pub fn new(device: Device, stop: Stop, feedback: Option<Arc<Feedback>>) -> Result<Self> {
-        let (stream, queue, rate) = start(device, false, stop, feedback)?;
-        Ok(Self {
-            _stream: Some(stream),
-            queue,
-            converter: (rate != 48000).then(|| Resampler::new(48000., rate as f64, 1)),
-            scratch: Vec::new(),
+        let label = ["node.description", "node.nick"]
+            .into_iter()
+            .filter_map(&get)
+            .find(|s| !s.trim().is_empty())
+            .unwrap_or(name);
+        Some(Self {
+            name: name.into(),
+            label: label.into(),
+            input,
+            virtual_node: matches!(get("node.virtual"), Some("true" | "1")),
         })
     }
-    // Test the same monitor queue without requiring a sound card.
+}
+
+type Nodes = BTreeMap<u32, Rc<Node>>;
+
+// A weak reference expires on global_remove even if the server immediately
+// recycles the numeric id or publishes another node with the same name.
+fn find_target(nodes: &Nodes, name: &str, input: bool) -> Option<Weak<Node>> {
+    nodes
+        .values()
+        .find(|n| n.name == name && n.input == input)
+        .map(Rc::downgrade)
+}
+
+#[derive(Default)]
+struct Routes {
+    // Global port ID -> (node ID, input port)
+    ports: BTreeMap<u32, (u32, bool)>,
+    // Global link ID -> (output port ID, input port ID)
+    links: BTreeMap<u32, (u32, u32)>,
+}
+
+impl Routes {
+    fn ports_for(&self, stream: u32, target: u32, capture: bool) -> Vec<(u32, u32)> {
+        let Some((&local, _)) = self.ports.iter().find(|&(_, &p)| p == (stream, capture)) else {
+            return Vec::new();
+        };
+        self.ports
+            .iter()
+            .filter(|&(_, &p)| p == (target, !capture))
+            .map(|(&remote, _)| {
+                if capture {
+                    (remote, local)
+                } else {
+                    (local, remote)
+                }
+            })
+            .filter(|pair| !self.links.values().any(|linked| linked == pair))
+            .collect()
+    }
+}
+
+pub struct Session {
+    _listener: pw::registry::Listener,
+    _core_listener: pw::core::Listener,
+    failure: Rc<RefCell<Option<String>>>,
+    routes: Rc<RefCell<Routes>>,
+    _registry: pw::registry::RegistryRc,
+    nodes: Rc<RefCell<Nodes>>,
+    pub core: pw::core::CoreRc,
+    main: pw::main_loop::MainLoopRc,
+}
+
+impl Session {
+    pub fn new() -> Result<Self> {
+        if trace_enabled() {
+            eprintln!("PipeWire connecting on {:?}", std::thread::current().id());
+        }
+        pw::init();
+        let main = pw::main_loop::MainLoopRc::new(None)?;
+        let context = pw::context::ContextRc::new(&main, None)?;
+        let core = context.connect_rc(None).context(tr("connect"))?;
+        let registry = core.get_registry_rc()?;
+        let nodes = Rc::new(RefCell::new(BTreeMap::new()));
+        let added = nodes.clone();
+        let removed = nodes.clone();
+        let routes = Rc::new(RefCell::new(Routes::default()));
+        let added_routes = routes.clone();
+        let removed_routes = routes.clone();
+        let listener = registry
+            .add_listener_local()
+            .global(move |global| {
+                use pw::types::ObjectType;
+                let Some(props) = global.props else { return };
+                let id = |key| props.get(key)?.parse::<u32>().ok();
+                match global.type_ {
+                    ObjectType::Node => {
+                        if let Some(node) = Node::parse(|k| props.get(k)) {
+                            added.borrow_mut().insert(global.id, Rc::new(node));
+                        }
+                    }
+                    ObjectType::Port => {
+                        if matches!(props.get("port.control"), Some("true" | "1"))
+                            || props
+                                .get("format.dsp")
+                                .is_some_and(|f| !f.contains("audio"))
+                        {
+                            return;
+                        }
+                        if let (Some(node), Some(dir @ ("in" | "out"))) =
+                            (id("node.id"), props.get("port.direction"))
+                        {
+                            added_routes
+                                .borrow_mut()
+                                .ports
+                                .insert(global.id, (node, dir == "in"));
+                        }
+                    }
+                    ObjectType::Link => {
+                        if let (Some(from), Some(to)) =
+                            (id("link.output.port"), id("link.input.port"))
+                        {
+                            added_routes
+                                .borrow_mut()
+                                .links
+                                .insert(global.id, (from, to));
+                        }
+                    }
+                    _ => {}
+                }
+            })
+            .global_remove(move |id| {
+                removed.borrow_mut().remove(&id);
+                let mut routes = removed_routes.borrow_mut();
+                routes.ports.remove(&id);
+                routes.links.remove(&id);
+            })
+            .register();
+        let done = Rc::new(Cell::new(false));
+        let complete = done.clone();
+        let pending = core.sync(0)?;
+        let failure = Rc::new(RefCell::new(None));
+        let failed = failure.clone();
+        let core_listener = core
+            .add_listener_local()
+            .error(move |id, seq, code, message| {
+                eprintln!("PipeWire error object={id} seq={seq} code={code}: {message}");
+                if id == pw::core::PW_ID_CORE {
+                    *failed.borrow_mut() = Some(message.to_owned());
+                }
+            })
+            .done(move |id, seq| {
+                if id == pw::core::PW_ID_CORE && seq == pending {
+                    complete.set(true);
+                }
+            })
+            .register();
+        let session = Self {
+            _listener: listener,
+            _core_listener: core_listener,
+            failure,
+            routes,
+            _registry: registry,
+            nodes,
+            core,
+            main,
+        };
+        let start = Instant::now();
+        while !done.get() {
+            ensure!(
+                start.elapsed() < Duration::from_secs(5),
+                "{}",
+                tr("connect")
+            );
+            session.iterate(Duration::from_millis(20))?;
+        }
+        if trace_enabled() {
+            eprintln!(
+                "PipeWire core sync complete, {} devices",
+                session.nodes.borrow().len()
+            );
+        }
+        Ok(session)
+    }
+
+    pub fn iterate(&self, timeout: Duration) -> Result<()> {
+        let result = self
+            .main
+            .loop_()
+            .iterate(pw::loop_::Timeout::Finite(timeout));
+        if result < 0 {
+            let error = std::io::Error::from_raw_os_error(-result);
+            if error.kind() != std::io::ErrorKind::Interrupted {
+                return Err(error).context(tr("connect"));
+            }
+        }
+        if let Some(message) = self.failure.borrow_mut().take() {
+            anyhow::bail!("{}: {message}", tr("connect"));
+        }
+        Ok(())
+    }
+
+    pub fn direct_ports(&self, stream: u32, target: &Weak<Node>) -> Vec<(u32, u32)> {
+        let nodes = self.nodes.borrow();
+        let Some((&id, node)) = nodes.iter().find(|(_, n)| target.ptr_eq(&Rc::downgrade(n))) else {
+            return Vec::new();
+        };
+        self.routes.borrow().ports_for(stream, id, node.input)
+    }
+
+    pub fn target(&self, name: &str, input: bool) -> Result<Weak<Node>> {
+        find_target(&self.nodes.borrow(), name, input).with_context(|| {
+            format!(
+                "{}: {name}",
+                tr(if input { "no_input" } else { "no_output" })
+            )
+        })
+    }
+}
+
+// All callbacks run on the worker's PipeWire loop. The queue holds 48 kHz
+// samples for capture and device-rate samples for monitor playback.
+#[derive(Default)]
+pub struct AudioQueue {
+    queue: VecDeque<f32>,
+    converter: Option<Resampler>,
+    scratch: Vec<f32>,
+    primed: bool,
+    limit: usize,
+}
+
+impl AudioQueue {
     pub fn verification(frames: usize) -> Self {
         Self {
-            _stream: None,
-            queue: Arc::new(ArrayQueue::new(frames)),
-            converter: None,
-            scratch: Vec::new(),
+            limit: frames,
+            ..Self::default()
         }
     }
     pub fn recorded(&self) -> Vec<f32> {
-        std::iter::from_fn(|| self.queue.pop()).collect()
+        self.queue.iter().copied().collect()
     }
+
+    pub fn configure(&mut self, info: &AudioInfoRaw, direction: Direction) -> Result<()> {
+        let rate = info.rate();
+        ensure!(
+            info.format() == AudioFormat::F32LE && info.channels() == 1 && rate > 0,
+            "{}",
+            tr("format")
+        );
+        let (from, to) = if direction == Direction::Input {
+            (rate, 48000)
+        } else {
+            (48000, rate)
+        };
+        *self = Self {
+            converter: (from != to).then(|| Resampler::new(from as f64, to as f64, 1)),
+            limit: (to as usize / 4).max(4096),
+            ..Self::default()
+        };
+        Ok(())
+    }
+
     pub fn send(&mut self, samples: &[f32]) {
-        let data = if let Some(c) = &mut self.converter {
+        if let Some(c) = &mut self.converter {
             self.scratch.clear();
             c.process(samples, &mut self.scratch);
-            &self.scratch[..]
+            self.queue.extend(&self.scratch);
         } else {
-            samples
-        };
-        for &x in data {
-            self.queue.force_push(x);
+            self.queue.extend(samples);
+        }
+        self.queue
+            .drain(..self.queue.len().saturating_sub(self.limit));
+    }
+
+    pub fn drain(&mut self, block: &mut Vec<f32>) {
+        block.clear();
+        block.extend(self.queue.drain(..));
+    }
+
+    pub fn render(&mut self, bytes: &mut [u8]) {
+        let frames = bytes.as_chunks_mut::<4>().0;
+        if !self.primed && self.queue.len() >= (frames.len() + 512).min(self.limit) {
+            self.primed = true;
+        }
+        for frame in frames {
+            let sample = if self.primed {
+                self.queue.pop_front()
+            } else {
+                None
+            };
+            self.primed = sample.is_some();
+            *frame = sample.unwrap_or_default().clamp(-1., 1.).to_le_bytes();
         }
     }
 }
 
-#[test]
-fn feedback_is_consumed_once() {
-    let feedback = Feedback::default();
-    feedback.report_error(tr("mic_fallback").into());
-    feedback.level.store(0.25f32.to_bits(), Ordering::Relaxed);
-    assert_eq!(feedback.take_error().as_deref(), Some(tr("mic_fallback")));
-    assert_eq!(feedback.take_error(), None);
-    assert_eq!(feedback.take_level(), 0.25);
-    assert_eq!(feedback.take_level(), 0.);
+pub fn enumerate() -> Result<Vec<Node>> {
+    let session = Session::new()?;
+    let mut nodes: Vec<_> = session
+        .nodes
+        .borrow()
+        .values()
+        .map(|n| (**n).clone())
+        .collect();
+    nodes.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(nodes)
 }
 
-#[test]
-fn buffer_ladder_prefers_ten_ms_then_distinct_endpoints_then_default() {
-    use BufferSize::{Default, Fixed};
-    use SupportedBufferSize::{Range, Unknown};
-    let sizes = |min, max| buffer_candidates(48000, Range { min, max });
-    assert_eq!(
-        sizes(128, 1024),
-        [Fixed(480), Fixed(1024), Fixed(128), Default]
-    );
-    assert_eq!(sizes(512, 1024), [Fixed(512), Fixed(1024), Default]);
-    assert_eq!(sizes(64, 256), [Fixed(256), Fixed(64), Default]);
-    assert_eq!(sizes(1024, 1024), [Fixed(1024), Default]);
-    assert_eq!(buffer_candidates(48000, Unknown), [Default]);
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-#[test]
-fn retries_stop_at_first_success_or_return_last_error() {
-    let mut attempts = Vec::new();
-    let result = try_in_order(
-        1..=3,
-        |n| {
-            attempts.push(n);
-            if n == 1 {
-                bail!("busy");
+    #[test]
+    fn capture_waits_for_both_ports_in_either_order() {
+        let source = (10, (1, false));
+        let stream = (20, (2, true));
+        for [first, second] in [[source, stream], [stream, source]] {
+            let mut routes = Routes::default();
+            routes.ports.insert(first.0, first.1);
+            assert!(routes.ports_for(2, 1, true).is_empty());
+            routes.ports.insert(second.0, second.1);
+            assert_eq!(routes.ports_for(2, 1, true), [(10, 20)]);
+            routes.links.insert(30, (10, 20));
+            assert!(routes.ports_for(2, 1, true).is_empty());
+            routes.links.remove(&30);
+            assert_eq!(routes.ports_for(2, 1, true), [(10, 20)]);
+        }
+    }
+
+    #[test]
+    fn monitor_links_late_sink_ports_and_skips_only_exact_pairs() {
+        let mut routes = Routes::default();
+        routes.ports.extend([
+            (10, (1, false)),
+            (11, (1, true)),
+            (20, (2, true)),
+            (21, (2, false)),
+            (31, (3, true)),
+        ]);
+        routes.links.insert(40, (21, 31));
+        assert_eq!(routes.ports_for(2, 1, false), [(21, 11)]);
+        routes.links.insert(41, (21, 11));
+        assert!(routes.ports_for(2, 1, false).is_empty());
+        routes.ports.insert(12, (1, true));
+        assert_eq!(routes.ports_for(2, 1, false), [(21, 12)]);
+        routes.links.remove(&41);
+        assert_eq!(routes.ports_for(2, 1, false), [(21, 11), (21, 12)]);
+    }
+
+    #[test]
+    fn feedback_is_consumed_once() {
+        let feedback = Feedback::default();
+        feedback.report_error(tr("mic_fallback").into());
+        feedback.level.store(0.25f32.to_bits(), Ordering::Relaxed);
+        assert_eq!(feedback.take_error().as_deref(), Some(tr("mic_fallback")));
+        assert_eq!(feedback.take_error(), None);
+        assert_eq!(feedback.take_level(), 0.25);
+        assert_eq!(feedback.take_level(), 0.);
+    }
+
+    #[test]
+    fn target_checks_direction_and_expires_on_id_reuse() {
+        let add = || {
+            Rc::new(Node {
+                name: "source".into(),
+                label: "Mic".into(),
+                input: true,
+                virtual_node: false,
+            })
+        };
+        let mut nodes = Nodes::from([(42, add())]);
+        assert!(find_target(&nodes, "Mic", true).is_none());
+        assert!(find_target(&nodes, "source", false).is_none());
+        let original = find_target(&nodes, "source", true).unwrap();
+        assert!(original.upgrade().is_some());
+        nodes.remove(&42);
+        nodes.insert(42, add());
+        assert!(original.upgrade().is_none());
+        assert!(find_target(&nodes, "source", true).is_some());
+    }
+
+    #[test]
+    fn registry_filters_and_label_priority() {
+        let parse = |class: &str, name: &str, description: &str, nick: &str| {
+            Node::parse(|key| match key {
+                "media.class" => Some(class),
+                "node.name" => Some(name),
+                "node.description" => Some(description),
+                "node.nick" => Some(nick),
+                _ => None,
+            })
+        };
+        let source = parse("Audio/Source", "in", "Microphone", "Mic").unwrap();
+        assert!(source.input);
+        assert_eq!(source.label, "Microphone");
+        let sink = parse("Audio/Sink", "out", " ", "Speakers").unwrap();
+        assert!(!sink.input);
+        assert_eq!(sink.label, "Speakers");
+        assert_eq!(parse("Audio/Sink", "out", "", "").unwrap().label, "out");
+        assert!(parse("Stream/Output/Audio", "player", "", "").is_none());
+        assert!(parse("Audio/Source", "denoise-tray.mic1", "", "").is_none());
+        assert!(parse("Audio/Source", "", "", "").is_none());
+    }
+
+    fn format(rate: u32) -> AudioInfoRaw {
+        let mut info = AudioInfoRaw::new();
+        info.set_format(AudioFormat::F32LE);
+        info.set_channels(1);
+        info.set_rate(rate);
+        info
+    }
+
+    #[test]
+    fn queues_convert_in_opposite_directions_and_reset_on_format_change() {
+        for (direction, from, to) in [
+            (Direction::Input, 4410, 4800),
+            (Direction::Output, 4800, 4410),
+        ] {
+            let mut q = AudioQueue::default();
+            q.configure(&format(44100), direction).unwrap();
+            for chunk in vec![0.25; from].chunks(137) {
+                q.send(chunk);
             }
-            Ok(n)
-        },
-        "empty",
-    );
-    assert_eq!(result.unwrap(), 2);
-    assert_eq!(attempts, [1, 2]);
-    let failed = try_in_order(
-        ["busy", "unavailable"],
-        |message| -> Result<()> { bail!(message) },
-        "empty",
-    );
-    assert_eq!(failed.unwrap_err().to_string(), "unavailable");
+            let mut tail = Vec::new();
+            q.converter.as_mut().unwrap().flush(&mut tail);
+            assert!((q.queue.len() + tail.len()).abs_diff(to) <= 1);
+            assert!((q.queue[256] - 0.25).abs() < 0.001);
+            q.configure(&format(48000), direction).unwrap();
+            assert!(q.converter.is_none());
+            assert!(q.queue.is_empty());
+            q.send(&[0.5, -0.25]);
+            assert_eq!(q.recorded(), [0.5, -0.25]);
+        }
+    }
+
+    #[test]
+    fn invalid_format_is_rejected() {
+        let mut q = AudioQueue::default();
+        let mut info = format(0);
+        assert!(q.configure(&info, Direction::Input).is_err());
+        info.set_rate(48000);
+        info.set_channels(2);
+        assert!(q.configure(&info, Direction::Input).is_err());
+        info.set_channels(1);
+        info.set_format(AudioFormat::S16LE);
+        assert!(q.configure(&info, Direction::Output).is_err());
+    }
+
+    #[test]
+    fn monitor_primes_and_clips_only_at_playback() {
+        let mut q = AudioQueue::default();
+        q.configure(&format(48000), Direction::Output).unwrap();
+        q.send(&[1.5, -1.5]);
+        let mut buf = [1; 8];
+        q.render(&mut buf);
+        assert_eq!(buf, [0; 8]);
+        assert_eq!(q.recorded(), [1.5, -1.5]);
+        q.send(&[0.; 512]);
+        q.render(&mut buf);
+        assert_eq!(
+            buf,
+            [1f32.to_le_bytes(), (-1f32).to_le_bytes()]
+                .concat()
+                .as_slice()
+        );
+    }
 }

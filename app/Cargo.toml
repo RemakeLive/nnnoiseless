@@ -6,9 +6,7 @@ edition = "2021"
 [dependencies]
 nnnoiseless = { path = "..", default-features = false, features = ["engine"] }
 anyhow = "1"
-cpal = "0.18.1"
 hound = "3.5"
-crossbeam-queue = "0.3"
 pipewire = { version = "0.10.1", features = ["v0_3_49"] }
 
 fltk = { version = "1.5", optional = true }

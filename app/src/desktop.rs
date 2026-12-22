@@ -1,11 +1,10 @@
 use crate::{
-    devices::{Feedback, Stop},
+    devices::{Feedback, Node, Stop},
     dsp::MODELS,
     graph,
     lang::{self, tr},
 };
 use anyhow::Result;
-use cpal::{traits::HostTrait, Device};
 use fltk::{
     app,
     button::{CheckButton, ToggleButton},
@@ -210,7 +209,7 @@ impl Config {
     fn has_mic(&self) -> bool {
         self.slots.iter().any(|s| s.enabled && !s.sink)
     }
-    fn devices(&self, names: &[String], outputs: &[Vec<Device>]) -> Vec<graph::VirtualDevice> {
+    fn devices(&self) -> Vec<graph::VirtualDevice> {
         let mut devices = Vec::new();
         for (i, slot) in self.slots.iter().enumerate() {
             if !slot.enabled {
@@ -225,11 +224,7 @@ impl Config {
                 let monitor = match slot.monitor.as_str() {
                     "" => graph::MonitorTarget::Off,
                     DEFAULT_MONITOR => graph::MonitorTarget::SystemDefault,
-                    name => names
-                        .iter()
-                        .position(|n| n == name)
-                        .map(|i| graph::MonitorTarget::Device(outputs[i].clone()))
-                        .unwrap_or(graph::MonitorTarget::Off),
+                    name => graph::MonitorTarget::Device(name.to_owned()),
                 };
                 graph::Kind::Sink(monitor)
             } else {
@@ -245,42 +240,55 @@ impl Config {
     }
 }
 
-// Keep every ALSA layer in enumeration order under its visible label.
-fn device_list<T: ToString + Clone>(all: &[T], show_all: bool) -> (Vec<String>, Vec<Vec<T>>) {
-    const PLUGINS: [&str; 7] = [
-        "discard all samples",
-        "rate converter",
-        "jack audio",
-        "open sound system",
-        "speex dsp",
-        "upmix",
-        "downmix",
-    ];
-    let mut names = Vec::new();
-    let mut groups: Vec<Vec<T>> = Vec::new();
+#[derive(Default)]
+struct DeviceList {
+    labels: Vec<String>,
+    keys: Vec<String>,
+}
+
+fn device_list(nodes: &[Node], input: bool, config: &Config) -> DeviceList {
+    let mut list = DeviceList::default();
+    if !input {
+        list.labels.push(DEFAULT_MONITOR.into());
+        list.keys.push(DEFAULT_MONITOR.into());
+    }
+    let sanitize = |label: &str| label.replace(['/', '|', '&', '\t', '@', '\\', '\r', '\n'], " ");
     let mut seen = std::collections::HashMap::new();
-    for device in all {
-        let raw = device.to_string();
-        if !show_all {
-            let lower = raw.to_ascii_lowercase();
-            if PLUGINS.iter().any(|plugin| lower.contains(plugin)) {
-                continue;
-            }
+    for node in nodes.iter().filter(|n| n.input == input) {
+        let selected = if input {
+            config.input == node.name
+        } else {
+            config.slots.iter().any(|s| s.monitor == node.name)
+        };
+        if node.virtual_node && !config.show_all_devices && !selected {
+            continue;
         }
-        let mut name = raw.replace(['/', '|', '&', '\t', '@', '\\'], " ");
-        let (index, count) = seen.entry(name.clone()).or_insert((groups.len(), 0usize));
+        let mut label = sanitize(&node.label);
+        let count = seen.entry(label.clone()).or_insert(0);
         *count += 1;
         if *count > 1 {
-            if !show_all {
-                groups[*index].push(device.clone());
-                continue;
-            }
-            name.push_str(&format!(" ({count})"));
+            label.push_str(&format!(" ({count})"));
         }
-        names.push(name);
-        groups.push(vec![device.clone()]);
+        list.labels.push(label);
+        list.keys.push(node.name.clone());
     }
-    (names, groups)
+    // Keep missing explicit targets visible. Silently picking a different
+    // microphone on restart could capture the wrong audio.
+    let mut preserve = |key: &String| {
+        if !key.is_empty() && !list.keys.contains(key) {
+            list.labels
+                .push(format!("[{}] {}", tr("unavailable"), sanitize(key)));
+            list.keys.push(key.clone());
+        }
+    };
+    if input {
+        preserve(&config.input);
+    } else {
+        for slot in &config.slots {
+            preserve(&slot.monitor);
+        }
+    }
+    list
 }
 
 fn selector(
@@ -289,18 +297,18 @@ fn selector(
     w: i32,
     label: &'static str,
     first: &str,
-    names: &[String],
+    list: &DeviceList,
     saved: &str,
 ) -> Choice {
     let mut choice = Choice::new(x, y, w, 30, label);
-    populate(&mut choice, first, names, saved);
+    populate(&mut choice, first, list, saved);
     choice
 }
 
-fn populate(choice: &mut Choice, first: &str, names: &[String], saved: &str) {
+fn populate(choice: &mut Choice, first: &str, list: &DeviceList, saved: &str) {
     choice.clear();
     choice.add_choice(first);
-    for name in names {
+    for name in &list.labels {
         // Physical display names have @ stripped, so only the sentinel translates.
         if name == DEFAULT_MONITOR {
             choice.add_choice(tr("default"));
@@ -308,7 +316,7 @@ fn populate(choice: &mut Choice, first: &str, names: &[String], saved: &str) {
             choice.add_choice(&format!(" {name}"));
         }
     }
-    choice.set_value(selection_index(names, saved));
+    choice.set_value(selection_index(&list.keys, saved));
 }
 
 fn selection_index(names: &[String], saved: &str) -> i32 {
@@ -355,11 +363,6 @@ impl Row {
         if sink != self.monitor.active() {
             if sink {
                 self.monitor.activate();
-                // A freshly activated monitor defaults to following the
-                // system output instead of staying off.
-                if self.monitor.value() == 0 {
-                    self.monitor.set_value(1);
-                }
             } else {
                 self.monitor.deactivate();
             }
@@ -383,8 +386,7 @@ impl Drop for Worker {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Release);
         match self.thread.take().unwrap().join() {
-            Ok(Ok(())) => (),
-            Ok(Err(e)) => eprintln!("denoise-tray: {e:#}"),
+            Ok(_) => (),
             Err(_) => eprintln!("{}", tr("panic")),
         }
     }
@@ -395,13 +397,9 @@ pub fn run() -> Result<()> {
     lang::set_english(config.english);
     let _app = app::App::default();
     let defaults = [Color::Background, Color::Background2, Color::Foreground].map(|c| c.to_rgb());
-    let host = cpal::default_host();
-    let all_inputs: Vec<_> = host.input_devices().into_iter().flatten().collect();
-    let all_outputs: Vec<_> = host.output_devices()?.collect();
-    let (mut input_names, mut inputs) = device_list(&all_inputs, config.show_all_devices);
-    let (mut output_names, mut outputs) = device_list(&all_outputs, config.show_all_devices);
-    let mut monitor_keys = output_names.clone();
-    monitor_keys.insert(0, DEFAULT_MONITOR.to_owned());
+    let nodes = crate::devices::enumerate()?;
+    let mut inputs = device_list(&nodes, true, &config);
+    let mut outputs = device_list(&nodes, false, &config);
     let mut window = Window::new(200, 200, 720, 374, tr("title"));
     let tabs = Tabs::new(12, 12, 696, 350, "");
     let mut general = Group::new(12, 44, 696, 318, tr("general"));
@@ -412,11 +410,19 @@ pub fn run() -> Result<()> {
         340,
         tr("mic"),
         tr("default"),
-        &input_names,
+        &inputs,
         &config.input,
     );
-    config.input = selected(input.value(), &input_names);
-    let mut model = selector(220, 154, 340, tr("model"), &MODELS.join("|"), &[], "");
+    config.input = selected(input.value(), &inputs.keys);
+    let mut model = selector(
+        220,
+        154,
+        340,
+        tr("model"),
+        &MODELS.join("|"),
+        &DeviceList::default(),
+        "",
+    );
     if let Some(i) = MODELS.iter().position(|&m| m == config.model) {
         model.set_value(i as i32);
     }
@@ -468,7 +474,7 @@ pub fn run() -> Result<()> {
         kind.add_choice(tr("mic"));
         kind.add_choice(tr("sink"));
         kind.set_value(slot.sink as i32);
-        let mut monitor = selector(462, y, 230, "", tr("off"), &monitor_keys, &slot.monitor);
+        let mut monitor = selector(462, y, 230, "", tr("off"), &outputs, &slot.monitor);
         if !slot.sink {
             monitor.deactivate();
         }
@@ -489,10 +495,26 @@ pub fn run() -> Result<()> {
     devices.end();
 
     let mut settings = Group::new(12, 44, 696, 318, tr("settings"));
-    let mut language = selector(220, 112, 340, tr("language"), tr("languages"), &[], "");
+    let mut language = selector(
+        220,
+        112,
+        340,
+        tr("language"),
+        tr("languages"),
+        &DeviceList::default(),
+        "",
+    );
     language.set_value(config.english as i32);
     language.emit(changed, ());
-    let mut theme = selector(220, 164, 340, tr("theme"), tr("themes"), &[], "");
+    let mut theme = selector(
+        220,
+        164,
+        340,
+        tr("theme"),
+        tr("themes"),
+        &DeviceList::default(),
+        "",
+    );
     theme.set_value(config.theme as i32);
     theme.emit(changed, ());
     let mut show_all = CheckButton::new(220, 216, 340, 30, tr("show_all_devices"));
@@ -536,7 +558,7 @@ pub fn run() -> Result<()> {
                 .as_secs_f64(),
         )?;
         if edits.recv().is_some() {
-            config.input = selected(input.value(), &input_names);
+            config.input = selected(input.value(), &inputs.keys);
             config.model = MODELS[model.value() as usize].to_string();
             let old_theme = config.theme;
             let old_language = config.english;
@@ -549,7 +571,7 @@ pub fn run() -> Result<()> {
                 5 => Theme::Solarized,
                 _ => Theme::Light,
             };
-            config.slots = std::array::from_fn(|i| rows[i].slot(&monitor_keys));
+            config.slots = std::array::from_fn(|i| rows[i].slot(&outputs.keys));
             let relabel = old_language != config.english;
             if relabel {
                 lang::set_english(config.english);
@@ -588,29 +610,13 @@ pub fn run() -> Result<()> {
                 apply_theme(config.theme, &mut meter, &mut toggle);
             }
             let rebuild = show_all.value() != config.show_all_devices;
-            if rebuild {
-                config.show_all_devices = show_all.value();
-                (input_names, inputs) = device_list(&all_inputs, config.show_all_devices);
-                (output_names, outputs) = device_list(&all_outputs, config.show_all_devices);
-                monitor_keys = output_names.clone();
-                monitor_keys.insert(0, DEFAULT_MONITOR.to_owned());
-            }
             if rebuild || relabel {
-                populate(&mut input, tr("default"), &input_names, &config.input);
-                // A saved device hidden by the filter falls back to the first
-                // entry in the menu; keep the saved name instead of clobbering
-                // it, so unhiding restores the original selection.
-                let hidden = |saved: &str, names: &[String]| {
-                    !saved.is_empty() && !names.contains(&saved.to_string())
-                };
-                if !hidden(&config.input, &input_names) {
-                    config.input = selected(input.value(), &input_names);
-                }
-                for (row, slot) in rows.iter_mut().zip(&mut config.slots) {
-                    populate(&mut row.monitor, tr("off"), &monitor_keys, &slot.monitor);
-                    if !hidden(&slot.monitor, &monitor_keys) {
-                        slot.monitor = selected(row.monitor.value(), &monitor_keys);
-                    }
+                config.show_all_devices = show_all.value();
+                inputs = device_list(&nodes, true, &config);
+                outputs = device_list(&nodes, false, &config);
+                populate(&mut input, tr("default"), &inputs, &config.input);
+                for (row, slot) in rows.iter_mut().zip(&config.slots) {
+                    populate(&mut row.monitor, tr("off"), &outputs, &slot.monitor);
                 }
             }
             if rebuild || relabel || old_theme != config.theme {
@@ -646,14 +652,7 @@ pub fn run() -> Result<()> {
         {
             toggle.set_value(false);
         }
-        // Capture can fail while the output pipelines continue running.
-        if let Some(message) = feedback.as_ref().and_then(|f| f.take_error()) {
-            fltk::dialog::alert(
-                window.x() + window.w() / 2,
-                window.y() + window.h() / 2,
-                &message,
-            );
-        }
+        let warning = feedback.as_ref().and_then(|f| f.take_error());
         if worker.is_some()
             && (!toggle.value() || previous.0 != config.input || previous.1 != model.value())
         {
@@ -665,16 +664,18 @@ pub fn run() -> Result<()> {
                 let _ = tray.set_icon(Some(icon(false)?));
             }
         }
+        // Capture can fail while the output pipelines continue running.
+        if let Some(message) = warning {
+            fltk::dialog::alert(
+                window.x() + window.w() / 2,
+                window.y() + window.h() / 2,
+                &message,
+            );
+        }
         if toggle.value() && worker.is_none() {
-            let (i, m) = (input.value(), model.value());
-            let source = if !has_mic {
-                None
-            } else if i == 0 {
-                host.default_input_device().map(|device| vec![device])
-            } else {
-                inputs.get((i - 1) as usize).cloned()
-            };
-            let devices = config.devices(&output_names, &outputs);
+            let m = model.value();
+            let source = (!config.input.is_empty()).then(|| config.input.clone());
+            let devices = config.devices();
             let model_name = MODELS[m as usize];
             let stop = Stop::default();
             let flag = stop.clone();
@@ -686,6 +687,7 @@ pub fn run() -> Result<()> {
                     active.store(false, Ordering::Relaxed);
                 }
                 if let Err(e) = &result {
+                    eprintln!("denoise-tray: {e:#}");
                     fb_thread.report_error(format!("{}: {e:#}", tr("audio")));
                 }
                 result
@@ -751,58 +753,62 @@ mod tests {
     }
 
     #[test]
-    fn simplified_devices_keep_servers_and_group_hardware_layers() {
-        let all = [
-            "Discard all samples (playback) or generate zero samples (capture)",
-            "Rate Converter Plugin Using Libav FFmpeg Library",
-            "Rate Converter Plugin Using Samplerate Library",
-            "Rate Converter Plugin Using Speex Resampler",
-            "JACK Audio Connection Kit",
-            "Open Sound System",
-            "Plugin using Speex DSP (resample, agc, denoise, echo, dereverb)",
-            "Plugin for channel upmix (4,6,8)",
-            "Plugin for channel downmix (stereo) with a simple spacialization",
-            "PipeWire Sound Server",
-            "PulseAudio Sound Server",
-            "Default ALSA Output (currently PipeWire Media Server)",
-            "HD-Audio Generic",
-            "HD-Audio Generic",
-            "EMEET SmartCam C960 Ultra, USB Audio",
-            "EMEET SmartCam C960 Ultra, USB Audio",
-            "EMEET SmartCam C960 Ultra, USB Audio",
-            "EMEET SmartCam C960 Ultra, USB Audio",
-            "USB/Mic",
-            "USB|Mic",
+    fn duplicate_labels_keep_distinct_targets() {
+        let node = |name: &str, label: &str| Node {
+            name: name.into(),
+            label: label.into(),
+            input: true,
+            virtual_node: false,
+        };
+        let nodes = [
+            node("mic.a", "USB/Mic"),
+            node("mic.b", "Other"),
+            node("mic.c", "USB|Mic"),
         ];
-        let (names, devices) = device_list(&all, false);
-        assert_eq!(
-            devices,
-            [
-                &all[9..10],
-                &all[10..11],
-                &all[11..12],
-                &all[12..14],
-                &all[14..18],
-                &all[18..20]
-            ]
-        );
-        assert_eq!(
-            names,
-            [all[9], all[10], all[11], all[12], all[14], "USB Mic"]
-        );
-        let (names, devices) = device_list(&all, true);
-        assert_eq!(devices, all.map(|device| vec![device]));
-        assert_eq!(names[13], "HD-Audio Generic (2)");
-        assert_eq!(names[17], "EMEET SmartCam C960 Ultra, USB Audio (4)");
+        let list = device_list(&nodes, true, &Config::default());
+        assert_eq!(list.labels, ["USB Mic", "Other", "USB Mic (2)"]);
+        assert_eq!(selected(3, &list.keys), "mic.c");
+        assert_eq!(selection_index(&list.keys, "mic.a"), 1);
     }
 
     #[test]
-    fn nonadjacent_variants_preserve_menu_and_retry_order() {
-        let (names, groups) = device_list(&["USB/Mic", "Other", "USB|Mic", "USB@Mic"], false);
-        assert_eq!(names, ["USB Mic", "Other"]);
+    fn virtual_outputs_remain_selectable_when_saved() {
+        let nodes = [Node {
+            name: "sink".into(),
+            label: "Virtual".into(),
+            input: false,
+            virtual_node: true,
+        }];
+        let mut config = Config::default();
+        assert_eq!(device_list(&nodes, false, &config).keys, [DEFAULT_MONITOR]);
+        config.show_all_devices = true;
         assert_eq!(
-            groups,
-            [vec!["USB/Mic", "USB|Mic", "USB@Mic"], vec!["Other"]]
+            device_list(&nodes, false, &config).keys,
+            [DEFAULT_MONITOR, "sink"]
+        );
+        config.show_all_devices = false;
+        config.slots[0].monitor = "sink".into();
+        assert_eq!(
+            device_list(&nodes, false, &config).keys,
+            [DEFAULT_MONITOR, "sink"]
+        );
+        assert!(device_list(&nodes, true, &config).keys.is_empty());
+    }
+
+    #[test]
+    fn missing_explicit_targets_do_not_become_defaults() {
+        let config = Config::from_file(Ok(
+            "input=mic.old\ndev1.monitor=sink.old\ndev1.enabled=1\ndev1.kind=sink".into(),
+        ));
+        let inputs = device_list(&[], true, &config);
+        assert_eq!(
+            selected(selection_index(&inputs.keys, &config.input), &inputs.keys),
+            "mic.old"
+        );
+        let outputs = device_list(&[], false, &config);
+        assert_eq!(outputs.keys, [DEFAULT_MONITOR, "sink.old"]);
+        assert!(
+            matches!(&config.devices()[0].kind,graph::Kind::Sink(graph::MonitorTarget::Device(name)) if name=="sink.old")
         );
     }
 
@@ -837,7 +843,7 @@ mod tests {
             ..Slot::default()
         };
         assert!(!config.has_mic());
-        let devices = config.devices(&[], &[]);
+        let devices = config.devices();
         assert_eq!(devices[0].slot, 6);
         assert!(matches!(
             devices[0].kind,

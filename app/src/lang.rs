@@ -15,6 +15,7 @@ pub fn tr(key: &'static str) -> &'static str {
         "mic" => ("Micrófono", "Microphone"),
         "sink" => ("Salida", "Output"),
         "default" => ("Predeterminado del sistema", "System default"),
+        "unavailable" => ("No disponible", "Unavailable"),
         "off" => ("Apagado", "Off"),
         "model" => ("Modelo IA", "AI model"),
         "start" => ("Iniciar", "Start"),
@@ -50,10 +51,7 @@ pub fn tr(key: &'static str) -> &'static str {
             "No se pudo abrir el micrófono. Las salidas seguirán funcionando.",
             "Could not open the microphone. Outputs will keep running.",
         ),
-        "no_output" => (
-            "No hay salida predeterminada disponible.",
-            "No default output is available.",
-        ),
+        "no_output" => ("No hay salida disponible.", "No output is available."),
         "audio" => ("Error de audio", "Audio error"),
         "disconnect" => (
             "¿Se desconectó el dispositivo?",
@@ -65,6 +63,14 @@ pub fn tr(key: &'static str) -> &'static str {
             "Could not connect to PipeWire",
         ),
         "stream" => ("Error de flujo de PipeWire", "PipeWire stream failed"),
+        "route_timeout" => (
+            "Tiempo de espera agotado al enlazar el dispositivo de PipeWire",
+            "Timed out waiting for a PipeWire device link",
+        ),
+        "registration_timeout" => (
+            "Tiempo de espera agotado al registrar el nodo de PipeWire",
+            "Timed out registering the PipeWire node",
+        ),
         "disconnected" => ("PipeWire desconectado", "PipeWire disconnected"),
         "serialize" => (
             "No se pudo serializar el formato SPA",
