@@ -107,7 +107,6 @@ impl Theme {
     }
 }
 
-#[derive(Default)]
 struct Config {
     input: String,
     model: String,
@@ -116,6 +115,19 @@ struct Config {
     theme: Theme,
     show_all_devices: bool,
     slots: [Slot; 6],
+}
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            input: String::new(),
+            model: String::new(),
+            gain_db: 0.,
+            english: true,
+            theme: Theme::default(),
+            show_all_devices: false,
+            slots: Default::default(),
+        }
+    }
 }
 impl Config {
     fn load() -> Self {
@@ -150,7 +162,7 @@ impl Config {
                         .unwrap_or_default()
                         .clamp(-6., 6.)
                 }
-                "language" => this.english = value == "en",
+                "language" => this.english = value != "es",
                 "show_all_devices" => this.show_all_devices = value == "1",
                 "theme" => {
                     this.theme = match value {
@@ -787,6 +799,7 @@ mod tests {
     fn only_a_missing_config_enables_the_first_microphone() {
         let first = Config::from_file(Err(std::io::ErrorKind::NotFound.into()));
         assert!(!first.show_all_devices);
+        assert!(first.english);
         assert!(first.slots[0].enabled && !first.slots[0].sink);
         assert_eq!(first.slots[0].name, tr("title"));
         assert!(first.slots[1..]
@@ -801,6 +814,17 @@ mod tests {
         assert!(saved.show_all_devices);
         assert!(!saved.slots[0].enabled && saved.slots[0].name.is_empty());
         assert!(saved.slots[1].enabled && saved.slots[1].sink);
+    }
+
+    #[test]
+    fn english_is_the_default_and_saved_spanish_is_preserved() {
+        let load = |text: &str| Config::from_file(Ok(text.to_owned()));
+        assert!(load("").english);
+        assert!(load("language=en").english);
+        assert!(load("language=unknown").english);
+        let spanish = load("language=es");
+        assert!(!spanish.english);
+        assert!(!load(&spanish.serialize()).english);
     }
 
     #[test]

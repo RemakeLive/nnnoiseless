@@ -55,6 +55,7 @@
     "save": "Enregistrer en WAV"
   },
   "processing": {
+    "cancel": "Annuler",
     "starting": "Démarrage du moteur…",
     "decodeFailed": "Impossible de décoder l’audio. Essayez un fichier WAV.",
     "sampleUnavailable": "Extrait indisponible. Essayez une autre voix.",
@@ -93,7 +94,8 @@
       "nano": "Le plus petit modèle. Essayez-le en premier sur les appareils moins rapides.",
       "base": "Une option légère pour utiliser le micro en continu.",
       "mini": "Moins de 1 Mo. Préserve le mieux la voix sur un extrait sans bruit. Dans le bruit, son score est à seulement 0,45 dB de celui du modèle large.",
-      "large": "Notre modèle phare de 2,1 Mo offre la meilleure fidélité dans le bruit avec seulement 14,7 ms de latence."
+      "large": "Notre modèle phare de 2,1 Mo offre la meilleure fidélité dans le bruit avec seulement 14,7 ms de latence.",
+      "research": "Modèle de recherche pour atténuer les voix concurrentes."
     },
     "isolatorDescription": "Utilise le processeur de cet ordinateur. Le traitement peut prendre plusieurs fois la durée de l’enregistrement."
   },
@@ -109,7 +111,6 @@
       "running": "Arrêter le micro"
     },
     "unavailable": "Micro indisponible : {error}",
-    "backendChanged": "Le micro s’est arrêté. Redémarrez-le pour changer de moteur.",
     "filesOnly": "Voice Isolator traite uniquement les extraits et les fichiers. Choisissez un autre moteur pour le micro."
   },
   "footer": {

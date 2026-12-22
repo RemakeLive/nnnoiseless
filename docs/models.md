@@ -31,7 +31,7 @@ These are speech enhancement models trained on the
 distillation reference. They are **not** native RNNoise models. They cannot
 be loaded by `nnnoiseless --model` or `RnnModel`.
 The [FastEnhancer CLI](fastenhancer.md) loads the ONNX files in
-`web/public/models`. The four studio presets below are ordered by file size.
+`web/public/models`. The four main studio presets below are ordered by file size.
 
 | Model | Choose it for |
 | --- | --- |
@@ -40,7 +40,9 @@ The [FastEnhancer CLI](fastenhancer.md) loads the ONNX files in
 | `mini` | Best clean-speech preservation |
 | **`large`** | Flagship for noisy speech and room echo |
 
-The CLI also accepts the research exports `rb50` and `rc05`.
+The CLI and studio also accept the research exports `rb50` and `rc05` for
+experiments with competing voices. Their evaluation is documented in the
+[Krisp benchmark](benchmarks/krisp.md).
 
 ### Earlier research models
 

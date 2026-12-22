@@ -54,7 +54,7 @@ export const localIsolator: Model = {
   comparisonOnly: true,
 };
 
-export function modelSize({ mb }: Model) {
+export function modelSize({ mb }: Pick<Model, 'mb'>) {
   return mb < 1 ? formatNumber(mb * 1000, { maximumFractionDigits: 1 }) + ' kB'
     : formatNumber(mb, { maximumFractionDigits: 2 }) + ' MB';
 }

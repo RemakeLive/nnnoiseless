@@ -78,6 +78,7 @@ async function registerWorklet(ctx: AudioContext): Promise<void> {
 }
 
 type MicSession = {
+  controller: AbortController;
   stream?: MediaStream;
   ctx?: AudioContext;
   node?: AudioWorkletNode;
@@ -85,7 +86,7 @@ type MicSession = {
   source?: MediaStreamAudioSourceNode;
 };
 
-type MicError = { type: 'backendChanged' } | { type: 'unavailable'; error: unknown };
+type MicError = { error: unknown };
 
 export function useMicrophone(settings: Settings) {
   const micStatus = ref<'idle' | 'starting' | 'running'>('idle');
@@ -99,6 +100,7 @@ export function useMicrophone(settings: Settings) {
     session = undefined;
     if (active) {
       const { ctx, stream, node, source, worker } = active;
+      active.controller.abort();
       worker?.terminate();
       if (node) {
         node.port.onmessage = null;
@@ -116,18 +118,18 @@ export function useMicrophone(settings: Settings) {
   async function startMic() {
     const { backend } = settings;
     if (session || backend === 'voice-isolator') return;
-    const active: MicSession = {};
+    const active: MicSession = { controller: new AbortController() };
     session = active;
     micError.value = undefined;
     micStatus.value = 'starting';
     function fail(error: unknown) {
       if (session !== active) return;
       stopMic();
-      micError.value = { type: 'unavailable', error };
+      micError.value = { error };
     }
 
     try {
-      const bytes = backend === 'rnnoise' ? undefined : await modelBytes(backend);
+      const bytes = backend === 'rnnoise' ? undefined : await modelBytes(backend, active.controller.signal);
       if (session !== active) return;
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -168,7 +170,7 @@ export function useMicrophone(settings: Settings) {
       };
 
       if (backend === 'rnnoise') {
-        const wasmBytes = await (await fetch(workletWasmUrl)).arrayBuffer();
+        const wasmBytes = await (await fetch(workletWasmUrl, { signal: active.controller.signal })).arrayBuffer();
         if (session !== active) return;
         const module = await WebAssembly.compile(wasmBytes);
         if (session !== active) return;
@@ -196,8 +198,11 @@ export function useMicrophone(settings: Settings) {
 
   watch(() => settings.backend, () => {
     if (!session) return;
+    // Rebuild the capture chain with the new backend instead of dropping the
+    // microphone: overlapping restarts are safe because startMic bails at
+    // every checkpoint once its session has been replaced.
     stopMic();
-    micError.value = { type: 'backendChanged' };
+    void startMic();
   });
 
   watch([() => settings.attenuationDb, () => settings.vadThreshold], ([attenuation, vad]) => {

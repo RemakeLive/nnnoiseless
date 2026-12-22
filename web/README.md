@@ -12,8 +12,8 @@ Visit the [comparison dashboard](../docs/comparison.md) at
 `/comparison.html` for published evaluations and local CPU results.
 Choose **Compare models** in the studio to inspect the selected engine in
 the WebAssembly chart. Select a supported model and choose **Listen** to
-open it in the studio. The studio also shows the recorded BC-250 benchmark
-for RNNoise and FastEnhancer alongside the current clip's measured speed.
+open it in the studio. The studio shows model information under Denoising and
+the current clip's measured speed under the player.
 The dashboard runs without downloading model files or accessing the microphone.
 
 Open **Engine** to search by name, runtime or sample rate. The menu shows
@@ -22,8 +22,8 @@ from smallest to largest, then choose it again to restore the runtime groups.
 The voice and interface language menus accept native and translated language
 names. Use the arrow keys and Enter to choose a result or Escape to cancel.
 
-The studio and dashboard use Vue I18n for all nine sample languages. Switching
-languages preserves your recording, playback position and chart selections.
+The studio and dashboard use English by default and offer nine interface
+languages through Vue I18n. Switching languages preserves your recording, playback position and chart selections.
 Links with `?lang=en` or `?lang=es` open in the specified language. Choose
 the sample voice independently. See the [localization guide](../docs/i18n.md).
 
@@ -338,7 +338,6 @@ npm run test:audio
 npm run test:languages
 npm run test:mixer
 npm run test:scenes
-npm run test:languages
 npm run publish:pages
 ```
 
@@ -347,6 +346,13 @@ to `origin/gh-pages` using a temporary Git index. It preserves existing
 branch history and skips identical builds. Configure Pages once to deploy
 from the root of this dedicated branch. The build runs locally and needs
 no project Actions workflow.
+
+If the repository moves to a different owner, point `origin` at the new
+repository and configure the Pages deployment there. Set `VITE_REPOSITORY_URL`
+and `VITE_SITE_URL` to the new public URLs before building or exporting the
+tour. The application uses relative URLs for its own routes and assets.
+Update the public Pages links in the root README and documentation after
+the new site is available.
 
 ## How the worklet loads WebAssembly
 

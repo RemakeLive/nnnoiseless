@@ -55,6 +55,7 @@
     "save": "Salvar WAV"
   },
   "processing": {
+    "cancel": "Cancelar",
     "starting": "Iniciando o mecanismo…",
     "decodeFailed": "Não foi possível decodificar o áudio. Tente um arquivo WAV.",
     "sampleUnavailable": "Amostra indisponível. Tente outra voz.",
@@ -93,7 +94,8 @@
       "nano": "O menor modelo. Experimente primeiro em dispositivos mais lentos.",
       "base": "Uma opção leve para usar o microfone continuamente.",
       "mini": "Ocupa menos de 1 MB. Preserva melhor a voz sem ruído e, com ruído, fica só 0,45 dB atrás do large.",
-      "large": "Nosso modelo de ponta ocupa 2,1 MB e oferece a maior fidelidade na fala com ruído, com apenas 14,7 ms de latência."
+      "large": "Nosso modelo de ponta ocupa 2,1 MB e oferece a maior fidelidade na fala com ruído, com apenas 14,7 ms de latência.",
+      "research": "Modelo de pesquisa para reduzir vozes concorrentes."
     },
     "isolatorDescription": "Usa a CPU deste computador. O processamento pode levar várias vezes a duração da gravação."
   },
@@ -109,7 +111,6 @@
       "running": "Parar microfone"
     },
     "unavailable": "Microfone indisponível: {error}",
-    "backendChanged": "O microfone foi interrompido. Reinicie-o para trocar o mecanismo.",
     "filesOnly": "O Voice Isolator só processa amostras e arquivos. Escolha outro mecanismo para usar o microfone."
   },
   "footer": {

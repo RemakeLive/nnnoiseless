@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useQueryState } from '../queryState';
+import { repositoryUrl } from '../projectLinks';
 import { localizedHref, t } from '../i18n';
 import { axes, scoreModels, type Metric } from './frontier';
 import { color, datasets, localIsolator, localReference, number, publishedRooms, speed, studioEngine, type Platform } from './platforms';
@@ -106,8 +107,8 @@ const readout = computed(() => {
 const repo = 'https://github.com/hernan-lc/fastenhancer-students/blob/39c341edfb2421464078110bf912e22dcb89bd4b/';
 const links = {
   download: 'https://huggingface.co/melser/fastenhancer-students-onnx',
-  local: 'https://github.com/nglmercer/nnnoiseless/blob/main/docs/benchmarks/README.md',
-  published: 'https://github.com/nglmercer/nnnoiseless/issues/14',
+  local: repositoryUrl + '/blob/main/docs/benchmarks/README.md',
+  published: repositoryUrl + '/issues/14',
   cpu: repo + 'README.md',
   files: repo + 'docs/strict-p257-tono9.json',
   rooms: repo + 'docs/informe-iter3-tono9.md',

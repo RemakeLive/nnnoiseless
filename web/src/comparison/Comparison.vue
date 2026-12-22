@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 import { locale, localizedHref, t } from '../i18n';
+import { repositoryUrl } from '../projectLinks';
 import SectionNav from '../SectionNav.vue';
 import { useSections } from '../sections';
 import MotionButton from '../MotionButton.vue';
@@ -209,7 +210,7 @@ onBeforeUnmount(() => {
     <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
       <a :href="localizedHref('./index.html?engine=large')">{{ t('research.footer.tryLarge') }}</a>
       <a href="https://huggingface.co/melser/fastenhancer-students-onnx"><span>{{ t('research.footer.models') }}</span> <span aria-hidden="true">↗</span></a>
-      <a href="https://github.com/nglmercer/nnnoiseless">GitHub <span aria-hidden="true">↗</span></a>
+      <a :href="repositoryUrl">GitHub <span aria-hidden="true">↗</span></a>
     </div>
   </footer>
 </template>

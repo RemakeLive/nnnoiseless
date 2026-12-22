@@ -132,6 +132,11 @@ try {
   });
   await desktop.goto(base + 'comparison.html?lang=en');
   await desktop.waitForFunction(() => window.testAnimations.some(a => a.target === 'scope-sweep'));
+  const speakerTable = desktop.locator('[aria-labelledby="krisp-duo-title"] table');
+  assert.deepEqual(await speakerTable.getByRole('row').filter({ hasText: 'rb50' }).locator('th, td').allTextContents(),
+    ['rb50', '29.12 %', '84', '7.41']);
+  assert.deepEqual(await speakerTable.getByRole('row').filter({ hasText: 'rc05' }).locator('th, td').allTextContents(),
+    ['rc05', '28.36 %', '87', '7.17']);
   await desktop.getByRole('link', { name: 'Explore the benchmark' }).click();
   await desktop.locator('#frontier').waitFor();
   const platform = desktop.locator('#platform');

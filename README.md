@@ -33,13 +33,14 @@ The studio includes 27 recordings in nine languages, [four recorded backgrounds]
 local file processing and live microphone monitoring. Listen to the noise
 on its own or [share a repeatable mix](https://nglmercer.github.io/nnnoiseless/?voice=es-mx&scene=traffic&mix=recorded&snr=6&seed=732).
 Select a FastEnhancer preset to load the model automatically.
-Both pages support [all nine interface languages](docs/i18n.md).
+Both pages start in English and support [nine interface languages](docs/i18n.md).
 For file processing on a local CPU, [set up Voice Isolator](web/README.md#local-voice-isolator).
 
 See the [Krisp Voice Isolation Benchmark](docs/benchmarks/krisp.md) for transcription accuracy across 265 recordings.
 
 The FastEnhancer lineup includes **nano**, **mini**, **base** and **large**.
 Start with large for noisy speech or nano for the lowest CPU use.
+The optional rb50 and rc05 research presets target competing voices.
 The [optional native ONNX backend](docs/fastenhancer.md) uses the same
 [model files](web/public/models) as the studio.
 

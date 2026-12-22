@@ -55,6 +55,7 @@
     "save": "保存 WAV"
   },
   "processing": {
+    "cancel": "取消",
     "starting": "正在启动引擎…",
     "decodeFailed": "无法解码音频。请尝试使用 WAV 文件。",
     "sampleUnavailable": "无法加载示例。请尝试其他语音。",
@@ -93,7 +94,8 @@
       "nano": "体积最小的模型。性能较低的设备可以先试用这个模型。",
       "base": "适合连续使用麦克风的轻量模型。",
       "mini": "大小不到 1 MB，最能保留无噪声的原声。处理含噪语音时，得分仅比 large 低 0.45 dB。",
-      "large": "旗舰模型，大小为 2.1 MB。处理含噪语音时保真度最高，延迟仅为 14.7 毫秒。"
+      "large": "旗舰模型，大小为 2.1 MB。处理含噪语音时保真度最高，延迟仅为 14.7 毫秒。",
+      "research": "用于抑制其他人声的研究模型。"
     },
     "isolatorDescription": "在本机 CPU 上运行。处理时间可能是录音时长的数倍。"
   },
@@ -109,7 +111,6 @@
       "running": "停用麦克风"
     },
     "unavailable": "麦克风不可用：{error}",
-    "backendChanged": "麦克风已停止。请重新启用麦克风以切换处理后端。",
     "filesOnly": "Voice Isolator 仅处理示例和文件。要使用麦克风，请选择其他引擎。"
   },
   "footer": {

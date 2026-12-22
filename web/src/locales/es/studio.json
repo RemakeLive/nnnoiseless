@@ -55,6 +55,7 @@
     "save": "Guardar WAV"
   },
   "processing": {
+    "cancel": "Cancelar",
     "starting": "Iniciando motor…",
     "decodeFailed": "No se pudo decodificar el audio. Prueba con un archivo WAV.",
     "sampleUnavailable": "Muestra no disponible. Prueba otra voz.",
@@ -93,7 +94,8 @@
       "nano": "El modelo más pequeño. Pruébalo primero en dispositivos lentos.",
       "base": "Una opción ligera para el uso continuo del micrófono.",
       "mini": "Una alternativa a Base de mayor tamaño y bajo consumo de CPU.",
-      "large": "El modelo insignia: la mayor reducción de ruido y eco de la gama."
+      "large": "El modelo insignia: la mayor reducción de ruido y eco de la gama.",
+      "research": "Modelo de investigación para atenuar voces de fondo."
     },
     "isolatorDescription": "Se ejecuta en la CPU de este equipo. El procesamiento puede tardar varias veces lo que dura la grabación."
   },
@@ -109,7 +111,6 @@
       "running": "Detener micrófono"
     },
     "unavailable": "Micrófono no disponible: {error}",
-    "backendChanged": "Se detuvo el micrófono. Vuelve a activarlo para cambiar de motor.",
     "filesOnly": "Voice Isolator solo procesa muestras y archivos. Elige otro motor para usar el micrófono."
   },
   "footer": {
