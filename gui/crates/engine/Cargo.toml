@@ -1,0 +1,12 @@
+[package]
+name = "gui-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gui-core.workspace = true
+nnnoiseless.workspace = true
+hound.workspace = true
