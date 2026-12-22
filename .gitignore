@@ -33,3 +33,4 @@ web/src/pkg-engine/
 /web/exports/
 __pycache__/
 *.pyc
+dist/
