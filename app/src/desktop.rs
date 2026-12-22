@@ -16,6 +16,7 @@ use fltk::{
     menu::Choice,
     misc::Progress,
     prelude::*,
+    valuator::HorNiceSlider,
     window::Window,
 };
 use std::{
@@ -110,6 +111,7 @@ impl Theme {
 struct Config {
     input: String,
     model: String,
+    gain_db: f32,
     english: bool,
     theme: Theme,
     show_all_devices: bool,
@@ -140,6 +142,14 @@ impl Config {
             match key {
                 "input" => this.input = value.to_string(),
                 "model" => this.model = value.to_string(),
+                "gain_db" => {
+                    this.gain_db = value
+                        .parse::<f32>()
+                        .ok()
+                        .filter(|v| v.is_finite())
+                        .unwrap_or_default()
+                        .clamp(-6., 6.)
+                }
                 "language" => this.english = value == "en",
                 "show_all_devices" => this.show_all_devices = value == "1",
                 "theme" => {
@@ -174,12 +184,12 @@ impl Config {
         }
         this
     }
-    fn save(&self) {
-        let Some(path) = config_path() else { return };
+    fn serialize(&self) -> String {
         let mut text = format!(
-            "input={}\nmodel={}\nlanguage={}\ntheme={}\nshow_all_devices={}\n",
+            "input={}\nmodel={}\ngain_db={}\nlanguage={}\ntheme={}\nshow_all_devices={}\n",
             self.input,
             self.model,
+            self.gain_db,
             if self.english { "en" } else { "es" },
             match self.theme {
                 Theme::Light => "light",
@@ -201,10 +211,14 @@ impl Config {
                 slot.monitor
             ));
         }
+        text
+    }
+    fn save(&self) {
+        let Some(path) = config_path() else { return };
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        let _ = std::fs::write(path, text);
+        let _ = std::fs::write(path, self.serialize());
     }
     fn has_mic(&self) -> bool {
         self.slots.iter().any(|s| s.enabled && !s.sink)
@@ -379,6 +393,9 @@ impl Row {
 }
 
 struct Worker {
+    // Device edits take effect at the next start. Never attribute activity
+    // from a running mic or monitor to a newly selected output.
+    monitors: [Option<String>; 6],
     stop: Stop,
     thread: Option<JoinHandle<Result<()>>>,
 }
@@ -432,6 +449,15 @@ pub fn run() -> Result<()> {
     let mut meter = Progress::new(220, 266, 340, 12, "");
     meter.set_minimum(0.);
     meter.set_maximum(1.);
+    let mut gain = HorNiceSlider::new(220, 298, 340, 24, tr("gain"));
+    gain.set_align(fltk::enums::Align::Left);
+    gain.set_bounds(-6., 6.);
+    gain.set_step(1., 10);
+    gain.set_value(config.gain_db.into());
+    gain.set_trigger(CallbackTrigger::Changed);
+    gain.emit(changed, ());
+    let mut gain_value = Frame::new(564, 298, 76, 24, "");
+    gain_value.set_label(&format!("{:+.1} dB", config.gain_db));
     let meter_bg = meter.color();
     let meter_selection = meter.selection_color();
     let toggle_selection = toggle.selection_color();
@@ -560,6 +586,13 @@ pub fn run() -> Result<()> {
         if edits.recv().is_some() {
             config.input = selected(input.value(), &inputs.keys);
             config.model = MODELS[model.value() as usize].to_string();
+            if config.gain_db != gain.value() as f32 {
+                config.gain_db = gain.value() as f32;
+                gain_value.set_label(&format!("{:+.1} dB", config.gain_db));
+                if let Some(fb) = &feedback {
+                    fb.set_gain(config.gain_db);
+                }
+            }
             let old_theme = config.theme;
             let old_language = config.english;
             config.english = language.value() == 1;
@@ -581,6 +614,7 @@ pub fn run() -> Result<()> {
                 settings.set_label(tr("settings"));
                 input.set_label(tr("mic"));
                 model.set_label(tr("model"));
+                gain.set_label(tr("gain"));
                 toggle.set_label(tr(if toggle.value() { "stop" } else { "start" }));
                 enabled_label.set_label(tr("enabled"));
                 name_label.set_label(tr("name"));
@@ -680,12 +714,10 @@ pub fn run() -> Result<()> {
             let stop = Stop::default();
             let flag = stop.clone();
             let fb = Arc::new(Feedback::default());
+            fb.set_gain(config.gain_db);
             let fb_thread = fb.clone();
             let thread = thread::spawn(move || {
                 let result = graph::live(source, devices, model_name, flag, fb_thread.clone());
-                for active in &fb_thread.activity {
-                    active.store(false, Ordering::Relaxed);
-                }
                 if let Err(e) = &result {
                     eprintln!("denoise-tray: {e:#}");
                     fb_thread.report_error(format!("{}: {e:#}", tr("audio")));
@@ -693,6 +725,10 @@ pub fn run() -> Result<()> {
                 result
             });
             worker = Some(Worker {
+                monitors: config
+                    .slots
+                    .each_ref()
+                    .map(|s| s.sink.then(|| s.monitor.clone())),
                 stop,
                 thread: Some(thread),
             });
@@ -703,17 +739,21 @@ pub fn run() -> Result<()> {
                 let _ = tray.set_icon(Some(icon(true)?));
             }
         }
-        // FLTK can wake early for redraws. Consume activity only once per interval.
+        // FLTK can wake early for redraws. Update the indicators once per interval.
         if Instant::now() >= next_poll {
             next_poll = Instant::now() + poll;
             let level = feedback.as_ref().map_or(0., |f| f.take_level());
             smoothed = level.max(smoothed * 0.75);
             meter.set_value((smoothed * 2.5).min(1.) as f64);
             for (i, row) in rows.iter_mut().enumerate() {
-                let active = feedback
-                    .as_ref()
-                    .is_some_and(|f| f.activity[i].swap(false, Ordering::Relaxed));
-                let color = if active && row.enabled.value() {
+                let slot = &config.slots[i];
+                let monitor = slot.sink.then_some(slot.monitor.as_str());
+                let active = slot.enabled
+                    && worker
+                        .as_ref()
+                        .is_some_and(|w| w.monitors[i].as_deref() == monitor)
+                    && feedback.as_ref().is_some_and(|f| f.active(i));
+                let color = if active {
                     Color::from_rgb(60, 180, 90)
                 } else {
                     IDLE
@@ -731,6 +771,17 @@ pub fn run() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gain_round_trips_and_defaults_to_unity() {
+        let load = |text: &str| Config::from_file(Ok(text.to_owned()));
+        assert_eq!(load("model=i10").gain_db, 0.);
+        assert_eq!(load("gain_db=NaN").gain_db, 0.);
+        assert_eq!(load("gain_db=12").gain_db, 6.);
+        assert_eq!(load("gain_db=-12").gain_db, -6.);
+        let config = load("gain_db=-2.3");
+        assert_eq!(load(&config.serialize()).gain_db, -2.3);
+    }
 
     #[test]
     fn only_a_missing_config_enables_the_first_microphone() {

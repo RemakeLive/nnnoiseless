@@ -17,6 +17,7 @@ pub fn tr(key: &'static str) -> &'static str {
         "default" => ("Predeterminado del sistema", "System default"),
         "unavailable" => ("No disponible", "Unavailable"),
         "off" => ("Apagado", "Off"),
+        "gain" => ("Ganancia", "Gain"),
         "model" => ("Modelo IA", "AI model"),
         "start" => ("Iniciar", "Start"),
         "stop" => ("Detener", "Stop"),
