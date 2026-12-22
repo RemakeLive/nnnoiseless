@@ -27,6 +27,24 @@ On Linux, building needs the ALSA headers (`libasound2-dev` on Debian,
 Every setting applies immediately while live. For a file, denoise it again.
 Choose the microphone and playback device before going live.
 
+## Virtual cables (Linux)
+
+**CABLES** connects the app with other programs, on PipeWire and on PulseAudio.
+No extra tools are needed.
+
+| Cable | In the other program | In this app |
+| --- | --- | --- |
+| Virtual microphone | Choose "NNNoiseless Microphone" as its microphone | **SEND OUTPUT** delivers the clean signal |
+| Virtual speaker | Choose "NNNoiseless Speaker" as its speaker | **USE AS INPUT** cleans what it plays |
+
+Turn the cable on, connect it, and press **LIVE**. The virtual microphone is silent
+while the app is not live. The app has one input at a time: your microphone or the
+virtual speaker.
+
+Cables stay after closing the app, so other programs keep their device. They end when
+you turn them off or log out. If you make a virtual cable the system default, choose
+a real device in **INPUT FROM** and **LISTEN ON**.
+
 ## Models
 
 | Models | Needs |
@@ -52,5 +70,6 @@ When distributing the program, include the
 cargo test --workspace
 cargo run -p gui-widgets --example gallery     # every component
 cargo run -p gui-engine --example devices      # sound devices and models found
+cargo run -p gui-engine --example cables       # virtual cables: status, on, off
 GUI_SNAPSHOT_DIR=/tmp/shots cargo test -p nnnoiseless-gui   # one PNG per state
 ```

@@ -31,6 +31,7 @@ Para instalar y usar la aplicación, ver [README.md](README.md).
 | `TEXT` | `#FFFFFF` | Etiquetas y valores |
 | `TEXT_MUTED` | `#A3A3B8` | Metadatos (*decisión*, por contraste) |
 | `TEXT_DISABLED` | `#6B6B83` | Controles inactivos |
+| `SCRIM` | `#12111B` al 80 % | Oscurece la ventana detrás de un diálogo |
 
 ### Gradientes
 
@@ -65,6 +66,7 @@ ninguna fuente: no se puede identificar con certeza la de la captura.
 | `size::ICON` | 32 | Diámetro de botones de icono |
 | `size::KNOB_L / KNOB_S` | 108 / 60 | Diámetro de los knobs |
 | `size::KNOB_STROKE` | 8 | Grosor del arco |
+| `size::DIALOG` | 640 | Ancho de un diálogo |
 
 Ventana de referencia: 1280 × 860. Rejilla: cabecera, escenario a todo el ancho y
 cinco paneles numerados en el orden en que los recorre la señal: ecualizador,
@@ -89,6 +91,7 @@ recibe números normalizados, textos y mensajes.
 | Medidor con fader | `meter.rs` | INPUT / OUTPUT | reposo, arrastre |
 | Progreso | `progress.rs` | PLAYBACK SPEED | — |
 | Selector | `select.rs` | Random Walk | normal, hover, abierto |
+| Diálogo | `modal.rs` | Propio | — |
 | Dock | `dock.rs` | RECORD / CLEAR / LEARN | — |
 
 **Knob.** Arco de 252° que empieza en 144° (abajo a la izquierda), con extremos
@@ -136,8 +139,8 @@ core ◄──── engine ◄───┘
 | `gui-engine` | Catálogo de modelos, WAV y tarjeta de sonido | iced, `widgets` |
 | `nnnoiseless-gui` | Vistas y conexión de todo | — |
 
-**Puertos** (`core/src/ports.rs`): `Denoiser` (modelos), `AudioStore` (archivos) y
-`LiveHost` (micrófono y altavoces). Para añadir un modelo basta una entrada en
+**Puertos** (`core/src/ports.rs`): `Denoiser` (modelos), `AudioStore` (archivos),
+`LiveHost` (micrófono y altavoces) y `CableHost` (cables virtuales). Para añadir un modelo basta una entrada en
 `engine/src/models.rs`; la interfaz lo muestra sin cambios.
 
 **Sesión** (`core/src/session.rs`): máquina de estados pura. Recibe un `Event`,
@@ -155,6 +158,11 @@ por colas sin bloqueo; todo lo demás ocurre en el hilo del trabajo. Los modelos
 entregan la salida alineada con la entrada, por eso cada columna de la pantalla
 compara el mismo instante. Al cambiar de modelo se vacía el anterior antes de
 seguir, y la alineación se conserva.
+
+**Cables virtuales** (`engine/src/cables.rs`): un solo adaptador habla el protocolo de
+PulseAudio, que PipeWire también entiende. El servidor es el dueño de los cables, y la
+app los reconoce por su nombre al arrancar. No aparecen en las listas de dispositivos,
+porque elegirlos ahí podría crear un bucle.
 
 **Escala.** En `core` el audio siempre es ±1.0. Solo el adaptador de RNNoise
 convierte a ±32768.
