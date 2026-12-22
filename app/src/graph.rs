@@ -95,7 +95,7 @@ impl Playback {
             self.gaps += 1;
             self.started = false;
         }
-        for frame in bytes.chunks_exact_mut(4) {
+        for frame in bytes.as_chunks_mut::<4>().0 {
             let x = if self.started {
                 self.queue.pop_front().unwrap_or_default()
             } else {
@@ -116,8 +116,10 @@ impl Recording {
     fn append(&mut self, bytes: &[u8]) {
         self.append_samples(
             bytes
-                .chunks_exact(4)
-                .map(|b| f32::from_le_bytes(b.try_into().unwrap())),
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|b| f32::from_le_bytes(*b)),
         );
     }
     fn append_samples(&mut self, samples: impl Iterator<Item = f32>) {
@@ -249,8 +251,10 @@ fn named_sink<'a>(
 fn decode(samples: &mut Vec<f32>, bytes: &[u8]) {
     samples.extend(
         bytes
-            .chunks_exact(4)
-            .map(|b| f32::from_le_bytes(b.try_into().unwrap())),
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| f32::from_le_bytes(*b)),
     )
 }
 
@@ -278,7 +282,7 @@ impl Output {
 pub enum MonitorTarget {
     Off,
     SystemDefault,
-    Device(cpal::Device),
+    Device(Vec<cpal::Device>),
 }
 
 pub enum Kind {
@@ -299,7 +303,7 @@ fn rms(samples: &[f32]) -> f32 {
 }
 
 pub fn live(
-    input: Option<cpal::Device>,
+    input: Option<Vec<cpal::Device>>,
     devices: Vec<VirtualDevice>,
     model: &str,
     stop: Stop,
@@ -307,9 +311,11 @@ pub fn live(
 ) -> Result<()> {
     ensure!(!devices.is_empty(), tr("empty"));
     let mut capture = if devices.iter().any(|d| matches!(d.kind, Kind::Mic)) {
-        let opened = input
-            .context(tr("no_input"))
-            .and_then(|device| devices::start(device, true, stop.clone(), Some(feedback.clone())));
+        let opened = devices::try_in_order(
+            input.unwrap_or_default(),
+            |device| devices::start(device, true, stop.clone(), Some(feedback.clone())),
+            tr("no_input"),
+        );
         match opened {
             Ok((stream, queue, rate)) => Some((stream, queue, Pipeline::new(model, rate)?)),
             Err(e) if devices.iter().any(|d| matches!(d.kind, Kind::Sink(_))) => {
@@ -336,26 +342,29 @@ pub fn live(
                 sources.push((slot - 1, named_microphone(&core, LIVE_LATENCY, &id, &name)?));
             }
             Kind::Sink(target) => {
-                let device = match target {
+                let variants = match target {
                     MonitorTarget::Off => None,
-                    MonitorTarget::SystemDefault => cpal::default_host().default_output_device(),
-                    MonitorTarget::Device(device) => Some(device),
+                    MonitorTarget::SystemDefault => cpal::default_host()
+                        .default_output_device()
+                        .map(|device| vec![device]),
+                    MonitorTarget::Device(group) => Some(group),
                 };
                 let id = format!("denoise-tray.sink{slot}");
                 let sink = named_sink(&core, LIVE_LATENCY, &id, &name)?;
                 // Monitoring is best-effort: the virtual sink must exist even
                 // when the physical output is missing or fails to open.
                 // Surface the failure once and keep the rest of the graph.
-                let monitor = device.and_then(|d| {
-                    match Monitor::new(d, stop.clone(), Some(feedback.clone())) {
+                let monitor = variants.and_then(|group| {
+                    match devices::try_in_order(
+                        group,
+                        |device| Monitor::new(device, stop.clone(), Some(feedback.clone())),
+                        tr("no_output"),
+                    ) {
                         Ok(monitor) => Some(monitor),
                         Err(e) => {
-                            eprintln!("{}: {e:#}", tr("no_output"));
-                            if let Ok(mut slot) = feedback.error.lock() {
-                                if slot.is_none() {
-                                    *slot = Some(format!("{}: {e:#}", tr("no_output")));
-                                }
-                            }
+                            let message = format!("{}: {e:#}", tr("no_output"));
+                            eprintln!("{message}");
+                            feedback.report_error(message);
                             None
                         }
                     }

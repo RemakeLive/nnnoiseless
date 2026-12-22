@@ -210,7 +210,7 @@ impl Config {
     fn has_mic(&self) -> bool {
         self.slots.iter().any(|s| s.enabled && !s.sink)
     }
-    fn devices(&self, names: &[String], outputs: &[Device]) -> Vec<graph::VirtualDevice> {
+    fn devices(&self, names: &[String], outputs: &[Vec<Device>]) -> Vec<graph::VirtualDevice> {
         let mut devices = Vec::new();
         for (i, slot) in self.slots.iter().enumerate() {
             if !slot.enabled {
@@ -245,9 +245,8 @@ impl Config {
     }
 }
 
-// Keep the device alongside its label through filtering so both vectors have
-// the same order, even when several ALSA layers describe one device.
-fn device_list<T: ToString + Clone>(all: &[T], show_all: bool) -> (Vec<String>, Vec<T>) {
+// Keep every ALSA layer in enumeration order under its visible label.
+fn device_list<T: ToString + Clone>(all: &[T], show_all: bool) -> (Vec<String>, Vec<Vec<T>>) {
     const PLUGINS: [&str; 7] = [
         "discard all samples",
         "rate converter",
@@ -257,28 +256,31 @@ fn device_list<T: ToString + Clone>(all: &[T], show_all: bool) -> (Vec<String>, 
         "upmix",
         "downmix",
     ];
+    let mut names = Vec::new();
+    let mut groups: Vec<Vec<T>> = Vec::new();
     let mut seen = std::collections::HashMap::new();
-    all.iter()
-        .filter_map(|device| {
-            let raw = device.to_string();
+    for device in all {
+        let raw = device.to_string();
+        if !show_all {
+            let lower = raw.to_ascii_lowercase();
+            if PLUGINS.iter().any(|plugin| lower.contains(plugin)) {
+                continue;
+            }
+        }
+        let mut name = raw.replace(['/', '|', '&', '\t', '@', '\\'], " ");
+        let (index, count) = seen.entry(name.clone()).or_insert((groups.len(), 0usize));
+        *count += 1;
+        if *count > 1 {
             if !show_all {
-                let lower = raw.to_ascii_lowercase();
-                if PLUGINS.iter().any(|plugin| lower.contains(plugin)) {
-                    return None;
-                }
+                groups[*index].push(device.clone());
+                continue;
             }
-            let mut name = raw.replace(['/', '|', '&', '\t', '@', '\\'], " ");
-            let count = seen.entry(name.clone()).or_insert(0usize);
-            *count += 1;
-            if *count > 1 {
-                if !show_all {
-                    return None;
-                }
-                name.push_str(&format!(" ({count})"));
-            }
-            Some((name, device.clone()))
-        })
-        .unzip()
+            name.push_str(&format!(" ({count})"));
+        }
+        names.push(name);
+        groups.push(vec![device.clone()]);
+    }
+    (names, groups)
 }
 
 fn selector(
@@ -621,13 +623,13 @@ pub fn run() -> Result<()> {
             break;
         }
         if let Ok(event) = MenuEvent::receiver().try_recv() {
-            if &event.id == quit.id() {
+            if event.id == *quit.id() {
                 break;
             }
-            if &event.id == show.id() {
+            if event.id == *show.id() {
                 window.show();
             }
-            if &event.id == power.id() {
+            if event.id == *power.id() {
                 toggle.set_value(!toggle.value());
             }
         }
@@ -661,7 +663,7 @@ pub fn run() -> Result<()> {
             let source = if !has_mic {
                 None
             } else if i == 0 {
-                host.default_input_device()
+                host.default_input_device().map(|device| vec![device])
             } else {
                 inputs.get((i - 1) as usize).cloned()
             };
@@ -742,7 +744,7 @@ mod tests {
     }
 
     #[test]
-    fn simplified_devices_keep_servers_and_first_hardware_layer() {
+    fn simplified_devices_keep_servers_and_group_hardware_layers() {
         let all = [
             "Discard all samples (playback) or generate zero samples (capture)",
             "Rate Converter Plugin Using Libav FFmpeg Library",
@@ -768,16 +770,33 @@ mod tests {
         let (names, devices) = device_list(&all, false);
         assert_eq!(
             devices,
-            [all[9], all[10], all[11], all[12], all[14], all[18]]
+            [
+                &all[9..10],
+                &all[10..11],
+                &all[11..12],
+                &all[12..14],
+                &all[14..18],
+                &all[18..20]
+            ]
         );
         assert_eq!(
             names,
             [all[9], all[10], all[11], all[12], all[14], "USB Mic"]
         );
         let (names, devices) = device_list(&all, true);
-        assert_eq!(devices, all);
+        assert_eq!(devices, all.map(|device| vec![device]));
         assert_eq!(names[13], "HD-Audio Generic (2)");
         assert_eq!(names[17], "EMEET SmartCam C960 Ultra, USB Audio (4)");
+    }
+
+    #[test]
+    fn nonadjacent_variants_preserve_menu_and_retry_order() {
+        let (names, groups) = device_list(&["USB/Mic", "Other", "USB|Mic", "USB@Mic"], false);
+        assert_eq!(names, ["USB Mic", "Other"]);
+        assert_eq!(
+            groups,
+            [vec!["USB/Mic", "USB|Mic", "USB@Mic"], vec!["Other"]]
+        );
     }
 
     #[test]

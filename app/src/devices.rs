@@ -1,8 +1,8 @@
 use crate::lang::tr;
-use anyhow::{bail, Result};
+use anyhow::{anyhow, bail, Result};
 use cpal::{
     traits::{DeviceTrait, StreamTrait},
-    Device, FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig,
+    BufferSize, Device, FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig,
     SupportedBufferSize,
 };
 use crossbeam_queue::ArrayQueue;
@@ -96,6 +96,37 @@ where
     stream.play()?;
     Ok(stream)
 }
+
+// ALSA may validate a different period range at build time.
+fn buffer_candidates(rate: u32, supported: SupportedBufferSize) -> Vec<BufferSize> {
+    let mut sizes = Vec::with_capacity(4);
+    if let SupportedBufferSize::Range { min, max } = supported {
+        for frames in [(rate / 100).clamp(min, max), max, min] {
+            let size = BufferSize::Fixed(frames);
+            if !sizes.contains(&size) {
+                sizes.push(size);
+            }
+        }
+    }
+    sizes.push(BufferSize::Default);
+    sizes
+}
+
+pub fn try_in_order<C, T>(
+    candidates: impl IntoIterator<Item = C>,
+    mut open: impl FnMut(C) -> Result<T>,
+    empty_error: &'static str,
+) -> Result<T> {
+    let mut last_error = None;
+    for candidate in candidates {
+        match open(candidate) {
+            Ok(value) => return Ok(value),
+            Err(error) => last_error = Some(error),
+        }
+    }
+    Err(last_error.unwrap_or_else(|| anyhow!(empty_error)))
+}
+
 pub fn start(
     device: Device,
     input: bool,
@@ -107,21 +138,28 @@ pub fn start(
     } else {
         device.default_output_config()?
     };
-    let mut config: StreamConfig = spec.into();
+    let config: StreamConfig = spec.into();
     let rate = config.sample_rate;
-    if let SupportedBufferSize::Range { min, max } = *spec.buffer_size() {
-        config.buffer_size = cpal::BufferSize::Fixed((rate / 100).clamp(min, max));
-    }
     let queue = Arc::new(ArrayQueue::new((rate as usize / 25).max(4096)));
-    macro_rules! dispatch {
-        ($($variant:ident:$ty:ty),*)=>{match spec.sample_format(){
-            $(SampleFormat::$variant=>open::<$ty>(&device,config,input,queue.clone(),stop.clone(),feedback.clone()),)*
-            other=>bail!("{}: {other}", tr("format"))
-        }}
-    }
-    let stream = dispatch!(F32:f32,F64:f64,I8:i8,I16:i16,I24:cpal::I24,I32:i32,I64:i64,U8:u8,U16:u16,U24:cpal::U24,U32:u32,U64:u64)?;
+    let build_and_play = |config: StreamConfig| {
+        macro_rules! dispatch {
+            ($($variant:ident:$ty:ty),*)=>{match spec.sample_format(){
+                $(SampleFormat::$variant=>open::<$ty>(&device,config,input,queue.clone(),stop.clone(),feedback.clone()),)*
+                other=>bail!("{}: {other}", tr("format"))
+            }}
+        }
+        dispatch!(F32:f32,F64:f64,I8:i8,I16:i16,I24:cpal::I24,I32:i32,I64:i64,U8:u8,U16:u16,U24:cpal::U24,U32:u32,U64:u64)
+    };
+    let configs = buffer_candidates(rate, *spec.buffer_size())
+        .into_iter()
+        .map(|buffer_size| StreamConfig {
+            buffer_size,
+            ..config
+        });
+    let stream = try_in_order(configs, build_and_play, tr("audio"))?;
     Ok((stream, queue, rate))
 }
+
 pub struct Monitor {
     _stream: Option<Stream>,
     queue: Queue,
@@ -173,4 +211,43 @@ fn feedback_is_consumed_once() {
     assert_eq!(feedback.take_error(), None);
     assert_eq!(feedback.take_level(), 0.25);
     assert_eq!(feedback.take_level(), 0.);
+}
+
+#[test]
+fn buffer_ladder_prefers_ten_ms_then_distinct_endpoints_then_default() {
+    use BufferSize::{Default, Fixed};
+    use SupportedBufferSize::{Range, Unknown};
+    let sizes = |min, max| buffer_candidates(48000, Range { min, max });
+    assert_eq!(
+        sizes(128, 1024),
+        [Fixed(480), Fixed(1024), Fixed(128), Default]
+    );
+    assert_eq!(sizes(512, 1024), [Fixed(512), Fixed(1024), Default]);
+    assert_eq!(sizes(64, 256), [Fixed(256), Fixed(64), Default]);
+    assert_eq!(sizes(1024, 1024), [Fixed(1024), Default]);
+    assert_eq!(buffer_candidates(48000, Unknown), [Default]);
+}
+
+#[test]
+fn retries_stop_at_first_success_or_return_last_error() {
+    let mut attempts = Vec::new();
+    let result = try_in_order(
+        1..=3,
+        |n| {
+            attempts.push(n);
+            if n == 1 {
+                bail!("busy");
+            }
+            Ok(n)
+        },
+        "empty",
+    );
+    assert_eq!(result.unwrap(), 2);
+    assert_eq!(attempts, [1, 2]);
+    let failed = try_in_order(
+        ["busy", "unavailable"],
+        |message| -> Result<()> { bail!(message) },
+        "empty",
+    );
+    assert_eq!(failed.unwrap_err().to_string(), "unavailable");
 }
