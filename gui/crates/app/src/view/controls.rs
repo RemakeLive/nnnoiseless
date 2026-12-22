@@ -3,7 +3,7 @@
 use super::send;
 use crate::shell::Message;
 use gui_core::{
-    ChannelLink, Device, Event, Model, Monitor, Param, Session, Task, EQ_BANDS, EQ_LIMIT_DB,
+    Cable, ChannelLink, Device, Event, Model, Monitor, Param, Session, Task, EQ_BANDS, EQ_LIMIT_DB,
     STREAM_RATE,
 };
 use gui_tokens::space;
@@ -40,7 +40,7 @@ fn knob<'a>(session: &Session, param: Param, label: &'a str) -> Knob<'a> {
     }
 }
 
-fn switch<'a>(on: bool, enabled: bool, event: fn(bool) -> Event) -> Element<'a, Message> {
+pub fn switch<'a>(on: bool, enabled: bool, event: impl Fn(bool) -> Event) -> Element<'a, Message> {
     segmented(
         [("ON", true), ("OFF", false)].map(|(label, value)| Segment {
             label,
@@ -201,19 +201,7 @@ pub fn audio(session: &Session) -> Container<'_, Message> {
     // The output gain is already part of the result.
     let output = output.map(|o| o.peak_db);
 
-    let monitor = segmented(
-        [
-            ("OFF", Monitor::Off),
-            ("INPUT", Monitor::Input),
-            ("OUTPUT", Monitor::Output),
-        ]
-        .map(|(label, value)| Segment {
-            label,
-            selected: session.monitor() == value,
-            on_press: send(true, Event::SetMonitor(value)),
-        }),
-    );
-    let controls = row![label("LISTEN"), monitor]
+    let controls = row![label("LISTEN"), monitor(session)]
         .spacing(space::S)
         .align_y(Center);
     let content = column![
@@ -224,25 +212,57 @@ pub fn audio(session: &Session) -> Container<'_, Message> {
     section("5  LEVELS", controls, content)
 }
 
-/// Microphone and playback device, for the header.
+pub fn monitor(session: &Session) -> Element<'_, Message> {
+    segmented(
+        [
+            ("OFF", Monitor::Off),
+            ("INPUT", Monitor::Input),
+            ("OUTPUT", Monitor::Output),
+        ]
+        .map(|(label, value)| Segment {
+            label,
+            selected: session.monitor() == value,
+            on_press: send(true, Event::SetMonitor(value)),
+        }),
+    )
+}
+
+/// Width of a device list.
+const DEVICE: f32 = 250.0;
+
+/// A device list, or only its value while a stream holds the device.
+fn device<'a>(
+    session: &Session,
+    list: &[Device],
+    current: &Device,
+    event: fn(Device) -> Event,
+) -> Element<'a, Message> {
+    if session.is_live() {
+        return select_locked(current, DEVICE);
+    }
+    select(list, Some(current.clone()), DEVICE, move |d| {
+        Message::Session(event(d))
+    })
+}
+
+pub fn output_device(session: &Session) -> Element<'_, Message> {
+    let list = &session.devices().outputs;
+    device(session, list, session.output(), Event::SetOutput)
+}
+
+/// Sound devices and virtual cables, for the header.
 pub fn devices(session: &Session) -> Element<'_, Message> {
-    const WIDTH: f32 = 270.0;
-    let choice = |list, current: &Device, event: fn(Device) -> Event| {
-        if session.is_live() {
-            // The stream holds its devices until it stops.
-            return select_locked(current, WIDTH);
-        }
-        select(list, Some(current.clone()), WIDTH, move |d| {
-            Message::Session(event(d))
-        })
-    };
-    let list = session.devices();
+    let list = &session.devices().inputs;
+    let input = device(session, list, session.input(), Event::SetInput);
     let refresh = (!session.is_live()).then_some(Message::RefreshDevices);
-    let input = choice(&list.inputs, session.input(), Event::SetInput);
-    let output = choice(&list.outputs, session.output(), Event::SetOutput);
+    let connected = [Cable::Microphone, Cable::Speaker]
+        .iter()
+        .any(|&cable| session.is_connected(cable));
+    let cables = icon_button(Icon::Cable, Some(Message::ShowCables(true)));
     row![
-        field(input, "MICROPHONE"),
-        field(output, "LISTEN ON"),
+        field(input, "INPUT FROM"),
+        field(output_device(session), "LISTEN ON"),
+        field(cables, if connected { "CABLES ON" } else { "CABLES" }),
         field(icon_button(Icon::Refresh, refresh), "RESCAN"),
     ]
     .spacing(space::M)

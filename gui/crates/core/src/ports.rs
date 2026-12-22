@@ -144,18 +144,66 @@ impl Devices {
     }
 }
 
+/// What to play after a block.
+#[derive(Clone, Debug, Default)]
+pub struct Playback {
+    /// For the listening device. Empty when nobody listens.
+    pub listen: Vec<f32>,
+    /// For the endpoint in `cable_to`.
+    pub cable: Vec<f32>,
+    /// The virtual cable to feed, if one is connected.
+    pub cable_to: Option<Device>,
+}
+
 /// Called with new microphone samples, possibly none, and whether any were lost before
-/// them. Fills the second argument with what to play, if anything.
+/// them. The buffers of the second argument arrive empty.
 pub type OnBlock<'a> =
-    &'a mut dyn FnMut(&[f32], &mut Vec<f32>, bool) -> Result<ControlFlow<()>, Error>;
+    &'a mut dyn FnMut(&[f32], &mut Playback, bool) -> Result<ControlFlow<()>, Error>;
 
 /// Moves audio between the sound card and the application, in mono at [`STREAM_RATE`].
 pub trait LiveHost: Send + Sync {
     fn devices(&self) -> Result<Devices, Error>;
 
     /// Captures until `on_block` breaks. It is called regularly even without new audio.
-    /// The output device is opened only once there is something to play.
+    /// Outputs are opened only once there is something to play on them.
     fn capture(&self, input: &Device, output: &Device, on_block: OnBlock<'_>) -> Result<(), Error>;
+}
+
+/// A virtual device that connects this application with others.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cable {
+    /// Other applications record the processed signal from it.
+    Microphone,
+    /// Other applications play into it, and that becomes the input.
+    Speaker,
+}
+
+/// The virtual cables that exist, as the endpoints this application uses.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Cables {
+    /// The sound server, for display.
+    pub server: String,
+    /// Where to play what [`Cable::Microphone`] delivers.
+    pub microphone: Option<Device>,
+    /// Where to capture what was played into [`Cable::Speaker`].
+    pub speaker: Option<Device>,
+}
+
+impl Cables {
+    pub fn get(&self, cable: Cable) -> Option<&Device> {
+        match cable {
+            Cable::Microphone => self.microphone.as_ref(),
+            Cable::Speaker => self.speaker.as_ref(),
+        }
+    }
+}
+
+/// Creates and removes virtual cables in the sound server.
+pub trait CableHost: Send + Sync {
+    fn cables(&self) -> Result<Cables, Error>;
+
+    /// Creates or removes one cable. Does nothing if it is already so.
+    fn switch(&self, cable: Cable, on: bool) -> Result<Cables, Error>;
 }
 
 /// The adapters an application runs with.
@@ -164,6 +212,7 @@ pub struct Ports {
     pub denoiser: Arc<dyn Denoiser>,
     pub store: Arc<dyn AudioStore>,
     pub host: Arc<dyn LiveHost>,
+    pub cables: Arc<dyn CableHost>,
 }
 
 /// Applies input gain and equalizer to a whole file.

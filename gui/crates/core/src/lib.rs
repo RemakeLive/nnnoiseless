@@ -14,8 +14,8 @@ pub use audio::{Audio, Overview, Track, OVERVIEW_COLUMNS};
 pub use eq::{EqSettings, Equalizer, EQ_BANDS, EQ_LIMIT_DB};
 pub use live::{LiveConfig, LiveControl, LiveFrame, Monitor, SECONDS_PER_COLUMN};
 pub use ports::{
-    AudioStore, DenoiseStream, Denoiser, Device, Devices, Error, LiveHost, Model, ModelId, OnBlock,
-    Ports, Progress, STREAM_RATE,
+    AudioStore, Cable, CableHost, Cables, DenoiseStream, Denoiser, Device, Devices, Error,
+    LiveHost, Model, ModelId, OnBlock, Playback, Ports, Progress, STREAM_RATE,
 };
 pub use session::{run, Busy, Effect, Event, Job, JobEvent, JobId, Scope, Session, Task};
 pub use settings::{ChannelLink, Param, Settings, Spec};

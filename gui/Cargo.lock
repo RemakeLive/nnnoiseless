@@ -1242,6 +1242,7 @@ dependencies = [
  "gui-core",
  "hound",
  "nnnoiseless",
+ "pulseaudio",
  "rtrb",
 ]
 

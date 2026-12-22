@@ -3,9 +3,8 @@
 use gui_core::*;
 use std::{
     cell::Cell,
-    ops::ControlFlow,
     path::Path,
-    sync::{mpsc, Arc},
+    sync::{mpsc, Arc, Mutex},
 };
 
 const HALF: ModelId = ModelId::BuiltIn("half");
@@ -13,7 +12,11 @@ const MUTE: ModelId = ModelId::BuiltIn("mute");
 const DELAY: usize = 700;
 
 /// Scales the signal: by one half, or to silence.
-struct Fake;
+#[derive(Default)]
+struct Fake {
+    /// The cable and how many samples it got, per block.
+    sent: Mutex<Vec<Option<(Device, usize)>>>,
+}
 
 struct Scale {
     factor: f32,
@@ -103,27 +106,54 @@ impl LiveHost for Fake {
         Ok(Devices::default())
     }
     /// Sends blocks of an odd size, like real hardware.
-    fn capture(
-        &self,
-        _: &Device,
-        _: &Device,
-        on_block: &mut dyn FnMut(&[f32], &mut Vec<f32>, bool) -> Result<ControlFlow<()>, Error>,
-    ) -> Result<(), Error> {
-        while on_block(&[0.4; 441], &mut Vec::new(), false)?.is_continue() {}
-        Ok(())
+    fn capture(&self, _: &Device, _: &Device, on_block: OnBlock<'_>) -> Result<(), Error> {
+        loop {
+            let mut play = Playback::default();
+            let flow = on_block(&[0.4; 441], &mut play, false)?;
+            let sent = play.cable_to.map(|to| (to, play.cable.len()));
+            self.sent.lock().unwrap().push(sent);
+            if flow.is_break() {
+                return Ok(());
+            }
+        }
+    }
+}
+
+impl CableHost for Fake {
+    fn cables(&self) -> Result<Cables, Error> {
+        Ok(cables(false, false))
+    }
+    fn switch(&self, _: Cable, _: bool) -> Result<Cables, Error> {
+        self.cables()
+    }
+}
+
+fn device(id: &str) -> Device {
+    Device {
+        id: Some(id.into()),
+        name: id.into(),
+    }
+}
+
+fn cables(microphone: bool, speaker: bool) -> Cables {
+    Cables {
+        server: "test".into(),
+        microphone: microphone.then(|| device("feed")),
+        speaker: speaker.then(|| device("speaker")),
     }
 }
 
 fn ports() -> Ports {
     Ports {
-        denoiser: Arc::new(Fake),
-        store: Arc::new(Fake),
-        host: Arc::new(Fake),
+        denoiser: Arc::new(Fake::default()),
+        store: Arc::new(Fake::default()),
+        host: Arc::new(Fake::default()),
+        cables: Arc::new(Fake::default()),
     }
 }
 
 fn session() -> Session {
-    Session::new(Fake.models())
+    Session::new(Fake::default().models())
 }
 
 /// Runs an event and its job to completion.
@@ -308,4 +338,83 @@ fn stopping_live_waits_for_the_take() {
         effect,
         Some(Effect::Control(LiveControl::Monitor(Monitor::Output)))
     ));
+}
+
+#[test]
+fn cables_are_switched_one_at_a_time_and_kept_while_live() {
+    let mut s = session();
+    // Until the sound server answers there is nothing to switch.
+    assert!(!s.can_switch(Cable::Microphone));
+    s.handle(Event::Cables(Ok(cables(false, false))));
+    assert!(matches!(
+        s.handle(Event::SwitchCable(Cable::Microphone, true)),
+        Some(Effect::SwitchCable(Cable::Microphone, true))
+    ));
+    assert!(s.handle(Event::SwitchCable(Cable::Speaker, true)).is_none());
+    s.handle(Event::Cables(Err(Error::Io("refused".into()))));
+    assert_eq!(s.cable_error(), Some("refused"));
+    assert!(s.can_switch(Cable::Microphone));
+
+    s.handle(Event::Cables(Ok(cables(true, false))));
+    assert!(s.is_connected(Cable::Microphone));
+    s.handle(Event::StartLive);
+    assert!(!s.can_switch(Cable::Microphone));
+    assert!(s.can_switch(Cable::Speaker));
+}
+
+#[test]
+fn the_virtual_speaker_replaces_the_microphone_and_is_heard() {
+    let mut s = session();
+    s.handle(Event::SetInput(device("usb")));
+    s.handle(Event::ConnectCable(Cable::Speaker, true));
+    assert_eq!(s.input(), &device("usb"));
+
+    s.handle(Event::Cables(Ok(cables(false, true))));
+    s.handle(Event::ConnectCable(Cable::Speaker, true));
+    assert_eq!(s.input(), &device("speaker"));
+    assert_eq!(s.monitor(), Monitor::Output);
+
+    // Without the cable the microphone returns, and nothing plays next to it.
+    s.handle(Event::Cables(Ok(cables(false, false))));
+    assert_eq!(s.input(), &device("usb"));
+    assert_eq!(s.monitor(), Monitor::Off);
+}
+
+#[test]
+fn a_live_run_feeds_the_virtual_microphone_as_soon_as_it_exists() {
+    let mut s = session();
+    let effect = s.handle(Event::StartLive).unwrap();
+    let Some(Effect::Control(created)) = s.handle(Event::Cables(Ok(cables(true, false)))) else {
+        panic!("the running job was not told")
+    };
+    let Some(Effect::Control(disconnected)) =
+        s.handle(Event::ConnectCable(Cable::Microphone, false))
+    else {
+        panic!("the running job was not told")
+    };
+
+    let host = Arc::new(Fake::default());
+    let ports = Ports {
+        host: host.clone(),
+        ..ports()
+    };
+    let (sender, control) = mpsc::channel();
+    let mut controls = vec![disconnected, created];
+    run(
+        effect,
+        &ports,
+        Job {
+            emit: &mut |_| {
+                if let Some(control) = controls.pop() {
+                    sender.send(control).unwrap();
+                }
+            },
+            cancelled: &|| host.sent.lock().unwrap().len() >= 20,
+            control: &control,
+        },
+    );
+    let sent = host.sent.lock().unwrap();
+    assert_eq!(sent.first(), Some(&None));
+    assert!(sent.contains(&Some((device("feed"), 441))));
+    assert_eq!(sent.last(), Some(&None));
 }

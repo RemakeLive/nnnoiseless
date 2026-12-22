@@ -1,6 +1,6 @@
 use super::*;
 use gui_core::{
-    Audio, AudioStore, DenoiseStream, Denoiser, Device, Devices, LiveFrame, LiveHost, Model,
+    Audio, AudioStore, Cable, DenoiseStream, Denoiser, Device, Devices, LiveFrame, LiveHost, Model,
     ModelId, OnBlock, Param, Progress, Settings, Track,
 };
 use iced_test::Simulator;
@@ -58,11 +58,33 @@ impl LiveHost for Fake {
     }
 }
 
+impl CableHost for Fake {
+    fn cables(&self) -> Result<Cables, Error> {
+        unused()
+    }
+    fn switch(&self, _: Cable, _: bool) -> Result<Cables, Error> {
+        unused()
+    }
+}
+
+fn cables(microphone: bool, speaker: bool) -> Cables {
+    let device = |name: &str| Device {
+        id: Some(name.into()),
+        name: name.into(),
+    };
+    Cables {
+        server: "PulseAudio (on PipeWire 1.6.11)".into(),
+        microphone: microphone.then(|| device("NNNoiseless Microphone")),
+        speaker: speaker.then(|| device("NNNoiseless Speaker")),
+    }
+}
+
 fn shell() -> Shell {
     let ports = Ports {
         denoiser: Arc::new(Fake),
         store: Arc::new(Fake),
         host: Arc::new(Fake),
+        cables: Arc::new(Fake),
     };
     Shell::boot(ports, None).0
 }
@@ -132,6 +154,32 @@ fn buttons_send_their_events_only_when_available() {
     ));
 }
 
+#[test]
+fn the_cable_dialog_covers_the_screen_and_switches_cables() {
+    let mut shell = shell();
+    let _ = shell.update(Message::ShowCables(true));
+    shell.send(Event::Cables(Ok(cables(false, false))));
+
+    // A click outside only closes the dialog, whatever is below.
+    assert!(matches!(
+        click(&shell, "RESET")[..],
+        [Message::ShowCables(false)]
+    ));
+
+    // The first segment after the caption turns the virtual microphone on.
+    let mut ui = ui(&shell);
+    let caption = ui.find("CABLE").unwrap().bounds();
+    ui.point_at((caption.x + caption.width + 25.0, caption.center_y()));
+    let _ = ui.simulate(iced_test::simulator::click());
+    assert!(matches!(
+        ui.into_messages().collect::<Vec<_>>()[..],
+        [Message::Session(Event::SwitchCable(
+            Cable::Microphone,
+            true
+        ))]
+    ));
+}
+
 // Set `GUI_SNAPSHOT_DIR` to an empty directory to write one PNG per state. They are
 // separate tests so that they render in parallel.
 
@@ -189,4 +237,12 @@ fn renders_live() {
         shell.send(Event::Job(id, JobEvent::Live(frame)));
     }
     capture(&shell, "live");
+}
+
+#[test]
+fn renders_the_cable_dialog() {
+    let mut shell = shell();
+    let _ = shell.update(Message::ShowCables(true));
+    shell.send(Event::Cables(Ok(cables(true, false))));
+    capture(&shell, "cables");
 }

@@ -1,8 +1,8 @@
 //! The application state machine. [`Session::handle`] is pure; [`run`] performs effects.
 
 use crate::{
-    live, ports::prepare, Audio, ChannelLink, Device, Devices, Error, LiveConfig, LiveControl,
-    LiveFrame, Model, ModelId, Monitor, Overview, Param, Ports, Settings, Track,
+    live, ports::prepare, Audio, Cable, Cables, ChannelLink, Device, Devices, Error, LiveConfig,
+    LiveControl, LiveFrame, Model, ModelId, Monitor, Overview, Param, Ports, Settings, Track,
 };
 use std::{
     ops::ControlFlow,
@@ -57,6 +57,13 @@ pub enum Event {
     SetInput(Device),
     SetOutput(Device),
     Devices(Result<Devices, Error>),
+    /// Creates or removes a virtual cable.
+    SwitchCable(Cable, bool),
+    /// Sends the output to the virtual microphone, or takes the input from the
+    /// virtual speaker.
+    ConnectCable(Cable, bool),
+    /// The answer to [`Effect::SwitchCable`], or a fresh look at the cables.
+    Cables(Result<Cables, Error>),
     Job(JobId, JobEvent),
 }
 
@@ -77,8 +84,8 @@ pub enum JobEvent {
     Failed(Error),
 }
 
-/// Work for the shell. All but the last two run off the UI thread and report back
-/// through [`Event::Job`].
+/// Work for the shell. The jobs run off the UI thread and report back through
+/// [`Event::Job`].
 #[derive(Clone, Debug)]
 pub enum Effect {
     Load(JobId, PathBuf),
@@ -90,6 +97,9 @@ pub enum Effect {
     Stop,
     /// Send to the [`Job::control`] of the current job.
     Control(LiveControl),
+    /// Ask the [`CableHost`](crate::CableHost), off the UI thread, and answer with
+    /// [`Event::Cables`]. This can happen during a job.
+    SwitchCable(Cable, bool),
 }
 
 impl Effect {
@@ -101,7 +111,7 @@ impl Effect {
             | Self::Save(id, ..)
             | Self::Inspect(id, _)
             | Self::Live(id, _) => Some(*id),
-            Self::Stop | Self::Control(_) => None,
+            Self::Stop | Self::Control(_) | Self::SwitchCable(..) => None,
         }
     }
 }
@@ -129,6 +139,13 @@ pub struct Session {
     devices: Devices,
     input: Device,
     output: Device,
+    cables: Cables,
+    /// Whether to use each cable while it exists.
+    send_to_microphone: bool,
+    take_from_speaker: bool,
+    /// Whether a cable is being created or removed.
+    switching: bool,
+    cable_error: Option<String>,
     busy: Option<Busy>,
     notice: Option<String>,
     last_id: JobId,
@@ -167,6 +184,11 @@ impl Session {
             devices: Devices::default().with_default(),
             input: Device::default(),
             output: Device::default(),
+            cables: Cables::default(),
+            send_to_microphone: true,
+            take_from_speaker: false,
+            switching: false,
+            cable_error: None,
             busy: None,
             notice: None,
             last_id: 0,
@@ -216,12 +238,52 @@ impl Session {
         &self.devices
     }
 
+    /// Where the signal comes from: the virtual speaker, or the chosen microphone.
     pub fn input(&self) -> &Device {
-        &self.input
+        match &self.cables.speaker {
+            Some(speaker) if self.take_from_speaker => speaker,
+            _ => &self.input,
+        }
     }
 
     pub fn output(&self) -> &Device {
         &self.output
+    }
+
+    pub fn cables(&self) -> &Cables {
+        &self.cables
+    }
+
+    /// Why the last cable operation failed.
+    pub fn cable_error(&self) -> Option<&str> {
+        self.cable_error.as_deref()
+    }
+
+    /// Whether a cable exists and is in use.
+    pub fn is_connected(&self, cable: Cable) -> bool {
+        self.cables.get(cable).is_some()
+            && match cable {
+                Cable::Microphone => self.send_to_microphone,
+                Cable::Speaker => self.take_from_speaker,
+            }
+    }
+
+    /// Whether a cable can be created or removed. A live run may be using it, so then
+    /// it can only be created.
+    pub fn can_switch(&self, cable: Cable) -> bool {
+        let ready = !self.switching && !self.cables.server.is_empty();
+        ready && !(self.is_live() && self.cables.get(cable).is_some())
+    }
+
+    /// Whether a cable can be connected or disconnected. The input is fixed while live.
+    pub fn can_connect(&self, cable: Cable) -> bool {
+        self.cables.get(cable).is_some() && !(self.is_live() && cable == Cable::Speaker)
+    }
+
+    /// Where a live run sends its output for other applications.
+    fn cable_output(&self) -> Option<Device> {
+        let connected = self.is_connected(Cable::Microphone);
+        self.cables.microphone.clone().filter(|_| connected)
     }
 
     pub fn busy(&self) -> Option<&Busy> {
@@ -268,12 +330,16 @@ impl Session {
     /// Applies an event and returns the work it requires, if any.
     pub fn handle(&mut self, event: Event) -> Option<Effect> {
         let before = self.is_live().then(|| self.settings.clone());
+        let cable = self.cable_output();
         let effect = self.apply(event);
         match before {
             // A running stream follows every change to the settings.
             Some(before) if effect.is_none() && self.is_live() && before != self.settings => Some(
                 Effect::Control(LiveControl::Settings(Box::new(self.settings.clone()))),
             ),
+            Some(_) if effect.is_none() && self.is_live() && cable != self.cable_output() => {
+                Some(Effect::Control(LiveControl::Cable(self.cable_output())))
+            }
             _ => effect,
         }
     }
@@ -305,9 +371,10 @@ impl Session {
                     dropped: false,
                 });
                 let config = LiveConfig {
-                    input: self.input.clone(),
+                    input: self.input().clone(),
                     output: self.output.clone(),
                     monitor: self.monitor,
+                    cable: self.cable_output(),
                     settings: self.settings.clone(),
                 };
                 return Some(Effect::Live(self.start(Task::Live), config));
@@ -363,11 +430,16 @@ impl Session {
                 }
             }
             // Devices are fixed while a stream is open.
-            Event::SetInput(device) if !self.is_live() => self.input = device,
+            Event::SetInput(device) if !self.is_live() => {
+                self.input = device;
+                self.take_from_speaker(false);
+            }
             Event::SetOutput(device) if !self.is_live() => self.output = device,
             Event::SetInput(_) | Event::SetOutput(_) => {}
             Event::Devices(Ok(devices)) => {
-                let missing = |list: &[Device], d: &Device| d.id.is_some() && !list.contains(d);
+                let missing = |list: &[Device], d: &Device| {
+                    d.id.is_some() && !list.iter().any(|other| other.id == d.id)
+                };
                 if !self.is_live() {
                     if missing(&devices.inputs, &self.input) {
                         self.input = Device::default();
@@ -379,9 +451,42 @@ impl Session {
                 self.devices = devices.with_default();
             }
             Event::Devices(Err(error)) => self.notice = Some(error.to_string()),
+            Event::SwitchCable(cable, on) if self.can_switch(cable) => {
+                self.switching = true;
+                self.cable_error = None;
+                return Some(Effect::SwitchCable(cable, on));
+            }
+            Event::ConnectCable(cable, on) if self.can_connect(cable) => match cable {
+                Cable::Microphone => self.send_to_microphone = on,
+                Cable::Speaker => self.take_from_speaker(on),
+            },
+            Event::SwitchCable(..) | Event::ConnectCable(..) => {}
+            Event::Cables(cables) => {
+                self.switching = false;
+                match cables {
+                    Ok(cables) => {
+                        self.cables = cables;
+                        self.cable_error = None;
+                        if self.cables.speaker.is_none() {
+                            self.take_from_speaker(false);
+                        }
+                    }
+                    Err(error) => self.cable_error = Some(error.to_string()),
+                }
+            }
             Event::Job(id, event) => self.job(id, event),
         }
         None
+    }
+
+    /// Sound that goes into the virtual speaker is heard only through this application,
+    /// so listening follows. It also must not stay on for a microphone, which could
+    /// feed back.
+    fn take_from_speaker(&mut self, on: bool) {
+        if self.take_from_speaker != on {
+            self.take_from_speaker = on;
+            self.monitor = if on { Monitor::Output } else { Monitor::Off };
+        }
     }
 
     fn job(&mut self, id: JobId, event: JobEvent) {
@@ -459,7 +564,7 @@ pub fn run(effect: Effect, ports: &Ports, mut job: Job<'_>) {
         Effect::Inspect(_, path) => ports.denoiser.inspect(&path).map(JobEvent::Inspected),
         Effect::Denoise(_, audio, settings) => denoise(&audio, &settings, ports, &mut job),
         Effect::Live(_, config) => live::live(config, ports, &mut job),
-        Effect::Stop | Effect::Control(_) => return,
+        Effect::Stop | Effect::Control(_) | Effect::SwitchCable(..) => return,
     };
     (job.emit)(outcome.unwrap_or_else(JobEvent::Failed));
 }

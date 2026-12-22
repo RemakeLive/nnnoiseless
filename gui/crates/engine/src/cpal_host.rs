@@ -3,12 +3,13 @@
 //! The audio callbacks only move samples through lock-free rings. Everything else runs on
 //! the thread that called [`LiveHost::capture`].
 
+use crate::cables::is_cable;
 use cpal::{
     traits::{DeviceTrait, HostTrait, StreamTrait},
     BufferSize, ErrorKind, FromSample, SampleFormat, SizedSample, StreamConfig,
     SupportedBufferSize, SupportedStreamConfig, SupportedStreamConfigRange,
 };
-use gui_core::{Device, Devices, Error, LiveHost, OnBlock, STREAM_RATE};
+use gui_core::{Device, Devices, Error, LiveHost, OnBlock, Playback, STREAM_RATE};
 use nnnoiseless::Resampler;
 use rtrb::{Consumer, Producer, RingBuffer};
 use std::{
@@ -105,6 +106,13 @@ fn low_latency(config: &SupportedStreamConfig) -> StreamConfig {
 }
 
 fn find(device: &Device, default: Option<cpal::Device>, what: &str) -> Result<cpal::Device, Error> {
+    let id = |d: &cpal::Device| d.id().map(|id| id.to_string()).unwrap_or_default();
+    if device.id.is_none() && default.as_ref().is_some_and(|d| is_cable(&id(d))) {
+        // Following it would send our own output back to us.
+        return Err(Error::Invalid(format!(
+            "{what}: the system default is a virtual cable. Choose a real device"
+        )));
+    }
     match &device.id {
         None => default,
         Some(id) => id
@@ -113,6 +121,25 @@ fn find(device: &Device, default: Option<cpal::Device>, what: &str) -> Result<cp
             .and_then(|id| cpal::default_host().device_by_id(&id)),
     }
     .ok_or_else(|| Error::Io(format!("{what} \"{}\" is not available", device.name)))
+}
+
+/// Plays on `to`, which is opened the first time there is something to play.
+fn play_on(
+    sink: &mut Option<Output>,
+    to: &Device,
+    samples: &[f32],
+    errors: &mpsc::Sender<Error>,
+) -> Result<(), Error> {
+    if samples.is_empty() {
+        return Ok(());
+    }
+    if sink.is_none() {
+        *sink = Some(Output::open(to, errors.clone())?);
+    }
+    if let Some(sink) = sink {
+        sink.write(samples);
+    }
+    Ok(())
 }
 
 /// Forwards only the errors that end a stream.
@@ -300,6 +327,8 @@ fn list(devices: impl Iterator<Item = cpal::Device>) -> Vec<Device> {
                 name: d.to_string(),
             })
         })
+        // They have their own controls, and a wrong pick would feed back.
+        .filter(|d| !d.id.as_deref().is_some_and(is_cable))
         .collect()
 }
 
@@ -316,26 +345,24 @@ impl LiveHost for CpalHost {
     fn capture(&self, input: &Device, output: &Device, on_block: OnBlock<'_>) -> Result<(), Error> {
         let (sender, errors) = mpsc::channel();
         let mut source = Input::open(input, sender.clone())?;
-        let mut sink = None;
-        let (mut block, mut play) = (Vec::new(), Vec::new());
+        let (mut listen, mut cable) = (None, None);
+        let (mut block, mut play) = (Vec::new(), Playback::default());
         loop {
             if let Ok(error) = errors.try_recv() {
                 return Err(error);
             }
             block.clear();
-            play.clear();
+            play.listen.clear();
+            play.cable.clear();
             source.read(&mut block);
             let lost = source.lost.swap(false, Ordering::Relaxed);
             if on_block(&block, &mut play, lost)?.is_break() {
                 return Ok(());
             }
-            if !play.is_empty() {
-                if sink.is_none() {
-                    sink = Some(Output::open(output, sender.clone())?);
-                }
-                if let Some(sink) = &mut sink {
-                    sink.write(&play);
-                }
+            play_on(&mut listen, output, &play.listen, &sender)?;
+            match &play.cable_to {
+                Some(to) => play_on(&mut cable, to, &play.cable, &sender)?,
+                None => cable = None,
             }
             if block.is_empty() {
                 std::thread::sleep(POLL);

@@ -1,8 +1,8 @@
 //! The live chain: input gain, equalizer, model and output gain, one block at a time.
 
 use crate::{
-    Audio, DenoiseStream, Denoiser, Device, Equalizer, Error, Job, JobEvent, Param, Ports,
-    Settings, Track, STREAM_RATE,
+    Audio, DenoiseStream, Denoiser, Device, Equalizer, Error, Job, JobEvent, Param, Playback,
+    Ports, Settings, Track, STREAM_RATE,
 };
 use std::{ops::ControlFlow, time::Instant};
 
@@ -27,6 +27,8 @@ pub struct LiveConfig {
     pub input: Device,
     pub output: Device,
     pub monitor: Monitor,
+    /// The virtual cable that receives the output.
+    pub cable: Option<Device>,
     pub settings: Settings,
 }
 
@@ -35,6 +37,7 @@ pub struct LiveConfig {
 pub enum LiveControl {
     Settings(Box<Settings>),
     Monitor(Monitor),
+    Cable(Option<Device>),
 }
 
 /// One column of the display. Input and output cover the same instant.
@@ -165,11 +168,12 @@ pub(crate) fn live(
 ) -> Result<JobEvent, Error> {
     let mut chain = Chain::new(&*ports.denoiser, config.settings)?;
     let mut monitor = config.monitor;
+    let mut cable = config.cable;
     let mut recorder = Recorder::default();
     let mut load = 0.0;
     let mut dropped = false;
 
-    let mut on_block = |raw: &[f32], play: &mut Vec<f32>, lost: bool| {
+    let mut on_block = |raw: &[f32], play: &mut Playback, lost: bool| {
         let start = recorder.output.len();
         dropped |= lost;
         // Moving a knob queues many settings. Only the newest matters.
@@ -178,6 +182,7 @@ pub(crate) fn live(
             match control {
                 LiveControl::Settings(s) => settings = Some(*s),
                 LiveControl::Monitor(m) => monitor = m,
+                LiveControl::Cable(c) => cable = c,
             }
         }
         if let Some(settings) = settings {
@@ -192,9 +197,13 @@ pub(crate) fn live(
         }
         match monitor {
             Monitor::Off => {}
-            Monitor::Input => play.extend_from_slice(raw),
-            Monitor::Output => play.extend_from_slice(&recorder.output[start..]),
+            Monitor::Input => play.listen.extend_from_slice(raw),
+            Monitor::Output => play.listen.extend_from_slice(&recorder.output[start..]),
         }
+        if cable.is_some() {
+            play.cable.extend_from_slice(&recorder.output[start..]);
+        }
+        play.cable_to.clone_from(&cable);
         let speech = chain.stream.speech();
         let latency = chain.stream.latency_samples();
         recorder.columns(|input, output| {

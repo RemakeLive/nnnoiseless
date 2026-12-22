@@ -1,5 +1,6 @@
 //! The screen. Maps session state to components, and component values to events.
 
+mod cables;
 mod controls;
 mod stage;
 
@@ -12,8 +13,8 @@ use iced::{
     Center, Element, Fill, FillPortion,
 };
 
-pub fn root(session: &Session) -> Element<'_, Message> {
-    column![
+pub fn root(session: &Session, cables_open: bool) -> Element<'_, Message> {
+    let screen = column![
         header(session),
         stage::view(session),
         row![
@@ -31,8 +32,12 @@ pub fn root(session: &Session) -> Element<'_, Message> {
         .spacing(space::L),
     ]
     .spacing(space::L)
-    .padding([space::L, space::XL])
-    .into()
+    .padding([space::L, space::XL]);
+    if cables_open {
+        cables::dialog(session, screen)
+    } else {
+        screen.into()
+    }
 }
 
 /// A message that is sent only when the action is available.

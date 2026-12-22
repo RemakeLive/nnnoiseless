@@ -1,10 +1,13 @@
 //! Connects the pure session to iced: threads, file dialogs and messages.
 
 use crate::view;
-use gui_core::{run, Effect, Error, Event, Job, JobEvent, JobId, LiveControl, Ports, Session};
+use gui_core::{
+    run, CableHost, Cables, Effect, Error, Event, Job, JobEvent, JobId, LiveControl, Ports, Session,
+};
 use iced::{
     futures::channel::{mpsc as stream, oneshot},
-    Element, Task,
+    keyboard::{self, key::Named, Key},
+    Element, Subscription, Task,
 };
 use std::{
     panic::{catch_unwind, AssertUnwindSafe},
@@ -22,6 +25,10 @@ pub enum Message {
     PickOutput,
     PickModel,
     RefreshDevices,
+    /// Opens or closes the dialog for virtual cables.
+    ShowCables(bool),
+    /// Virtual cables were created or removed, so the devices changed too.
+    CablesSwitched(Result<Cables, Error>),
     /// A dialog closed without a choice.
     Dismissed,
 }
@@ -33,6 +40,7 @@ pub struct Shell {
     cancel: Arc<AtomicBool>,
     /// Reaches the current job, if it is live.
     control: Option<mpsc::Sender<LiveControl>>,
+    cables_open: bool,
 }
 
 impl Drop for Shell {
@@ -49,8 +57,9 @@ impl Shell {
             ports,
             cancel: Arc::default(),
             control: None,
+            cables_open: false,
         };
-        let devices = shell.list_devices();
+        let devices = Task::batch([shell.list_devices(), shell.list_cables()]);
         let load = input.map_or(Task::none(), |path| {
             shell.update(Message::Session(Event::Load(path)))
         });
@@ -58,7 +67,20 @@ impl Shell {
     }
 
     pub fn view(&self) -> Element<'_, Message> {
-        view::root(&self.session)
+        view::root(&self.session, self.cables_open)
+    }
+
+    pub fn subscription(&self) -> Subscription<Message> {
+        if !self.cables_open {
+            return Subscription::none();
+        }
+        keyboard::listen().filter_map(|event| match event {
+            keyboard::Event::KeyPressed {
+                key: Key::Named(Named::Escape),
+                ..
+            } => Some(Message::ShowCables(false)),
+            _ => None,
+        })
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
@@ -90,20 +112,45 @@ impl Shell {
                     |file| picked(file, Event::Save),
                 )
             }
-            Message::RefreshDevices => self.list_devices(),
+            Message::RefreshDevices => Task::batch([self.list_devices(), self.list_cables()]),
+            Message::ShowCables(open) => {
+                self.cables_open = open;
+                if open {
+                    self.list_cables()
+                } else {
+                    Task::none()
+                }
+            }
+            Message::CablesSwitched(cables) => Task::batch([
+                self.update(Message::Session(Event::Cables(cables))),
+                self.list_devices(),
+            ]),
             Message::Dismissed => Task::none(),
         }
     }
 
-    /// Asking the sound system can block, so it happens on a thread.
     fn list_devices(&self) -> Task<Message> {
         let host = Arc::clone(&self.ports.host);
-        let (sender, receiver) = oneshot::channel();
-        std::thread::spawn(move || sender.send(host.devices()));
-        Task::perform(receiver, |devices| {
-            let failed = |_| Err(Error::Io("Could not list the sound devices".into()));
-            Message::Session(Event::Devices(devices.unwrap_or_else(failed)))
-        })
+        ask(
+            move || host.devices(),
+            |devices| Message::Session(Event::Devices(devices)),
+        )
+    }
+
+    fn list_cables(&self) -> Task<Message> {
+        self.ask_cables(
+            |host| host.cables(),
+            |cables| Message::Session(Event::Cables(cables)),
+        )
+    }
+
+    fn ask_cables(
+        &self,
+        question: impl FnOnce(&dyn CableHost) -> Result<Cables, Error> + Send + 'static,
+        answer: fn(Result<Cables, Error>) -> Message,
+    ) -> Task<Message> {
+        let host = Arc::clone(&self.ports.cables);
+        ask(move || question(&*host), answer)
     }
 
     fn perform(&mut self, effect: Effect) -> Task<Message> {
@@ -116,6 +163,10 @@ impl Shell {
                 if let Some(sender) = &self.control {
                     let _ = sender.send(control);
                 }
+            }
+            Effect::SwitchCable(cable, on) => {
+                return self
+                    .ask_cables(move |host| host.switch(cable, on), Message::CablesSwitched);
             }
             _ => self.cancel.store(true, Ordering::Relaxed),
         }
@@ -155,6 +206,19 @@ impl Shell {
             Message::Session(Event::Job(id, event))
         })
     }
+}
+
+/// Asking the sound system can block, so it happens on a thread.
+fn ask<T: Send + 'static>(
+    question: impl FnOnce() -> Result<T, Error> + Send + 'static,
+    answer: fn(Result<T, Error>) -> Message,
+) -> Task<Message> {
+    let (sender, receiver) = oneshot::channel();
+    std::thread::spawn(move || sender.send(question()));
+    Task::perform(receiver, move |reply| {
+        let failed = |_| Err(Error::Io("The sound system did not answer".into()));
+        answer(reply.unwrap_or_else(failed))
+    })
 }
 
 fn picked(file: Option<rfd::FileHandle>, event: fn(PathBuf) -> Event) -> Message {
