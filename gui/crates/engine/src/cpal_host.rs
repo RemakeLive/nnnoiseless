@@ -343,6 +343,8 @@ fn list(devices: impl Iterator<Item = cpal::Device>) -> Vec<Device> {
 
 impl LiveHost for CpalHost {
     fn devices(&self) -> Result<Devices, Error> {
+        #[cfg(target_os = "linux")]
+        crate::ensure_cookie();
         let host = cpal::default_host();
         let fail = |e| error("Sound devices", e);
         Ok(Devices {
@@ -352,6 +354,8 @@ impl LiveHost for CpalHost {
     }
 
     fn capture(&self, input: &Device, output: &Device, on_block: OnBlock<'_>) -> Result<(), Error> {
+        #[cfg(target_os = "linux")]
+        crate::ensure_cookie();
         let (sender, errors) = mpsc::channel();
         let mut source = Input::open(input, sender.clone())?;
         let (mut listen, mut cable) = (None, None);

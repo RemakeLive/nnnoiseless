@@ -103,6 +103,7 @@ struct Connection {
 
 impl Connection {
     fn open() -> Result<Self, Error> {
+        crate::ensure_cookie();
         let missing = || Error::Io("No PipeWire or PulseAudio server is running".into());
         let path = pulseaudio::socket_path_from_env().ok_or_else(missing)?;
         let socket = UnixStream::connect(path).map_err(|_| missing())?;
@@ -118,11 +119,16 @@ impl Connection {
             usable: true,
         };
         let cookie = pulseaudio::cookie_path_from_env().and_then(|p| std::fs::read(p).ok());
+        // The protocol field is fixed at 256 bytes: servers reject any other
+        // length even when they do not authenticate by cookie, so a missing
+        // cookie file must still send a full-size blob.
+        let mut cookie = cookie.unwrap_or_default();
+        cookie.resize(256, 0);
         let auth: AuthReply = connection.ask(Command::Auth(AuthParams {
             version: protocol::MAX_VERSION,
             supports_shm: false,
             supports_memfd: false,
-            cookie: cookie.unwrap_or_default(),
+            cookie,
         }))?;
         connection.version = protocol::MAX_VERSION.min(auth.version);
         let mut props = Props::new();
