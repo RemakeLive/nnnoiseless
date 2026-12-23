@@ -21,6 +21,10 @@ On Linux, building needs the ALSA headers (`libasound2-dev` on Debian,
 - **LISTEN** plays the input or output while live. Use headphones: speakers next
   to a microphone feed back.
 - **OPEN**, **DENOISE FILE** and **SAVE** process a WAV file. Results are 48 kHz, 16 bit.
+  Input supports 8–384 kHz packed 8/16/24/32-bit integer PCM and 32-bit float.
+  Export padded PCM (including 24 valid bits in a 32-bit container) as packed
+  PCM first. Decoded and resampled audio must each fit in 256 MiB across all
+  channels, measured as 32-bit samples.
 - The **equalizer** shapes the signal before the model hears it.
 - Drag knobs vertically, or scroll. Double click restores the initial value.
 
