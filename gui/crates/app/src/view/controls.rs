@@ -8,9 +8,9 @@ use gui_core::{
 };
 use gui_tokens::space;
 use gui_widgets::{
-    field, icon_button, knob_large, knob_small, label, meta, pill_button, primary_button, progress,
-    section, segmented, select, select_locked, value_pill, EqBand, EqCurve, Icon, Knob, Meter,
-    Segment,
+    field, icon_button, knob_compact, knob_large, knob_small, label, meta, pill_button,
+    primary_button, progress, section, segmented, select, select_locked, value_pill, EqBand,
+    EqCurve, Icon, Knob, Meter, Segment,
 };
 use iced::{
     widget::{column, row, Container},
@@ -101,7 +101,7 @@ pub fn equalizer(session: &Session) -> Container<'_, Message> {
                 .iter()
                 .enumerate()
                 .fold(row![].spacing(space::S), |row, (i, &(_, label))| {
-                    row.push(knob_small(
+                    row.push(knob_compact(
                         Knob {
                             label,
                             display: format!("{:+.1} dB", eq.gain_db(i)),

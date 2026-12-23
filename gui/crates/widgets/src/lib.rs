@@ -23,7 +23,7 @@ pub use button::{pill_button, primary_button};
 pub use dock::dock;
 pub use eq::{EqBand, EqCurve};
 pub use icon::{icon_button, Icon};
-pub use knob::{knob_large, knob_small, Knob};
+pub use knob::{knob_compact, knob_large, knob_small, Knob};
 pub use meter::Meter;
 pub use modal::modal;
 pub use panel::{panel, section};

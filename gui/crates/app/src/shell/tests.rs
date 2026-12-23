@@ -270,13 +270,50 @@ fn stale_cable_status_cannot_reverse_a_switch() {
 
 #[test]
 fn renders_a_low_rate_equalizer_with_independent_band_controls() {
-    let mut shell = shell();
-    let audio = Audio::new(8_000, vec![vec![0.25; 800]]).unwrap();
-    shell.complete(
-        Event::Load("voice.wav".into()),
-        JobEvent::Loaded(Track::new(audio)),
-    );
-    let mut simulator = ui(&shell);
-    assert!(simulator.find("9K").is_ok());
-    capture(&shell, "low-rate-eq");
+    for rate in [8_000, 16_000] {
+        let mut shell = shell();
+        let audio = Audio::new(rate, vec![vec![0.25; 800]]).unwrap();
+        shell.complete(
+            Event::Load("voice.wav".into()),
+            JobEvent::Loaded(Track::new(audio)),
+        );
+        for size in [gui_tokens::size::WINDOW, (1240.0, 780.0)] {
+            let mut simulator = Simulator::with_size(Default::default(), size, shell.view());
+            let left = simulator.find("1  INPUT EQUALIZER").unwrap().bounds().x;
+            let right = simulator.find("2  AI MODEL").unwrap().bounds().x;
+            let bottom = simulator.find("3  NOISE REDUCTION").unwrap().bounds().y;
+            let mut previous = left;
+            for (_, label) in gui_core::EQ_BANDS {
+                let target = simulator.find(label).unwrap();
+                let bounds = target.bounds();
+                assert!(bounds.x >= previous, "{label}: {bounds:?}");
+                assert!(bounds.x + bounds.width < right, "{label}: {bounds:?}");
+                assert!(bounds.y + bounds.height < bottom, "{label}: {bounds:?}");
+                let visible = target.visible_bounds().unwrap();
+                assert!((visible.width - bounds.width).abs() < 0.1);
+                assert!((visible.height - bounds.height).abs() < 0.1);
+                previous = bounds.x + bounds.width;
+                // Each compact dial lies above its value pill and caption. Scroll
+                // its center to verify the real widget emits the correct band.
+                simulator.point_at((bounds.center_x(), bounds.y - 55.0));
+                simulator.simulate([iced::Event::Mouse(iced::mouse::Event::WheelScrolled {
+                    delta: iced::mouse::ScrollDelta::Lines { x: 0.0, y: 1.0 },
+                })]);
+            }
+            let messages = simulator.into_messages().collect::<Vec<_>>();
+            assert_eq!(messages.len(), gui_core::EQ_BANDS.len());
+            for (i, message) in messages.iter().enumerate() {
+                assert!(
+                    matches!(
+                        message,
+                        Message::Session(Event::SetEqBand(band, value)) if *band == i && *value > 0.5
+                    ),
+                    "band {i}"
+                );
+            }
+        }
+        if rate == 8_000 {
+            capture(&shell, "low-rate-eq");
+        }
+    }
 }

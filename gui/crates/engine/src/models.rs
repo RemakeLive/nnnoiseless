@@ -122,6 +122,50 @@ fn beside_program(name: &str) -> Option<PathBuf> {
     Some(std::env::current_exe().ok()?.parent()?.join(name))
 }
 
+/// Linux distributions can install shared libraries in architecture-specific
+/// directories rather than directly in /usr/lib.
+fn system_library_dirs(os: &str, arch: &str) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if os == "linux" {
+        let multiarch = match arch {
+            "x86_64" => Some("x86_64-linux-gnu"),
+            "aarch64" => Some("aarch64-linux-gnu"),
+            "x86" => Some("i386-linux-gnu"),
+            "riscv64" => Some("riscv64-linux-gnu"),
+            _ => None,
+        };
+        if let Some(triplet) = multiarch {
+            dirs.push(Path::new("/usr/lib").join(triplet));
+            dirs.push(Path::new("/usr/local/lib").join(triplet));
+        }
+        if matches!(
+            arch,
+            "x86_64" | "aarch64" | "riscv64" | "powerpc64" | "s390x"
+        ) {
+            dirs.push(PathBuf::from("/usr/lib64"));
+            dirs.push(PathBuf::from("/usr/local/lib64"));
+        }
+    }
+    if os != "windows" {
+        dirs.extend(["/usr/lib", "/usr/local/lib"].map(PathBuf::from));
+    }
+    if os == "macos" {
+        dirs.push(PathBuf::from("/opt/homebrew/lib"));
+    }
+    dirs
+}
+
+fn installed_runtime(
+    name: &str,
+    beside: Option<PathBuf>,
+    system_dirs: impl IntoIterator<Item = PathBuf>,
+) -> Option<PathBuf> {
+    beside
+        .into_iter()
+        .chain(system_dirs.into_iter().map(|dir| dir.join(name)))
+        .find(|p| p.is_file())
+}
+
 /// Points `ORT_DYLIB_PATH` at an installed ONNX Runtime unless it is already set.
 ///
 /// Call it at the start of `main`, before any thread exists.
@@ -135,11 +179,11 @@ pub fn find_onnx_runtime() {
         std::env::consts::DLL_PREFIX,
         std::env::consts::DLL_SUFFIX
     );
-    let system = ["/usr/lib", "/usr/local/lib", "/opt/homebrew/lib"].map(PathBuf::from);
-    let found = beside_program(&name)
-        .into_iter()
-        .chain(system.map(|d| d.join(&name)))
-        .find(|p| p.is_file());
+    let found = installed_runtime(
+        &name,
+        beside_program(&name),
+        system_library_dirs(std::env::consts::OS, std::env::consts::ARCH),
+    );
     if let Some(path) = found {
         std::env::set_var(VARIABLE, path);
     }
@@ -328,6 +372,46 @@ mod tests {
             assert_ne!(live, input, "{}", model.name);
             eprintln!("checked {}", model.name);
         }
+    }
+
+    #[test]
+    fn runtime_discovery_includes_native_linux_multiarch_directories() {
+        for (arch, triplet) in [
+            ("x86_64", "x86_64-linux-gnu"),
+            ("aarch64", "aarch64-linux-gnu"),
+            ("x86", "i386-linux-gnu"),
+        ] {
+            let dirs = system_library_dirs("linux", arch);
+            assert!(dirs.contains(&Path::new("/usr/lib").join(triplet)));
+            assert!(dirs.contains(&PathBuf::from("/usr/lib")));
+        }
+        assert!(!system_library_dirs("macos", "aarch64")
+            .contains(&PathBuf::from("/usr/lib/aarch64-linux-gnu")));
+        assert!(system_library_dirs("windows", "x86_64").is_empty());
+    }
+
+    #[test]
+    fn runtime_discovery_prefers_bundled_then_system_library() {
+        let temp = tempfile::tempdir().unwrap();
+        let name = "libonnxruntime.so";
+        let beside = temp.path().join(name);
+        let system = temp.path().join("usr/lib/x86_64-linux-gnu");
+        std::fs::create_dir_all(&system).unwrap();
+        let installed = system.join(name);
+        assert_eq!(
+            installed_runtime(name, Some(beside.clone()), [system.clone()]),
+            None
+        );
+        std::fs::write(&installed, []).unwrap();
+        assert_eq!(
+            installed_runtime(name, Some(beside.clone()), [system.clone()]),
+            Some(installed)
+        );
+        std::fs::write(&beside, []).unwrap();
+        assert_eq!(
+            installed_runtime(name, Some(beside.clone()), [system]),
+            Some(beside)
+        );
     }
 
     #[test]

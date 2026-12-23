@@ -174,3 +174,18 @@ pub fn knob_small<'a, M: 'a>(knob: Knob<'a>, on_change: impl Fn(f32) -> M + 'a) 
     .align_y(Center)
     .into()
 }
+
+/// A narrow vertical control for dense groups of independent parameters.
+pub fn knob_compact<'a, M: 'a>(
+    knob: Knob<'a>,
+    on_change: impl Fn(f32) -> M + 'a,
+) -> Element<'a, M> {
+    column![
+        dial(&knob, 40.0, on_change),
+        value_pill(knob.display),
+        label(knob.label).color(ink(knob.enabled)),
+    ]
+    .spacing(space::XS)
+    .align_x(Center)
+    .into()
+}
