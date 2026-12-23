@@ -267,3 +267,16 @@ fn stale_cable_status_cannot_reverse_a_switch() {
     ));
     assert!(shell.session.cables().microphone.is_some());
 }
+
+#[test]
+fn renders_a_low_rate_equalizer_with_independent_band_controls() {
+    let mut shell = shell();
+    let audio = Audio::new(8_000, vec![vec![0.25; 800]]).unwrap();
+    shell.complete(
+        Event::Load("voice.wav".into()),
+        JobEvent::Loaded(Track::new(audio)),
+    );
+    let mut simulator = ui(&shell);
+    assert!(simulator.find("9K").is_ok());
+    capture(&shell, "low-rate-eq");
+}

@@ -80,42 +80,72 @@ where
     M: Clone + 'a,
 {
     let choice = |value: &T| Choice::new(value.clone(), value.to_string(), width);
-    let options: Vec<_> = options.iter().map(choice).collect();
-    PickList::new(
-        options,
-        selected.as_ref().map(choice),
-        move |c: Choice<T>| on_select(c.value),
-    )
-    .width(width)
-    .placeholder("None")
-    .padding([7.0, space::M])
-    .text_size(scale::VALUE)
-    .font(BOLD)
-    .handle(Handle::Arrow { size: None })
-    .style(|_, status| pick_list::Style {
-        text_color: color(token::TEXT),
-        placeholder_color: color(token::TEXT_DISABLED),
-        handle_color: color(token::TEXT_MUTED),
-        background: color(match status {
-            pick_list::Status::Active => token::CONTROL,
-            _ => token::CONTROL_ACTIVE,
+    let mut choices: Vec<_> = options.iter().map(choice).collect();
+    let has_collision = choices.iter().enumerate().any(|(i, c)| {
+        choices[..i]
+            .iter()
+            .any(|other| other.text == c.text && other.value != c.value)
+    });
+    if has_collision {
+        for (i, c) in choices.iter_mut().enumerate() {
+            let prefix = format!("{}: ", i + 1);
+            let fits = ((width - 2.0 * space::M - 20.0) / (scale::VALUE * 0.62)) as usize;
+            c.text = format!(
+                "{prefix}{}",
+                ellipsis(c.value.to_string(), fits.saturating_sub(prefix.len()))
+            );
+        }
+    }
+    let chosen = selected
+        .as_ref()
+        .and_then(|value| choices.iter().find(|c| &c.value == value).cloned())
+        .or_else(|| selected.as_ref().map(choice));
+    let picker = PickList::new(choices, chosen, move |c: Choice<T>| on_select(c.value))
+        .width(width)
+        .placeholder("None")
+        .padding([7.0, space::M])
+        .text_size(scale::VALUE)
+        .font(BOLD)
+        .handle(Handle::Arrow { size: None })
+        .style(|_, status| pick_list::Style {
+            text_color: color(token::TEXT),
+            placeholder_color: color(token::TEXT_DISABLED),
+            handle_color: color(token::TEXT_MUTED),
+            background: color(match status {
+                pick_list::Status::Active => token::CONTROL,
+                _ => token::CONTROL_ACTIVE,
+            })
+            .into(),
+            border: rounded(radius::PILL),
         })
-        .into(),
-        border: rounded(radius::PILL),
-    })
-    .menu_style(|_| menu::Style {
-        background: color(token::CONTROL).into(),
-        border: Border {
-            color: color(token::CONTROL_ACTIVE),
-            width: 1.0,
-            radius: radius::PANEL.into(),
-        },
-        text_color: color(token::TEXT),
-        selected_text_color: color(token::TEXT),
-        selected_background: color(token::CONTROL_ACTIVE).into(),
-        shadow: Default::default(),
-    })
-    .into()
+        .menu_style(|_| menu::Style {
+            background: color(token::CONTROL).into(),
+            border: Border {
+                color: color(token::CONTROL_ACTIVE),
+                width: 1.0,
+                radius: radius::PANEL.into(),
+            },
+            text_color: color(token::TEXT),
+            selected_text_color: color(token::TEXT),
+            selected_background: color(token::CONTROL_ACTIVE).into(),
+            shadow: Default::default(),
+        });
+    if has_collision {
+        let details = options
+            .iter()
+            .enumerate()
+            .map(|(i, value)| format!("{}: {}", i + 1, value.to_string()))
+            .collect::<Vec<_>>()
+            .join("\n");
+        iced::widget::tooltip(
+            picker,
+            text(details),
+            iced::widget::tooltip::Position::Bottom,
+        )
+        .into()
+    } else {
+        picker.into()
+    }
 }
 
 #[cfg(test)]

@@ -52,22 +52,37 @@ pub fn switch<'a>(on: bool, enabled: bool, event: impl Fn(bool) -> Event) -> Ele
 
 pub fn equalizer(session: &Session) -> Container<'_, Message> {
     let eq = &session.settings().eq;
-    let octaves = (HIGH_HZ / LOW_HZ).ln();
-    // The display goes a little beyond the range of a single band.
+    let rate = if session.is_live() {
+        STREAM_RATE
+    } else {
+        session
+            .source()
+            .map_or(STREAM_RATE, |track| track.audio.rate())
+    };
+    let high_hz = HIGH_HZ.min(rate as f32 * 0.5);
+    let low_hz = LOW_HZ.min(high_hz * 0.1);
+    let octaves = (high_hz / low_hz).ln();
+    // For low-rate files, multiple filters may share a clamped frequency.
+    // Keep their controls separate instead of drawing overlapping handles.
+    let separate_controls = rate as f32 * 0.45 < EQ_BANDS.last().unwrap().0;
     let height = |db: f32| 0.5 + db / (2.0 * EQ_LIMIT_DB);
     let curve = EqCurve {
-        bands: EQ_BANDS
-            .iter()
-            .enumerate()
-            .map(|(i, &(hz, label))| EqBand {
-                at: (hz / LOW_HZ).ln() / octaves,
-                value: eq.fraction(i),
-                label,
-            })
-            .collect(),
+        bands: if separate_controls {
+            Vec::new()
+        } else {
+            EQ_BANDS
+                .iter()
+                .enumerate()
+                .map(|(i, &(hz, label))| EqBand {
+                    at: (hz / low_hz).ln() / octaves,
+                    value: eq.fraction(i),
+                    label,
+                })
+                .collect()
+        },
         response: (0..CURVE_POINTS)
-            .map(|i| LOW_HZ * (octaves * i as f32 / (CURVE_POINTS - 1) as f32).exp())
-            .map(|hz| height(eq.response_db(hz, STREAM_RATE)))
+            .map(|i| low_hz * (octaves * i as f32 / (CURVE_POINTS - 1) as f32).exp())
+            .map(|hz| height(eq.response_db(hz, rate)))
             .collect(),
         enabled: eq.enabled,
     };
@@ -80,7 +95,37 @@ pub fn equalizer(session: &Session) -> Container<'_, Message> {
     .spacing(space::S)
     .align_y(Center);
     let on_change = |band, value| Message::Session(Event::SetEqBand(band, value));
-    section("1  INPUT EQUALIZER", controls, curve.view(on_change))
+    let content = if separate_controls {
+        let knobs =
+            EQ_BANDS
+                .iter()
+                .enumerate()
+                .fold(row![].spacing(space::S), |row, (i, &(_, label))| {
+                    row.push(knob_small(
+                        Knob {
+                            label,
+                            display: format!("{:+.1} dB", eq.gain_db(i)),
+                            value: eq.fraction(i),
+                            default: 0.5,
+                            step: 1.0 / 48.0,
+                            enabled: eq.enabled,
+                        },
+                        move |value| on_change(i, value),
+                    ))
+                });
+        column![
+            curve.view(on_change),
+            meta(format!(
+                "Response: {low_hz:.0}–{high_hz:.0} Hz ({rate} Hz source)"
+            )),
+            knobs
+        ]
+        .spacing(space::S)
+        .into()
+    } else {
+        curve.view(on_change)
+    };
+    section("1  INPUT EQUALIZER", controls, content)
 }
 
 pub fn model(session: &Session) -> Container<'_, Message> {
