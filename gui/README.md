@@ -68,6 +68,27 @@ FastEnhancer models have no adjustable parameters, so those controls are inactiv
 When distributing the program, include the
 [FastEnhancer license](../web/public/licenses/FastEnhancer-MIT.txt).
 
+## Known limitations in the Linux audio backend
+
+Three issues live in the `pulseaudio`/`cpal` dependencies and cannot be fixed
+in this workspace without vendoring them:
+
+- If the server kills a playback stream (for example when a cable's null sink
+  is unloaded while monitoring), tearing the stream down can deadlock: the
+  reactor ignores `PlaybackStreamKilled` and the deletion acknowledgement is
+  never released. If the interface stops responding after a cable disappears
+  underneath it, restart the application.
+- Cable playback streams are ordinary movable streams. PulseAudio's stream
+  rescue can move them to the default physical output if the cable sink
+  vanishes, which would play microphone audio through the speakers. Remove
+  cables from this application, not from external tools, while live.
+- Each sound-device rescan opens a short-lived connection whose reactor
+  thread can linger; the cost is a few threads and sockets per rescan.
+
+Upstream patches are small and localized (handle the killed-stream events,
+expose a `no_move` stream flag, wake idle reactors on shutdown); the
+dependency set is a single crate.
+
 ## Develop
 
 ```sh
