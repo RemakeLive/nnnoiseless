@@ -129,7 +129,14 @@ impl Settings {
         }
         let s = param.spec();
         let steps = ((value.clamp(s.min, s.max) - s.min) / s.step).round();
-        self.values[param as usize] = (s.min + steps * s.step).min(s.max);
+        let value = (s.min + steps * s.step).min(s.max);
+        // Use the exact stored default for its grid position.
+        let default_step = ((s.default - s.min) / s.step).round();
+        self.values[param as usize] = if steps == default_step {
+            s.default
+        } else {
+            value
+        };
     }
 
     pub fn fraction(&self, param: Param) -> f32 {
@@ -176,7 +183,7 @@ mod tests {
             assert_eq!(p as usize, i);
             let mut s = settings();
             s.set_fraction(p, p.default_fraction());
-            assert!((s.get(p) - p.spec().default).abs() < 1e-5, "{p:?}");
+            assert_eq!(s.get(p), p.spec().default, "{p:?}");
         }
     }
 

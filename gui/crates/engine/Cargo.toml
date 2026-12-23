@@ -12,6 +12,7 @@ nnnoiseless = { workspace = true, features = ["engine", "fastenhancer"] }
 cpal = { version = "0.18.1", features = ["pulseaudio"] }
 hound.workspace = true
 rtrb = "0.4"
+tempfile = "3"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 pulseaudio = "0.3.2"

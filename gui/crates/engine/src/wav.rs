@@ -17,7 +17,12 @@ impl AudioStore for WavStore {
         let samples: Vec<f32> = match spec.sample_format {
             SampleFormat::Float => reader.samples::<f32>().collect::<Result<_, _>>(),
             SampleFormat::Int => {
-                let scale = (1u64 << (spec.bits_per_sample.max(1) - 1)) as f32;
+                if !(1..=32).contains(&spec.bits_per_sample) {
+                    return Err(Error::Invalid(
+                        "unsupported integer WAV sample width".into(),
+                    ));
+                }
+                let scale = (1u64 << (spec.bits_per_sample - 1)) as f32;
                 reader
                     .samples::<i32>()
                     .map(|s| s.map(|s| s as f32 / scale))
@@ -45,15 +50,28 @@ impl AudioStore for WavStore {
             bits_per_sample: 16,
             sample_format: SampleFormat::Int,
         };
-        let mut writer = WavWriter::create(path, spec).map_err(fail)?;
-        for i in 0..audio.frames() {
-            for channel in audio.channels() {
-                // Float to integer casts saturate, which clips overloads.
-                let sample = (channel[i] * 32_768.0).round() as i16;
-                writer.write_sample(sample).map_err(fail)?;
+        // Never truncate an existing recording until the replacement has finalized.
+        let io_error = |e: std::io::Error| Error::Io(format!("{}: {e}", path.display()));
+        let parent = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        let mut temp = tempfile::NamedTempFile::new_in(parent).map_err(io_error)?;
+        {
+            let mut writer =
+                WavWriter::new(std::io::BufWriter::new(temp.as_file_mut()), spec).map_err(fail)?;
+            for i in 0..audio.frames() {
+                for channel in audio.channels() {
+                    // Float to integer casts saturate, which clips overloads.
+                    let sample = (channel[i] * 32_768.0).round() as i16;
+                    writer.write_sample(sample).map_err(fail)?;
+                }
             }
+            writer.finalize().map_err(fail)?;
         }
-        writer.finalize().map_err(fail)
+        temp.as_file().sync_all().map_err(io_error)?;
+        temp.persist(path).map_err(|e| io_error(e.error))?;
+        Ok(())
     }
 }
 
@@ -72,6 +90,18 @@ mod tests {
         assert_eq!(back.rate(), 44_100);
         assert_eq!(back.channels()[0], [0.5, -0.25]);
         assert_eq!(back.channels()[1], [32_767.0 / 32_768.0, -1.0]);
+    }
+
+    #[test]
+    fn save_replaces_a_completed_file() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("take.wav");
+        let original = Audio::new(48_000, vec![vec![0.25; 32]]).unwrap();
+        WavStore.save(&path, &original).unwrap();
+        let replacement = Audio::new(48_000, vec![vec![0.5; 64]]).unwrap();
+        WavStore.save(&path, &replacement).unwrap();
+        assert_eq!(WavStore.load(&path).unwrap(), replacement);
+        assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
     }
 
     #[test]

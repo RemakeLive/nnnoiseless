@@ -42,7 +42,11 @@ pub fn view(session: &Session) -> Element<'_, Message> {
     ];
     let idle = session.busy().is_none();
     let actions = dock([
-        (Icon::Live, "LIVE", send(idle, Event::StartLive)),
+        (
+            Icon::Live,
+            "LIVE",
+            send(session.can_start_live(), Event::StartLive),
+        ),
         (Icon::Stop, "STOP", send(session.can_stop(), Event::Stop)),
         (
             Icon::Close,

@@ -246,3 +246,24 @@ fn renders_the_cable_dialog() {
     shell.send(Event::Cables(Ok(cables(true, false))));
     capture(&shell, "cables");
 }
+
+#[test]
+fn stale_cable_status_cannot_reverse_a_switch() {
+    let mut shell = shell();
+    shell.send(Event::Cables(Ok(cables(false, false))));
+    let _ = shell.update(Message::ShowCables(true));
+    let stale_generation = shell.cable_generation;
+    shell.send(Event::SwitchCable(Cable::Microphone, true));
+    let _ = shell.update(Message::CablesListed(
+        stale_generation,
+        Ok(cables(false, false)),
+    ));
+    assert!(!shell.session.can_start_live());
+    let _ = shell.update(Message::CablesSwitched(Ok(cables(true, false))));
+    assert!(shell.session.can_start_live());
+    let _ = shell.update(Message::CablesListed(
+        stale_generation,
+        Ok(cables(false, false)),
+    ));
+    assert!(shell.session.cables().microphone.is_some());
+}

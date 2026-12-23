@@ -222,20 +222,23 @@ pub(crate) fn live(
             ControlFlow::Continue(())
         })
     };
-    ports
+    let capture_error = ports
         .host
-        .capture(&config.input, &config.output, &mut on_block)?;
+        .capture(&config.input, &config.output, &mut on_block)
+        .err();
 
-    chain.finish(&mut recorder.output)?;
+    let finish_error = chain.finish(&mut recorder.output).err();
+    let error = capture_error.or(finish_error);
     recorder.store(recorder.input.len().min(recorder.output.len()));
     let (input, output) = recorder.take;
     let track = |samples| Audio::new(STREAM_RATE, vec![samples]).map(Track::new);
     if input.is_empty() {
-        return Err(Error::Invalid("The microphone sent no audio".into()));
+        return Err(error.unwrap_or_else(|| Error::Invalid("The microphone sent no audio".into())));
     }
     Ok(JobEvent::Take {
         input: track(input)?,
         output: track(output)?,
         settings: Box::new(chain.settings),
+        error,
     })
 }

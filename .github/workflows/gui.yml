@@ -30,3 +30,4 @@ jobs:
         run: cargo test --locked --workspace
         env:
           ICED_BACKEND: tiny-skia
+          ICED_TEST_BACKEND: tiny-skia

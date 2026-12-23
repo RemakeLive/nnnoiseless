@@ -27,6 +27,8 @@ pub enum Message {
     RefreshDevices,
     /// Opens or closes the dialog for virtual cables.
     ShowCables(bool),
+    /// A cable status snapshot tied to its request generation.
+    CablesListed(u64, Result<Cables, Error>),
     /// Virtual cables were created or removed, so the devices changed too.
     CablesSwitched(Result<Cables, Error>),
     /// A dialog closed without a choice.
@@ -41,6 +43,7 @@ pub struct Shell {
     /// Reaches the current job, if it is live.
     control: Option<mpsc::Sender<LiveControl>>,
     cables_open: bool,
+    cable_generation: u64,
 }
 
 impl Drop for Shell {
@@ -58,6 +61,7 @@ impl Shell {
             cancel: Arc::default(),
             control: None,
             cables_open: false,
+            cable_generation: 0,
         };
         let devices = Task::batch([shell.list_devices(), shell.list_cables()]);
         let load = input.map_or(Task::none(), |path| {
@@ -121,10 +125,17 @@ impl Shell {
                     Task::none()
                 }
             }
-            Message::CablesSwitched(cables) => Task::batch([
-                self.update(Message::Session(Event::Cables(cables))),
-                self.list_devices(),
-            ]),
+            Message::CablesListed(generation, cables) if generation == self.cable_generation => {
+                self.update(Message::Session(Event::Cables(cables)))
+            }
+            Message::CablesListed(..) => Task::none(),
+            Message::CablesSwitched(cables) => {
+                self.cable_generation += 1;
+                Task::batch([
+                    self.update(Message::Session(Event::CablesSwitched(cables))),
+                    self.list_devices(),
+                ])
+            }
             Message::Dismissed => Task::none(),
         }
     }
@@ -137,17 +148,19 @@ impl Shell {
         )
     }
 
-    fn list_cables(&self) -> Task<Message> {
+    fn list_cables(&mut self) -> Task<Message> {
+        self.cable_generation += 1;
+        let generation = self.cable_generation;
         self.ask_cables(
             |host| host.cables(),
-            |cables| Message::Session(Event::Cables(cables)),
+            move |cables| Message::CablesListed(generation, cables),
         )
     }
 
     fn ask_cables(
         &self,
         question: impl FnOnce(&dyn CableHost) -> Result<Cables, Error> + Send + 'static,
-        answer: fn(Result<Cables, Error>) -> Message,
+        answer: impl FnOnce(Result<Cables, Error>) -> Message + Send + 'static,
     ) -> Task<Message> {
         let host = Arc::clone(&self.ports.cables);
         ask(move || question(&*host), answer)
@@ -165,6 +178,7 @@ impl Shell {
                 }
             }
             Effect::SwitchCable(cable, on) => {
+                self.cable_generation += 1;
                 return self
                     .ask_cables(move |host| host.switch(cable, on), Message::CablesSwitched);
             }
@@ -211,7 +225,7 @@ impl Shell {
 /// Asking the sound system can block, so it happens on a thread.
 fn ask<T: Send + 'static>(
     question: impl FnOnce() -> Result<T, Error> + Send + 'static,
-    answer: fn(Result<T, Error>) -> Message,
+    answer: impl FnOnce(Result<T, Error>) -> Message + Send + 'static,
 ) -> Task<Message> {
     let (sender, receiver) = oneshot::channel();
     std::thread::spawn(move || sender.send(question()));

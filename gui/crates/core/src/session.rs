@@ -62,8 +62,10 @@ pub enum Event {
     /// Sends the output to the virtual microphone, or takes the input from the
     /// virtual speaker.
     ConnectCable(Cable, bool),
-    /// The answer to [`Effect::SwitchCable`], or a fresh look at the cables.
+    /// A fresh look at the cables.
     Cables(Result<Cables, Error>),
+    /// Completion of the in-flight switch.
+    CablesSwitched(Result<Cables, Error>),
     Job(JobId, JobEvent),
 }
 
@@ -78,6 +80,7 @@ pub enum JobEvent {
         input: Track,
         output: Track,
         settings: Box<Settings>,
+        error: Option<Error>,
     },
     Inspected(Model),
     Saved,
@@ -185,7 +188,7 @@ impl Session {
             input: Device::default(),
             output: Device::default(),
             cables: Cables::default(),
-            send_to_microphone: true,
+            send_to_microphone: false,
             take_from_speaker: false,
             switching: false,
             cable_error: None,
@@ -304,6 +307,10 @@ impl Session {
         matches!(&self.result, Some((_, used)) if *used != self.settings)
     }
 
+    pub fn can_start_live(&self) -> bool {
+        self.busy.is_none() && !self.switching
+    }
+
     pub fn can_denoise(&self) -> bool {
         self.busy.is_none() && self.source.is_some()
     }
@@ -331,12 +338,21 @@ impl Session {
     pub fn handle(&mut self, event: Event) -> Option<Effect> {
         let before = self.is_live().then(|| self.settings.clone());
         let cable = self.cable_output();
+        let monitor = self.monitor;
+        let was_speaker = self.take_from_speaker;
         let effect = self.apply(event);
+        // A vanished live input cannot be replaced in-place. End and keep the take.
+        if before.is_some() && self.is_live() && was_speaker && !self.take_from_speaker {
+            return Some(Effect::Stop);
+        }
         match before {
             // A running stream follows every change to the settings.
             Some(before) if effect.is_none() && self.is_live() && before != self.settings => Some(
                 Effect::Control(LiveControl::Settings(Box::new(self.settings.clone()))),
             ),
+            Some(_) if effect.is_none() && self.is_live() && monitor != self.monitor => {
+                Some(Effect::Control(LiveControl::Monitor(self.monitor)))
+            }
             Some(_) if effect.is_none() && self.is_live() && cable != self.cable_output() => {
                 Some(Effect::Control(LiveControl::Cable(self.cable_output())))
             }
@@ -363,7 +379,7 @@ impl Session {
             Event::AddModel(path) if self.busy.is_none() => {
                 return Some(Effect::Inspect(self.start(Task::Inspecting), path));
             }
-            Event::StartLive if self.busy.is_none() => {
+            Event::StartLive if self.can_start_live() => {
                 self.scope = Some(Scope {
                     input: Overview::silent(),
                     output: Overview::silent(),
@@ -461,7 +477,9 @@ impl Session {
                 Cable::Speaker => self.take_from_speaker(on),
             },
             Event::SwitchCable(..) | Event::ConnectCable(..) => {}
-            Event::Cables(cables) => {
+            Event::Cables(_) if self.switching => {}
+            Event::CablesSwitched(_) if !self.switching => {}
+            Event::Cables(cables) | Event::CablesSwitched(cables) => {
                 self.switching = false;
                 match cables {
                     Ok(cables) => {
@@ -526,13 +544,17 @@ impl Session {
                     input,
                     output,
                     settings,
+                    error,
                 },
                 _,
             ) => {
                 self.name = "live-take.wav".into();
                 self.source = Some(input);
                 self.result = Some((output, *settings));
-                self.notice = Some("Take recorded. Save it or process it again.".into());
+                self.notice = Some(match error {
+                    Some(error) => format!("{error}. Partial take recorded; you can save it."),
+                    None => "Take recorded. Save it or process it again.".into(),
+                });
             }
             (JobEvent::Inspected(model), _) => {
                 self.settings.model = model.id.clone();

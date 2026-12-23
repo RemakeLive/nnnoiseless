@@ -76,6 +76,7 @@ impl Drag {
                 };
                 Some(publish(value + moved / behavior.travel))
             }
+            mouse::Event::WheelScrolled { .. } if self.is_active() => Some(Action::capture()),
             mouse::Event::WheelScrolled { delta } if cursor.is_over(bounds) => {
                 self.scrolled += match delta {
                     ScrollDelta::Lines { y, .. } => y,
@@ -132,6 +133,20 @@ mod tests {
             &|v| v,
         )
         .and_then(|action| action.into_inner().0)
+    }
+
+    #[test]
+    fn wheel_does_not_change_value_during_drag() {
+        let mut d = Drag::default();
+        let at = Point::new(50.0, 50.0);
+        let press = mouse::Event::ButtonPressed(Button::Left);
+        let scroll = mouse::Event::WheelScrolled {
+            delta: ScrollDelta::Lines { x: 0.0, y: 1.0 },
+        };
+        send(&mut d, press, at, 0.5);
+        assert_eq!(send(&mut d, scroll, at, 0.5), None);
+        send(&mut d, mouse::Event::ButtonReleased(Button::Left), at, 0.5);
+        assert_eq!(send(&mut d, scroll, at, 0.5), Some(0.6));
     }
 
     #[test]

@@ -351,11 +351,17 @@ fn cables_are_switched_one_at_a_time_and_kept_while_live() {
         Some(Effect::SwitchCable(Cable::Microphone, true))
     ));
     assert!(s.handle(Event::SwitchCable(Cable::Speaker, true)).is_none());
-    s.handle(Event::Cables(Err(Error::Io("refused".into()))));
+    assert!(!s.can_start_live());
+    assert!(s.handle(Event::StartLive).is_none());
+    s.handle(Event::Cables(Ok(cables(false, false))));
+    assert!(!s.can_start_live());
+    s.handle(Event::CablesSwitched(Err(Error::Io("refused".into()))));
     assert_eq!(s.cable_error(), Some("refused"));
     assert!(s.can_switch(Cable::Microphone));
 
     s.handle(Event::Cables(Ok(cables(true, false))));
+    assert!(!s.is_connected(Cable::Microphone));
+    s.handle(Event::ConnectCable(Cable::Microphone, true));
     assert!(s.is_connected(Cable::Microphone));
     s.handle(Event::StartLive);
     assert!(!s.can_switch(Cable::Microphone));
@@ -384,7 +390,9 @@ fn the_virtual_speaker_replaces_the_microphone_and_is_heard() {
 fn a_live_run_feeds_the_virtual_microphone_as_soon_as_it_exists() {
     let mut s = session();
     let effect = s.handle(Event::StartLive).unwrap();
-    let Some(Effect::Control(created)) = s.handle(Event::Cables(Ok(cables(true, false)))) else {
+    assert!(s.handle(Event::Cables(Ok(cables(true, false)))).is_none());
+    let Some(Effect::Control(created)) = s.handle(Event::ConnectCable(Cable::Microphone, true))
+    else {
         panic!("the running job was not told")
     };
     let Some(Effect::Control(disconnected)) =
@@ -417,4 +425,58 @@ fn a_live_run_feeds_the_virtual_microphone_as_soon_as_it_exists() {
     assert_eq!(sent.first(), Some(&None));
     assert!(sent.contains(&Some((device("feed"), 441))));
     assert_eq!(sent.last(), Some(&None));
+}
+
+#[test]
+fn losing_the_live_speaker_ends_the_job_coherently() {
+    let mut s = session();
+    s.handle(Event::Cables(Ok(cables(false, true))));
+    s.handle(Event::ConnectCable(Cable::Speaker, true));
+    s.handle(Event::StartLive).unwrap();
+    assert!(matches!(
+        s.handle(Event::Cables(Ok(cables(false, false)))),
+        Some(Effect::Stop)
+    ));
+    assert_eq!(s.monitor(), Monitor::Off);
+}
+
+struct FailingPlayback;
+
+impl LiveHost for FailingPlayback {
+    fn devices(&self) -> Result<Devices, Error> {
+        Ok(Devices::default())
+    }
+    fn capture(&self, _: &Device, _: &Device, on_block: OnBlock<'_>) -> Result<(), Error> {
+        let mut play = Playback::default();
+        let _ = on_block(&[0.4; 960], &mut play, false)?;
+        Err(Error::Io("Playback stopped".into()))
+    }
+}
+
+#[test]
+fn playback_failure_keeps_the_take() {
+    let mut s = session();
+    let effect = s.handle(Event::StartLive).unwrap();
+    let id = effect.job().unwrap();
+    let (_sender, control) = mpsc::channel();
+    let ports = Ports {
+        host: Arc::new(FailingPlayback),
+        ..ports()
+    };
+    run(
+        effect,
+        &ports,
+        Job {
+            emit: &mut |event| {
+                s.handle(Event::Job(id, event));
+            },
+            cancelled: &|| false,
+            control: &control,
+        },
+    );
+    assert!(!s.is_live());
+    assert!(s.can_save());
+    assert_eq!(s.source().unwrap().audio.frames(), 960);
+    assert_eq!(s.result().unwrap().audio.frames(), 960);
+    assert!(s.notice().unwrap().contains("Playback stopped"));
 }

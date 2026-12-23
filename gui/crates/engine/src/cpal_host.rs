@@ -288,6 +288,15 @@ impl Output {
     }
 }
 
+fn playback_sample<T: SizedSample + FromSample<f32>>(sample: f32) -> T {
+    let maximum = if T::FORMAT == SampleFormat::I24 {
+        8_388_607.0 / 8_388_608.0
+    } else {
+        1.0
+    };
+    T::from_sample_(sample.clamp(-1.0, maximum))
+}
+
 fn playback_callback<T>(
     mut ring: Consumer<f32>,
     channels: u16,
@@ -314,7 +323,7 @@ where
             let sample = if playing { ring.pop().ok() } else { None };
             playing &= sample.is_some();
             // Clip here, because monitoring is the only path without a file format.
-            frame.fill(T::from_sample_(sample.unwrap_or(0.0).clamp(-1.0, 1.0)));
+            frame.fill(playback_sample::<T>(sample.unwrap_or(0.0)));
         }
     }
 }
@@ -374,6 +383,18 @@ impl LiveHost for CpalHost {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn i24_playback_saturates_at_positive_full_scale() {
+        assert_eq!(
+            playback_sample::<cpal::I24>(2.0),
+            cpal::I24::new(8_388_607).unwrap()
+        );
+        assert_eq!(
+            playback_sample::<cpal::I24>(-2.0),
+            cpal::I24::new(-8_388_608).unwrap()
+        );
+    }
 
     #[test]
     fn capture_downmixes_and_reports_lost_audio() {
