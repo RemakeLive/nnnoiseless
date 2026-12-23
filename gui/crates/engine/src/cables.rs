@@ -98,6 +98,7 @@ struct Connection {
     socket: BufReader<UnixStream>,
     version: u16,
     sequence: u32,
+    usable: bool,
 }
 
 impl Connection {
@@ -114,6 +115,7 @@ impl Connection {
             socket: BufReader::new(socket),
             version: protocol::MAX_VERSION,
             sequence: 0,
+            usable: true,
         };
         let cookie = pulseaudio::cookie_path_from_env().and_then(|p| std::fs::read(p).ok());
         let auth: AuthReply = connection.ask(Command::Auth(AuthParams {
@@ -130,23 +132,43 @@ impl Connection {
     }
 
     fn send(&mut self, command: Command) -> Result<(), Error> {
-        self.sequence += 1;
+        if !self.usable {
+            return Err(Error::Io(
+                "Sound server connection is no longer usable".into(),
+            ));
+        }
+        self.sequence = self.sequence.wrapping_add(1);
         let socket = self.socket.get_mut();
-        protocol::write_command_message(socket, self.sequence, &command, self.version)
-            .map_err(failure)
+        let result = protocol::write_command_message(socket, self.sequence, &command, self.version);
+        if result.is_err() {
+            self.usable = false;
+        }
+        result.map_err(failure)
     }
 
     fn ask<T: CommandReply>(&mut self, command: Command) -> Result<T, Error> {
         self.send(command)?;
-        let (_, reply) =
-            protocol::read_reply_message(&mut self.socket, self.version).map_err(failure)?;
-        Ok(reply)
+        match protocol::read_reply_message(&mut self.socket, self.version) {
+            Ok((sequence, reply)) if sequence == self.sequence => Ok(reply),
+            Ok(_) => {
+                self.usable = false;
+                Err(Error::Io("Sound server reply did not match request".into()))
+            }
+            Err(error) => {
+                // An explicit server rejection consumes a reply; transport and
+                // decode errors leave the stream position uncertain.
+                if !matches!(error, ProtocolError::ServerError(_)) {
+                    self.usable = false;
+                }
+                Err(failure(error))
+            }
+        }
     }
 
     fn load(&mut self, (name, arguments): (&CStr, &str)) -> Result<u32, Error> {
         let plain = arguments.replace(NO_REWINDS, "");
         match self.load_exactly(name, arguments) {
-            Err(_) if plain != arguments => self.load_exactly(name, &plain),
+            Err(_) if self.usable && plain != arguments => self.load_exactly(name, &plain),
             result => result,
         }
     }
@@ -162,8 +184,21 @@ impl Connection {
 
     fn unload(&mut self, index: u32) -> Result<(), Error> {
         self.send(Command::UnloadModule(index))?;
-        protocol::read_ack_message(&mut self.socket).map_err(failure)?;
-        Ok(())
+        match protocol::read_ack_message(&mut self.socket) {
+            Ok(sequence) if sequence == self.sequence => Ok(()),
+            Ok(_) => {
+                self.usable = false;
+                Err(Error::Io(
+                    "Sound server acknowledgement did not match request".into(),
+                ))
+            }
+            Err(error) => {
+                if !matches!(error, ProtocolError::ServerError(_)) {
+                    self.usable = false;
+                }
+                Err(failure(error))
+            }
+        }
     }
 
     fn modules(&mut self) -> Result<ModuleInfoList, Error> {
@@ -205,7 +240,9 @@ impl Connection {
         self.remove(cable)?;
         for &module in modules(cable) {
             if let Err(error) = self.load(module) {
-                let _ = self.remove(cable);
+                if self.usable {
+                    let _ = self.remove(cable);
+                }
                 return Err(error);
             }
         }

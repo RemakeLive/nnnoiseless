@@ -12,3 +12,4 @@ iced.workspace = true
 
 [dev-dependencies]
 iced_test.workspace = true
+tempfile = "3"

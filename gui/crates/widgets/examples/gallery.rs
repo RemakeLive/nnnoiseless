@@ -191,7 +191,19 @@ fn main() -> iced::Result {
         let mut ui =
             iced_test::Simulator::with_size(Default::default(), (1000.0, 800.0), gallery.view());
         let image = ui.snapshot(&theme()).expect("render the gallery");
-        assert!(image.matches_image(path).expect("write the image"));
+        // Snapshot comparison does not overwrite an existing PNG. Render into a
+        // private directory, then replace the requested export.
+        let directory = tempfile::tempdir().expect("create temporary export directory");
+        assert!(image
+            .matches_image(directory.path().join("gallery.png"))
+            .expect("render image"));
+        let rendered = std::fs::read_dir(directory.path())
+            .expect("list rendered image")
+            .next()
+            .expect("rendered PNG")
+            .expect("read image path")
+            .path();
+        std::fs::copy(rendered, path).expect("export gallery PNG");
         return Ok(());
     }
     iced::application(Gallery::default, Gallery::update, Gallery::view)

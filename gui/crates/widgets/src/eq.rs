@@ -47,6 +47,7 @@ struct Editor<'a, M> {
 struct State {
     drag: Drag,
     band: usize,
+    hovered: Option<usize>,
 }
 
 impl<'a> EqCurve<'a> {
@@ -80,6 +81,11 @@ impl<M> Program<M> for Editor<'_, M> {
             *state = State::default();
             return None;
         }
+        let hovered = cursor
+            .position_in(bounds)
+            .and_then(|p| self.curve.nearest(p.x / bounds.width));
+        let hover_changed = state.hovered != hovered;
+        state.hovered = hovered;
         let picks = matches!(
             event,
             Event::Mouse(
@@ -99,7 +105,10 @@ impl<M> Program<M> for Editor<'_, M> {
             step: STEP,
         };
         let change = |value| (self.on_change)(band, value);
-        state.drag.update(event, bounds, cursor, behavior, &change)
+        state
+            .drag
+            .update(event, bounds, cursor, behavior, &change)
+            .or_else(|| hover_changed.then(Action::request_redraw))
     }
 
     fn draw(

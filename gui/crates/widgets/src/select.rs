@@ -41,9 +41,12 @@ fn ellipsis(text: String, max: usize) -> String {
     if text.chars().count() <= max {
         return text;
     }
-    let mut cut: String = text.chars().take(max.saturating_sub(3)).collect();
-    cut.truncate(cut.trim_end().len());
-    cut + "..."
+    let keep = max.saturating_sub(3);
+    let prefix = keep.div_ceil(2);
+    let suffix = keep / 2;
+    let start: String = text.chars().take(prefix).collect();
+    let end: String = text.chars().skip(text.chars().count() - suffix).collect();
+    format!("{start}...{end}")
 }
 
 /// The look of a [`select`] whose value cannot change right now.
@@ -122,6 +125,10 @@ mod tests {
     #[test]
     fn long_names_are_cut_by_characters() {
         assert_eq!(ellipsis("short".into(), 5), "short");
-        assert_eq!(ellipsis("Micrófono interno".into(), 12), "Micrófono...");
+        assert_eq!(ellipsis("Micrófono interno".into(), 12), "Micró...erno");
+        assert_ne!(
+            ellipsis("USB Audio Interface Microphone 1".into(), 24),
+            ellipsis("USB Audio Interface Microphone 2".into(), 24)
+        );
     }
 }
