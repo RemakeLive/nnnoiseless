@@ -12,6 +12,7 @@ denoise a file. The guides below separate supported usage from model research.
 | Run the optional 48 kHz ONNX presets | [FastEnhancer backend](fastenhancer.md) |
 | Run the WebAssembly demo | [Browser demo](../web/README.md) |
 | Mix recordings and run a blind listening test | [Studio noise scenes](noise-scenes.md) |
+| Run or restyle the desktop GUI | [Desktop GUI](../gui/README.md) and [its design system](../gui/DESIGN.md) |
 | Compare model quality and CPU cost | [Comparison dashboard](comparison.md) |
 | Validate a change or update the docs | [Development checks](development.md) |
 
