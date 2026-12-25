@@ -724,5 +724,5 @@ mod tests {
 }
 
 #[cfg(test)]
-#[path = "../training/reference.rs"]
+#[path = "training_reference.rs"]
 mod training_reference;

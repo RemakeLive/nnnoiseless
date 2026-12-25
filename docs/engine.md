@@ -16,7 +16,7 @@ have the same shape as FastEnhancer and return `std::io::Result`.
 use nnnoiseless::engine::Engine;
 
 fn enhance(input: &[f32]) -> std::io::Result<Vec<f32>> {
-    let mut stream = Engine::from_path("web/public/models/large.onnx")?;
+    let mut stream = Engine::from_path("models/large.onnx")?;
     let mut output = Vec::with_capacity(input.len());
     for chunk in input.chunks(128) {
         stream.process(chunk, &mut output)?;
@@ -136,7 +136,7 @@ not establish browser callback latency or throughput on other hardware.
 
 ```sh
 cargo test --features engine --lib
-export FASTENHANCER_MODELS="$PWD/web/public/models"
+export FASTENHANCER_MODELS="$PWD/models"  # directory holding your ONNX files
 export ENGINE_FIXTURES=/path/to/standalone/engine
 RUSTFLAGS="-C target-cpu=native" cargo test --release --no-default-features \
   --features engine --test engine -- --ignored --nocapture --test-threads=1

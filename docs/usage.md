@@ -75,7 +75,8 @@ cargo run --locked --release -- --max-attenuation 12 --lookahead 2 speech.wav fi
 
 Preset names describe experimental trade-offs, not universal rankings.
 Omitting both `--preset` and `--model` keeps the original model. See
-the [model catalog](models.md) and [model evaluation](model-results.md).
+the [model catalog](models.md) and the model evaluation in the sibling
+`nnnoiseless-apps` repo (`docs/model-results.md`).
 
 ## Load a custom native model
 

@@ -1,9 +1,9 @@
-//! The saved candidate should remain deployable without any local training data.
+//! The saved preset candidates should remain deployable without any local training data.
 use nnnoiseless::RnnModel;
 
 #[test]
 fn trained_model_roundtrips_as_v2() {
-    let data = include_bytes!("../training/candidate.rnn");
+    let data = include_bytes!("../src/presets/candidate.rnn");
     assert_eq!(&data[..8], b"NNNM\x02\x00\x06\x00");
     let model = RnnModel::from_bytes(data).expect("trained v2 model should load");
     assert_eq!(model.to_bytes(), data.as_slice());
@@ -11,7 +11,7 @@ fn trained_model_roundtrips_as_v2() {
 
 #[test]
 fn balanced_model_roundtrips_as_v2() {
-    let data = include_bytes!("../training/candidate-balanced.rnn");
+    let data = include_bytes!("../src/presets/candidate-balanced.rnn");
     assert_eq!(&data[..8], b"NNNM\x02\x00\x06\x00");
     let model = RnnModel::from_bytes(data).expect("balanced v2 model should load");
     assert_eq!(model.to_bytes(), data.as_slice());
@@ -22,11 +22,11 @@ fn resized_models_roundtrip_and_process_audio() {
     use nnnoiseless::{DenoiseState, FRAME_SIZE};
     for (data, width) in [
         (
-            include_bytes!("../training/variant-small.rnn").as_slice(),
+            include_bytes!("../src/presets/variant-small.rnn").as_slice(),
             48,
         ),
         (
-            include_bytes!("../training/variant-large.rnn").as_slice(),
+            include_bytes!("../src/presets/variant-large.rnn").as_slice(),
             160,
         ),
     ] {

@@ -6,7 +6,7 @@ FastEnhancer is an optional speech-enhancement backend for native Rust
 and the CLI. It uses the CPU build of [ONNX Runtime](https://onnxruntime.ai/).
 RNNoise remains the default; enabling this feature does not make it load
 the runtime or download a model until FastEnhancer is explicitly selected.
-The [browser demo](../web/README.md#engines) uses the same model files in a worker.
+The browser demo in the sibling `nnnoiseless-apps` repo uses the same model files in a worker.
 
 ## Setup
 
@@ -14,7 +14,7 @@ The [browser demo](../web/README.md#engines) uses the same model files in a work
    for your OS and architecture. Set ORT_DYLIB_PATH to the absolute path of
    the trusted library: onnxruntime.dll on Windows, libonnxruntime.so on Linux,
    or libonnxruntime.dylib on macOS.
-2. Use the ONNX files from [web/public/models](../web/public/models).
+2. Supply the ONNX files yourself (a copy ships with the `nnnoiseless-apps` web demo under `web/public/models`).
    The loader verifies the selected file against the pinned SHA-256. Weights
    are not distributed with this crate and .pth checkpoints are not supported.
 
@@ -24,7 +24,7 @@ Enable the fastenhancer feature and choose a matching preset and model path:
 
 ~~~sh
 cargo run --locked --release --features fastenhancer -- \
-  --fastenhancer large --fastenhancer-model web/public/models/large.onnx input.wav output.wav
+  --fastenhancer large --fastenhancer-model models/large.onnx input.wav output.wav
 ~~~
 
 Start with `large` for noisy speech and room echo. Try `nano`, `base` or
@@ -47,7 +47,7 @@ sample. When continuing with a new stream, call reset.
 use nnnoiseless::{FastEnhancer, FastEnhancerPreset};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut model = FastEnhancer::from_path(FastEnhancerPreset::Large, "web/public/models/large.onnx")?;
+    let mut model = FastEnhancer::from_path(FastEnhancerPreset::Large, "models/large.onnx")?;
     let mut output = Vec::new();
     for chunk in [0.0_f32; 1379].chunks(480) {
         model.process(chunk, &mut output)?;
@@ -75,7 +75,7 @@ Install numpy==2.5.5 and onnxruntime==1.32.0 in an isolated Python environment, 
 generate synthetic reference fixtures with the upstream streaming runner:
 
 ~~~sh
-cp web/public/models/*.onnx /path/to/fastenhancer-students/weights/
+cp /path/to/models/*.onnx /path/to/fastenhancer-students/weights/  # e.g. nnnoiseless-apps/web/public/models/
 python scripts/verify_fastenhancer.py /path/to/fastenhancer-students /tmp/fastenhancer-fixtures
 export FASTENHANCER_MODELS=/path/to/fastenhancer-students/weights
 export FASTENHANCER_FIXTURES=/tmp/fastenhancer-fixtures
