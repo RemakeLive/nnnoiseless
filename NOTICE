@@ -3,33 +3,27 @@ Copyright 2026 nglmercer (RemakeLive) for the original work in this
 repository. Please retain this notice and credit nglmercer / RemakeLive
 when redistributing the MIT and Apache-2.0 parts listed below.
 
-Component license map (see docs/models.md#license-map for details):
+Component license map (see docs/models.md#license-map for details).
+This repository is the Rust crate only; the former monorepo's other
+components now live in the sibling nnnoiseless-training (Apache-2.0)
+and nnnoiseless-apps (MIT) repositories, whose own notices apply there:
 
-- Code (MIT): Linux tray app (app/), web application code (web/src and
-  web build configuration), scripts/, benchmarks/, gpu/ and benches/.
-  See app/LICENSE and web/LICENSE. MIT requires preserving this copyright
-  and permission notice - that is the credit asked for.
-- Training code (Apache-2.0): training/*.py and training/*.rs. See
-  training/LICENSE. Apache-2.0 also requires retaining this NOTICE.
-  The training code license does NOT license the weights it produces.
 - Rust crate in src/ and tests/: BSD-3-Clause. Upstream copyright notices
   (Joe Neeman, Mozilla, Xiph.Org Foundation, Jean-Marc Valin and others)
   are retained in COPYING and are not relicensed by this NOTICE.
-- FastEnhancer student ONNX models (web/public/models/ and app/models/),
-  trained by nglmercer: MIT, as published upstream in
-  https://github.com/nglmercer/fastenhancer-students - see
-  web/public/licenses/FastEnhancer-MIT.txt and models.txt. Their
-  distillation teacher, Inworld Voice Isolator (Apache-2.0), is not
-  distributed with this repository.
-- Native RNNoise weights trained in this repository (training/*.rnn and
-  training/results/**/*.rnn), of nglmercer's authorship: no redistribution
-  license is granted yet, because their provenance review is incomplete
-  (see docs/models.md). They are not MIT or Apache-2.0 until that review
-  closes. The shipped default src/weights.rnn belongs to the upstream
-  BSD-3-Clause crate above.
-- Generated demo voices and audio (scripts/ tooling and its outputs):
-  upstream per-asset terms apply, including CC BY-NC assets documented in
-  scripts/README-demo.md and scripts/README-voices.md. Those assets are
-  not under MIT or Apache-2.0.
-
-Third-party notices for the web build are collected in web/public/licenses/.
+- Native RNNoise weights trained in this project (src/presets/*.rnn here;
+  training-repo training/*.rnn and training/results/**/*.rnn), of
+  nglmercer's authorship: no redistribution license is granted yet,
+  because their provenance review is incomplete (see docs/models.md).
+  They are not MIT or Apache-2.0 until that review closes. The shipped
+  default src/weights.rnn belongs to the upstream BSD-3-Clause crate
+  above.
+- FastEnhancer student ONNX models are not distributed with this crate;
+  they ship with the nnnoiseless-apps web demo. Trained by nglmercer:
+  MIT, as published upstream in
+  https://github.com/nglmercer/fastenhancer-students - see that repo's
+  bundled FastEnhancer MIT notice. Their distillation teacher, Inworld
+  Voice Isolator (Apache-2.0), is not distributed with this repository.
+- Generated demo voices and audio ship with nnnoiseless-apps; upstream
+  per-asset terms apply there, including CC BY-NC assets. Those assets
+  are not under MIT or Apache-2.0.

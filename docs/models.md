@@ -11,17 +11,17 @@ three opt-in presets. Omit both flags to use the original model.
 | Preset | Intended trade-off | In-tree file |
 | --- | --- | --- |
 | Default (no flag) | Compatibility and the original model | `src/weights.rnn` |
-| `fast` | Smaller suppression GRU and lower compute | `training/variant-small.rnn` |
-| `balanced` | Validation-selected compromise | `training/candidate-balanced.rnn` |
-| `best` | Highest mean SI-SDR in the internal variant comparison, at higher cost | `training/variant-large.rnn` |
+| `fast` | Smaller suppression GRU and lower compute | `src/presets/variant-small.rnn` |
+| `balanced` | Validation-selected compromise | `src/presets/candidate-balanced.rnn` |
+| `best` | Highest mean SI-SDR in the internal variant comparison, at higher cost | `src/presets/variant-large.rnn` |
 
 The native candidates in Git are research evidence, not new release
 assets. Their training used byte-range subsets of Xiph source audio
 whose component attribution and redistribution terms are incomplete.
 The crate's BSD-3-Clause license does not establish rights for those
 derived weights. Do not mirror or repackage them until that review is
-complete. See [training](training.md) for provenance and
-[model results](model-results.md) for holdout results and failure cases.
+complete. Provenance and holdout results live in the
+`nnnoiseless-training` repo.
 
 ## FastEnhancer Students (opt-in 48 kHz backend)
 
@@ -30,8 +30,9 @@ These are speech enhancement models trained on the
 [Inworld Voice Isolator](https://github.com/inworld-ai/voice-isolator) as the
 distillation reference. They are **not** native RNNoise models. They cannot
 be loaded by `nnnoiseless --model` or `RnnModel`.
-The [FastEnhancer CLI](fastenhancer.md) loads the ONNX files in
-`web/public/models`. The four main studio presets below are ordered by file size.
+The [FastEnhancer CLI](fastenhancer.md) loads ONNX files you supply by
+path (a copy ships with the `nnnoiseless-apps` web demo). The four main
+presets below are ordered by file size.
 
 | Model | Choose it for |
 | --- | --- |
@@ -41,8 +42,8 @@ The [FastEnhancer CLI](fastenhancer.md) loads the ONNX files in
 | **`large`** | Flagship for noisy speech and room echo |
 
 The CLI and studio also accept the research exports `rb50` and `rc05` for
-experiments with competing voices. Their evaluation is documented in the
-[Krisp benchmark](benchmarks/krisp.md).
+experiments with competing voices. Their evaluation lives in the
+`nnnoiseless-apps` benchmarks.
 
 ### Earlier research models
 
@@ -90,12 +91,12 @@ code license does not license the weights it produces.
 | Asset | License | Redistribution |
 |---|---|---|
 | Rust crate (`src/`, incl. default `src/weights.rnn`) | BSD-3-Clause (upstream) | Retain `COPYING` notices |
-| Code: `app/` (denoise-tray), web app (`web/src`), `scripts/`, `benchmarks/`, `gpu/`, `benches/` | MIT — `app/LICENSE`, `web/LICENSE` | Preserve copyright + permission notice (credit) |
-| Training code (`training/*.py`, `training/*.rs`) | Apache-2.0 — `training/LICENSE` | Retain `NOTICE` (credit) and license |
-| FastEnhancer student ONNX, trained by nglmercer (`web/public/models/`, `app/models/`) | MIT via nglmercer/fastenhancer-students | Retain `web/public/licenses/FastEnhancer-MIT.txt`; teacher Voice Isolator (Apache-2.0) not distributed |
-| Native weights trained here, of nglmercer's authorship (`training/*.rnn`, `training/results/**/*.rnn`) | **None granted yet** — neither MIT nor Apache-2.0 | Provenance/redistribution review incomplete — do not mirror or repackage (see Native RNNoise above) |
+| Apps/web/benchmark code (sibling `nnnoiseless-apps` repo) | MIT | Preserve copyright + permission notice (credit) |
+| Training code (sibling `nnnoiseless-training` repo) | Apache-2.0 | Retain `NOTICE` (credit) and license |
+| FastEnhancer student ONNX, trained by nglmercer (shipped with `nnnoiseless-apps`) | MIT via nglmercer/fastenhancer-students | Retain the bundled FastEnhancer MIT notice; teacher Voice Isolator (Apache-2.0) not distributed |
+| Native weights trained here, of nglmercer's authorship (`src/presets/*.rnn` here; training-repo results) | **None granted yet** — neither MIT nor Apache-2.0 | Provenance/redistribution review incomplete — do not mirror or repackage (see Native RNNoise above) |
 | Legacy research bundle checkpoints (`.pth` in the release) | Per-bundle notices | Checkpoints, not deployment models; do not deserialize untrusted files |
-| Generated demo voices/audio (`scripts/` outputs) | Upstream per-asset terms, some CC BY-NC | See `scripts/README-demo.md` / `scripts/README-voices.md`; not MIT/Apache-2.0 |
+| Generated demo voices/audio (`nnnoiseless-apps` script outputs) | Upstream per-asset terms, some CC BY-NC | See that repo's script READMEs; not MIT/Apache-2.0 |
 
 [student-source]: https://github.com/nglmercer/fastenhancer-students/tree/ce43457df4972d99a1b379c1e97b5c6000712c89
 

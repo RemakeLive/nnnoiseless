@@ -458,9 +458,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         RnnModel::from_bytes(&data).context("Failed to parse model file")?
     } else if let Some(preset) = matches.value_of("preset") {
         let bytes: &[u8] = match preset {
-            "fast" => include_bytes!("../training/variant-small.rnn"),
-            "balanced" => include_bytes!("../training/candidate-balanced.rnn"),
-            "best" => include_bytes!("../training/variant-large.rnn"),
+            "fast" => include_bytes!("presets/variant-small.rnn"),
+            "balanced" => include_bytes!("presets/candidate-balanced.rnn"),
+            "best" => include_bytes!("presets/variant-large.rnn"),
             _ => unreachable!("validated by clap"),
         };
         RnnModel::from_static_bytes(bytes).context("Failed to parse preset")?

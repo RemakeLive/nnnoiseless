@@ -1,8 +1,3 @@
-[workspace]
-members = [".", "app"]
-exclude = ["benches/criterion", "benchmarks", "gpu", "gui"]
-resolver = "2"
-
 [package]
 name = "nnnoiseless"
 version = "0.2.0"
@@ -10,7 +5,7 @@ edition = "2021"
 license = "BSD-3-Clause"
 description = "Pure-Rust RNNoise-style real-time audio denoising"
 readme = "README.md"
-exclude = ["/web/"]
+exclude = ["/.github/**", "/scripts/**"]
 default-run = "nnnoiseless"
 
 [features]
@@ -47,17 +42,9 @@ path = "src/nnnoiseless.rs"
 required-features = ["bin"]
 
 [[example]]
-name = "platform_probe"
-required-features = ["fastenhancer"]
-
-[[example]]
 name = "mic_denoise"
 path = "examples/mic_denoise.rs"
 required-features = ["mic-example"]
-
-[[bench]]
-name = "denoise"
-harness = false
 
 [dependencies]
 realfft = "3.5.0"

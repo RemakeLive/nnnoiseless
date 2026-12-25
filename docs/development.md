@@ -21,7 +21,7 @@ The default Cargo features are `bin` (WAV/PCM CLI) and `dasp` (the
 | `low-memory` | Quantized weights retained in memory | `cargo test --locked --no-default-features --features low-memory` |
 | `mic-example` | CPAL capture example | `cargo check --locked --example mic_denoise --features mic-example` |
 | `fastenhancer` | Optional 48 kHz CPU ONNX inference | [Reference tests with pinned models](fastenhancer.md#reproduce-the-reference-tests) |
-| `wasm` | JavaScript and WebAssembly bindings | [Install and build the browser demo](../web/README.md#build-and-run) |
+| `wasm` | JavaScript and WebAssembly bindings | Build the browser demo in the sibling `nnnoiseless-apps` repo |
 
 The CPAL example may require platform audio headers (for example, ALSA
 development headers on Linux). Running it also requires an input device
@@ -30,7 +30,7 @@ and permission to record.
 When changing a model, report the exact artifact hash, keep validation
 separate from final evaluation, and document failure cases along with
 averages. A successful format or inference smoke test does not establish
-acoustic quality. Use the [training guide](training.md) and
+acoustic quality. Use the `nnnoiseless-training` repo and the
 [model catalog](models.md) for provenance requirements.
 
 ## Where to update documentation
