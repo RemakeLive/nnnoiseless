@@ -61,10 +61,11 @@ jobs:
         run: |
           curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/0xtlt/forge/main/install.sh | sh -s -- --version v0.2.2
           echo "$HOME/.forge/bin" >> "$GITHUB_PATH"
-      - name: Check out the pinned model files from nnnoiseless-apps
+      - name: Check out the public model fixtures from the pre-split revision
         uses: actions/checkout@v4
         with:
-          repository: RemakeLive/nnnoiseless-apps
+          ref: 07bd184de67e4060a6a5f8199ddd05a7d812a1ba
+          persist-credentials: false
           sparse-checkout: web/public/models
           path: apps-models
       - uses: actions/setup-python@v5
