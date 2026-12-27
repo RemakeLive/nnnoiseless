@@ -37,13 +37,11 @@ cargo run --release --example mic_denoise --features mic-example -- 5 recorded.w
 
 ## Related repositories
 
-This crate is one of three local splits of the former monorepo:
+This crate is one of three repositories split from the original monorepo:
 
-- `nnnoiseless-training` — Python training/evaluation pipeline (Apache-2.0).
-- `nnnoiseless-apps` — web demo, `denoise-tray`, desktop GUI, and benchmarks (MIT).
-
-Both consume this crate by version pin (`nnnoiseless = "0.2"`); their
-remote URLs are assigned when they are first pushed.
+- [nnnoiseless-training](https://github.com/RemakeLive/nnnoiseless-training) — native training, model lineage, distillation provenance and evaluation (Apache-2.0 code).
+- [nnnoiseless-apps](https://github.com/RemakeLive/nnnoiseless-apps) — web demo, `denoise-tray`, desktop GUI and benchmarks (MIT code).
+- [FastEnhancer student weights and research](https://github.com/nglmercer/fastenhancer-students) — the separate ONNX family, trained with Inworld Voice Isolator as teacher.
 
 ## Documentation
 
