@@ -21,7 +21,7 @@ whose component attribution and redistribution terms are incomplete.
 The crate's BSD-3-Clause license does not establish rights for those
 derived weights. Do not mirror or repackage them until that review is
 complete. Provenance and holdout results live in the
-`nnnoiseless-training` repo.
+[nnnoiseless-training](https://github.com/RemakeLive/nnnoiseless-training) repo.
 
 ## FastEnhancer Students (opt-in 48 kHz backend)
 
@@ -34,16 +34,20 @@ The [FastEnhancer CLI](fastenhancer.md) loads ONNX files you supply by
 path (a copy ships with the `nnnoiseless-apps` web demo). The four main
 presets below are ordered by file size.
 
-| Model | Choose it for |
-| --- | --- |
-| `nano` | Lowest CPU use |
-| `base` | Higher speech fidelity than nano at a lower CPU cost than mini |
-| `mini` | Best clean-speech preservation |
-| **`large`** | Flagship for noisy speech and room echo |
+| Preset | Original student / parameters | Choose it for |
+| --- | --- | --- |
+| `nano` | Tiny (v5), 28,078 | Lowest CPU use |
+| `base` | Base (v5), 101,078 | Intermediate compute |
+| `mini` | Small (v5), 207,282 | Higher-capacity lightweight model |
+| **`large`** | Duo i10 (v1.5), 516,147 | Competing-speaker isolation; balances suppression and speech preservation |
 
-The CLI and studio also accept the research exports `rb50` and `rc05` for
-experiments with competing voices. Their evaluation lives in the
-`nnnoiseless-apps` benchmarks.
+The remaining two 516,147-parameter research exports are `rb50` and `rc05`.
+All six deployment aliases match the published student files at [the pinned
+student revision](https://github.com/nglmercer/fastenhancer-students/tree/071b363850232ee03ba1744c6c3545408fb3929b/weights).
+`large` is i10, not the earlier tono9 dereverberation model. See the [real
+competing-speaker benchmark](https://github.com/nglmercer/fastenhancer-students/blob/071b363850232ee03ba1744c6c3545408fb3929b/docs/benchmarks/krisp-real.md) for the quality trade-offs; those results are not measured on all audio or a blanket quality guarantee.
+
+The [training repository](https://github.com/RemakeLive/nnnoiseless-training) documents native fine-tuning and the separate FastEnhancer teacher/student lineage. The original student training scripts live on its [training-code branch](https://github.com/nglmercer/fastenhancer-students/tree/training-code).
 
 ### Earlier research models
 
