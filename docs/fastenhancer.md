@@ -27,8 +27,11 @@ cargo run --locked --release --features fastenhancer -- \
   --fastenhancer large --fastenhancer-model models/large.onnx input.wav output.wav
 ~~~
 
-Start with `large` for noisy speech and room echo. Try `nano`, `base` or
-`mini` for lower CPU use. The research presets are `rb50` and `rc05`.
+Start with `large` (the duo i10 student) when competing voices matter. Try
+`nano`, `base` or `mini` for lower CPU use. The research presets are `rb50`
+and `rc05`. See the [model catalog](models.md) for exact source identities
+and the limitations of the competing-speaker benchmarks. The older tono9
+results below are historical and do not describe today's `large` alias.
 The existing --preset, --model, and other RNNoise controls remain separate.
 
 The CLI accepts mono WAV or mono PCM and resamples to 48 kHz when needed.
@@ -70,7 +73,7 @@ and per-hop inference add their own costs.
 
 ## Reproduce the reference tests
 
-Use a separate v1.4.0 model checkout pinned to ce43457df4972d99a1b379c1e97b5c6000712c89.
+The following historical reference-test instructions used a v1.4.0 student checkout pinned to ce43457df4972d99a1b379c1e97b5c6000712c89. The present registry includes v1.5.0 duo models; obtain their exact pinned files from the apps checkout and check SHA-256 against `src/fastenhancer.rs` before testing.
 Install numpy==2.5.5 and onnxruntime==1.32.0 in an isolated Python environment, then
 generate synthetic reference fixtures with the upstream streaming runner:
 
